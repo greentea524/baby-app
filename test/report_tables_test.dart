@@ -251,4 +251,28 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  testWidgets('tapping a row opens that day (#46)', (tester) async {
+    final opened = <DateTime>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              ReportTables(
+                stats: statsFor(feedings: [bottle(20), bottle(21)]),
+                units: UnitSystem.metric,
+                onOpenDay: opened.add,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Aug 21'));
+    await tester.pump();
+    expect(opened, [DateTime(2026, 8, 21)]);
+    // Nothing to select, so no checkboxes.
+    expect(find.byType(Checkbox), findsNothing);
+  });
 }

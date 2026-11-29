@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import '../../core/format/unit_system.dart';
 import '../common/chart_semantics.dart';
 import '../common/chart_text.dart';
+import '../timeline/timeline_format.dart';
 import 'growth_metric.dart';
 import 'who_percentiles.dart';
 
@@ -13,7 +14,10 @@ import 'who_percentiles.dart';
 ///
 /// Announces itself and each measurement to a screen reader, and its axis
 /// labels follow the reader's text size (#24).
-class GrowthChart extends StatelessWidget {
+///
+/// Tapping it picks the nearest measurement and reads it out underneath —
+/// date, value, age and percentile — as the trend charts do (#46).
+class GrowthChart extends StatefulWidget {
   const GrowthChart({
     super.key,
     required this.points,
@@ -21,6 +25,8 @@ class GrowthChart extends StatelessWidget {
     required this.units,
     this.curves = const [],
     this.height = 240,
+    this.birthDate,
+    this.percentileOf,
   });
 
   final List<GrowthPoint> points;
@@ -29,8 +35,54 @@ class GrowthChart extends StatelessWidget {
   final List<PercentileCurve> curves;
   final double height;
 
+  /// For the readout's date; without it the readout gives the age only.
+  final DateTime? birthDate;
+
+  /// A stored point's WHO percentile, or null when it has none (no sex set).
+  final double? Function(GrowthPoint point)? percentileOf;
+
+  @override
+  State<GrowthChart> createState() => _GrowthChartState();
+}
+
+class _GrowthChartState extends State<GrowthChart> {
+  int? _selected;
+
+  @override
+  void didUpdateWidget(GrowthChart old) {
+    super.didUpdateWidget(old);
+    // Another metric, or a measurement added or removed: the index no
+    // longer means the same point.
+    if (old.metric != widget.metric ||
+        old.points.length != widget.points.length) {
+      _selected = null;
+    }
+  }
+
+  String _readout(int i, String unit, List<GrowthPoint> shown) {
+    final stored = widget.points[i];
+    final p = shown[i];
+    final value = p.value.toStringAsFixed(1);
+    final age = p.ageMonths < 1
+        ? '${(p.ageMonths * 30.4375).round()} days'
+        : '${p.ageMonths.toStringAsFixed(1)} mo';
+    final percentile = widget.percentileOf?.call(stored);
+    return [
+      if (widget.birthDate case final b?)
+        TimelineFormat.shortDate(dateAtAge(b, p.ageMonths)),
+      '$value $unit',
+      age,
+      if (percentile != null) percentileLabel(percentile),
+    ].join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final points = widget.points;
+    final metric = widget.metric;
+    final units = widget.units;
+    final curves = widget.curves;
+    final height = widget.height;
     final theme = Theme.of(context);
     if (points.isEmpty) {
       return SizedBox(
@@ -57,6 +109,73 @@ class GrowthChart extends StatelessWidget {
       style: TextStyle(fontSize: 10, color: theme.colorScheme.onSurfaceVariant),
     );
 
+    final painter = _GrowthChartPainter(
+      points: shown,
+      curves: [
+        for (final c in curves) (label: c.label, points: toDisplay(c.points)),
+      ],
+      unit: unit,
+      line: theme.colorScheme.primary,
+      band: theme.colorScheme.tertiary,
+      grid: theme.colorScheme.outlineVariant,
+      text: text,
+      // The percentile labels sit inside the plot against the curves,
+      // so they stay a size down from the axis.
+      small: ChartText(
+        style: text.style.copyWith(fontSize: 8),
+        scaler: text.scaler,
+      ),
+      selected: _selected,
+    );
+
+    final selected = _selected;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, box) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (d) => setState(() {
+              final i = painter.nearest(
+                Size(box.maxWidth, height),
+                d.localPosition,
+              );
+              // Tapping the picked point again puts the readout away.
+              _selected = i == _selected ? null : i;
+            }),
+            child: _chart(painter, points, unit, shown, curves, height),
+          ),
+        ),
+        // Always there, so picking a point does not shift the page.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+          child: Text(
+            selected == null || selected >= shown.length
+                ? 'Tap the chart to read a measurement'
+                : _readout(selected, unit, shown),
+            key: const ValueKey('growth-readout'),
+            textAlign: TextAlign.center,
+            style: selected == null
+                ? theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  )
+                : theme.textTheme.titleSmall,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _chart(
+    _GrowthChartPainter painter,
+    List<GrowthPoint> points,
+    String unit,
+    List<GrowthPoint> shown,
+    List<PercentileCurve> curves,
+    double height,
+  ) {
+    final metric = widget.metric;
     return SizedBox(
       height: height,
       child: Semantics(
@@ -67,27 +186,7 @@ class GrowthChart extends StatelessWidget {
           hasPercentiles: curves.length >= 2,
         ),
         explicitChildNodes: true,
-        child: CustomPaint(
-          painter: _GrowthChartPainter(
-            points: shown,
-            curves: [
-              for (final c in curves)
-                (label: c.label, points: toDisplay(c.points)),
-            ],
-            unit: unit,
-            line: theme.colorScheme.primary,
-            band: theme.colorScheme.tertiary,
-            grid: theme.colorScheme.outlineVariant,
-            text: text,
-            // The percentile labels sit inside the plot against the curves,
-            // so they stay a size down from the axis.
-            small: ChartText(
-              style: text.style.copyWith(fontSize: 8),
-              scaler: text.scaler,
-            ),
-          ),
-          child: const SizedBox.expand(),
-        ),
+        child: CustomPaint(painter: painter, child: const SizedBox.expand()),
       ),
     );
   }
@@ -103,7 +202,11 @@ class _GrowthChartPainter extends CustomPainter {
     required this.grid,
     required this.text,
     required this.small,
+    this.selected,
   });
+
+  /// The measurement picked by a tap, ringed and ruled.
+  final int? selected;
 
   final List<GrowthPoint> points;
   final List<PercentileCurve> curves;
@@ -245,6 +348,41 @@ class _GrowthChartPainter extends CustomPainter {
     for (final p in points) {
       canvas.drawCircle(toPixel(p.ageMonths, p.value), 3.5, dotPaint);
     }
+
+    if (selected case final i? when i < points.length) {
+      final o = toPixel(points[i].ageMonths, points[i].value);
+      canvas.drawLine(
+        Offset(o.dx, plot.top),
+        Offset(o.dx, plot.bottom),
+        Paint()
+          ..color = line.withValues(alpha: 0.35)
+          ..strokeWidth = 1,
+      );
+      canvas.drawCircle(
+        o,
+        7,
+        Paint()
+          ..color = line
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
+  }
+
+  /// The measurement nearest across to [at], in a chart of [size].
+  int? nearest(Size size, Offset at) {
+    if (points.isEmpty) return null;
+    final b = _Bounds.of(points, curves);
+    final plot = _plot(size, b);
+    double xOf(GrowthPoint p) =>
+        plot.left + (p.ageMonths - b.minX) / (b.maxX - b.minX) * plot.width;
+    var best = 0;
+    for (var i = 1; i < points.length; i++) {
+      if ((xOf(points[i]) - at.dx).abs() < (xOf(points[best]) - at.dx).abs()) {
+        best = i;
+      }
+    }
+    return best;
   }
 
   /// One node per measurement, sized to a comfortable target around the dot
@@ -283,6 +421,7 @@ class _GrowthChartPainter extends CustomPainter {
       old.points != points ||
       old.curves != curves ||
       old.line != line ||
+      old.selected != selected ||
       old.text != text;
 
   @override

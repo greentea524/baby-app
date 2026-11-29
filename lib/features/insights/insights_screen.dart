@@ -131,6 +131,15 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                                       ReportTables(
                                         stats: data.stats,
                                         units: ref.watch(unitSystemProvider),
+                                        // As a chart's bar does (#32).
+                                        onOpenDay: (day) {
+                                          ref
+                                              .read(
+                                                selectedDayProvider.notifier,
+                                              )
+                                              .setDay(day);
+                                          context.push(AppRoutes.timeline);
+                                        },
                                       ),
                                     ],
                                   )
@@ -314,6 +323,7 @@ class _Today extends ConsumerWidget {
           title: 'Through the day',
           subtitle: 'Every entry, midnight to midnight',
           child: DayTimelineStrip(
+            now: today,
             marks: dayMarks(
               day: today,
               feedings: data.feedings,
@@ -519,32 +529,59 @@ class _SummaryGrid extends ConsumerWidget {
     ];
 
     final theme = Theme.of(context);
+    Widget tile(({String label, String value, String? detail}) t) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(t.label, style: theme.textTheme.labelSmall),
+          const SizedBox(height: 2),
+          Text(t.value, style: theme.textTheme.titleMedium),
+          if (t.detail != null)
+            Text(t.detail!, style: theme.textTheme.bodySmall),
+        ],
+      ),
+    );
+
+    // A grid of equal tiles (#46): two across on a phone, three on anything
+    // wider. Each row is as tall as its tallest tile, so the tiles line up
+    // both ways; a last row that is short stretches its tiles across rather
+    // than leaving one stranded at the left.
+    const gap = 8.0;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final t in tiles)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(t.label, style: theme.textTheme.labelSmall),
-                  const SizedBox(height: 2),
-                  Text(t.value, style: theme.textTheme.titleMedium),
-                  if (t.detail != null)
-                    Text(t.detail!, style: theme.textTheme.bodySmall),
-                ],
-              ),
-            ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final columns = box.maxWidth >= 560 ? 3 : 2;
+          return Column(
+            key: ValueKey('summary-grid-$columns'),
+            children: [
+              for (var i = 0; i < tiles.length; i += columns) ...[
+                if (i > 0) const SizedBox(height: gap),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (
+                        var j = i;
+                        j < i + columns && j < tiles.length;
+                        j++
+                      ) ...[
+                        if (j > i) const SizedBox(width: gap),
+                        Expanded(child: tile(tiles[j])),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

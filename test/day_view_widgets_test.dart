@@ -228,6 +228,25 @@ void main() {
       expect(find.text('1 top-up'), findsOneWidget);
     });
 
+    testWidgets('today says where now is (#46)', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(
+        tester,
+        DayTimelineStrip(marks: marks, now: DateTime(2026, 7, 30, 15)),
+      );
+      final labels = semanticLabels(tester, find.byType(DayTimelineStrip));
+      expect(labels.any((l) => l.endsWith('It is now 3p.')), isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('an earlier day has no now', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, const DayTimelineStrip(marks: marks));
+      final labels = semanticLabels(tester, find.byType(DayTimelineStrip));
+      expect(labels.any((l) => l.contains('It is now')), isFalse);
+      handle.dispose();
+    });
+
     testWidgets('says so when the day is empty', (tester) async {
       await pump(tester, const DayTimelineStrip(marks: []));
       expect(find.text('Nothing logged on this day.'), findsOneWidget);

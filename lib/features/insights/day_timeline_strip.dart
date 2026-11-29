@@ -39,7 +39,23 @@ import 'feed_pattern_data.dart';
 /// that there is no second dimension here: every mark sits at the same height,
 /// and a dot invites the eye to look for a meaning in that.
 class DayTimelineStrip extends StatelessWidget {
-  const DayTimelineStrip({super.key, required this.marks, this.height = 46});
+  const DayTimelineStrip({
+    super.key,
+    required this.marks,
+    this.height = 46,
+    this.now,
+  });
+
+  /// The time now, when the strip is showing today (#46). Drawn as a thin
+  /// rule, so the empty stretch after it reads as the part of the day still
+  /// to come rather than as a quiet afternoon.
+  final DateTime? now;
+
+  /// [now] as hours since midnight, for the painter.
+  double? get _nowHour => switch (now) {
+    final n? => n.hour + n.minute / 60,
+    null => null,
+  };
 
   /// In time order, as [dayMarks] returns them — the strip nudges marks that
   /// would overlap, which needs to happen left to right.
@@ -105,6 +121,8 @@ class DayTimelineStrip extends StatelessWidget {
               painter: _StripPainter(
                 marks: marks,
                 colourOf: colourOf,
+                nowHour: _nowHour,
+                nowColour: scheme.primary,
                 night: scheme.onSurface.withValues(alpha: 0.05),
                 grid: scheme.outlineVariant,
                 halo: scheme.surface,
@@ -146,8 +164,12 @@ class DayTimelineStrip extends StatelessWidget {
     ];
     final first = _clock(marks.first.hour);
     final last = _clock(marks.last.hour);
+    final upTo = switch (_nowHour) {
+      final h? => ' It is now ${_clock(h)}.',
+      null => '',
+    };
     return 'The day as a timeline. ${parts.join(', ')}, '
-        'from $first to $last.';
+        'from $first to $last.$upTo';
   }
 
   static String _clock(double hour) {
@@ -213,9 +235,15 @@ class _StripPainter extends CustomPainter {
     required this.grid,
     required this.halo,
     required this.text,
+    this.nowHour,
+    this.nowColour = const Color(0x00000000),
   });
 
   final List<DayMark> marks;
+
+  /// Where "now" falls, in hours, or null on a day that is over.
+  final double? nowHour;
+  final Color nowColour;
   final Color Function(DayMarkKind) colourOf;
   final Color night;
   final Color grid;
@@ -349,11 +377,36 @@ class _StripPainter extends CustomPainter {
         Paint()..color = colourOf(mark.kind),
       );
     }
+
+    // Now: the rest of the day faintly veiled, and a thin rule with a dot
+    // at the top where the day has got to. Over the marks, so it is never
+    // hidden behind one logged a minute ago.
+    if (nowHour case final h?) {
+      final nx = x(h.clamp(0, 24).toDouble());
+      canvas.drawRect(
+        Rect.fromLTRB(nx, band.top, band.right, band.bottom),
+        Paint()..color = halo.withValues(alpha: 0.45),
+      );
+      canvas.drawLine(
+        Offset(nx, band.top + 2),
+        Offset(nx, band.bottom),
+        Paint()
+          ..color = nowColour
+          ..strokeWidth = 1.5,
+      );
+      canvas.drawCircle(
+        Offset(nx, band.top + 2),
+        2.5,
+        Paint()..color = nowColour,
+      );
+    }
   }
 
   @override
   bool shouldRepaint(_StripPainter old) =>
       old.marks != marks ||
+      old.nowHour != nowHour ||
+      old.nowColour != nowColour ||
       old.night != night ||
       old.halo != halo ||
       old.text != text;

@@ -487,6 +487,7 @@ class _TodayCharts extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           DayTimelineStrip(
+            now: now,
             marks: dayMarks(
               day: now,
               feedings: today.feedings,

@@ -87,6 +87,15 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
                         metric: _metric,
                         units: units,
                         curves: curves,
+                        birthDate: baby.birthDate,
+                        percentileOf: baby.sex == null
+                            ? null
+                            : (p) => whoPercentile(
+                                _metric,
+                                baby.sex!,
+                                p.ageMonths,
+                                p.value,
+                              ),
                       ),
                     ),
                     if (baby.sex != null)
@@ -99,6 +108,15 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
                         ),
                       ),
                     const Divider(),
+                    // Under the rule, so the list reads as its own part of
+                    // the page rather than more of the chart's notes (#46).
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      child: Text(
+                        'Measurements',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
                     if (measurements.isEmpty)
                       const Padding(
                         padding: EdgeInsets.all(24),

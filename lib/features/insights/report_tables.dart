@@ -16,10 +16,18 @@ import 'range_stats.dart';
 /// Takes a [RangeStats] and nothing else — every figure here is one Insights
 /// already has, so switching to this view costs no fetch and no recompute.
 class ReportTables extends StatelessWidget {
-  const ReportTables({super.key, required this.stats, required this.units});
+  const ReportTables({
+    super.key,
+    required this.stats,
+    required this.units,
+    this.onOpenDay,
+  });
 
   final RangeStats stats;
   final UnitSystem units;
+
+  /// Opens a day the table lists, as tapping a chart's bar does (#46).
+  final void Function(DateTime day)? onOpenDay;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +38,7 @@ class ReportTables extends StatelessWidget {
         children: [
           _SectionTitle('Day by day'),
           const SizedBox(height: 8),
-          _DailyTable(stats: stats, units: units),
+          _DailyTable(stats: stats, units: units, onOpenDay: onOpenDay),
           const SizedBox(height: 24),
           // Under the days rather than over them: the table is what the view
           // is for, and a summary reads as a summary when it comes after the
@@ -161,10 +169,11 @@ class _Overview extends StatelessWidget {
 /// than being allowed to squeeze or overflow — the discipline the charts
 /// already follow.
 class _DailyTable extends StatelessWidget {
-  const _DailyTable({required this.stats, required this.units});
+  const _DailyTable({required this.stats, required this.units, this.onOpenDay});
 
   final RangeStats stats;
   final UnitSystem units;
+  final void Function(DateTime day)? onOpenDay;
 
   @override
   Widget build(BuildContext context) {
@@ -180,6 +189,8 @@ class _DailyTable extends StatelessWidget {
         dataRowMinHeight: 36,
         dataRowMaxHeight: 52,
         columnSpacing: 20,
+        // Rows open their day; there is nothing to select, so no boxes.
+        showCheckboxColumn: false,
         columns: [
           const DataColumn(label: Text('Date')),
           const DataColumn(label: Text('Feeds'), numeric: true),
@@ -193,6 +204,9 @@ class _DailyTable extends StatelessWidget {
         rows: [
           for (final row in stats.days)
             DataRow(
+              onSelectChanged: onOpenDay == null
+                  ? null
+                  : (_) => onOpenDay!(row.day),
               cells: [
                 DataCell(Text(TimelineFormat.shortDate(row.day))),
                 DataCell(Text('${row.stats.feedCount}')),

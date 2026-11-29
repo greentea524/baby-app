@@ -146,4 +146,21 @@ void main() {
     expect(find.textContaining(' · '), findsWidgets);
     expect(find.text('Open this day'), findsNothing);
   });
+
+  testWidgets('the summary tiles are one width, two to a row (#46)', (
+    tester,
+  ) async {
+    await pumpInsights(tester);
+    Rect tileOf(String label) => tester.getRect(
+      find
+          .ancestor(of: find.text(label), matching: find.byType(Container))
+          .first,
+    );
+    final a = tileOf('Feeds / day');
+    final b = tileOf('Avg interval');
+    expect(a.width, closeTo(b.width, 0.5));
+    expect(a.top, b.top);
+    expect(a.height, b.height);
+    expect(find.byKey(const ValueKey('summary-grid-2')), findsWidgets);
+  });
 }

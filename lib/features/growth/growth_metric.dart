@@ -42,6 +42,10 @@ const double _daysPerMonth = 30.4375;
 double ageInMonths(DateTime birthDate, DateTime date) =>
     date.difference(birthDate).inHours / 24 / _daysPerMonth;
 
+/// The day a point at [ageMonths] was measured: [ageInMonths] undone.
+DateTime dateAtAge(DateTime birthDate, double ageMonths) =>
+    birthDate.add(Duration(hours: (ageMonths * _daysPerMonth * 24).round()));
+
 /// One plotted point: the baby's age (months) and the metric value.
 typedef GrowthPoint = ({double ageMonths, double value});
 
