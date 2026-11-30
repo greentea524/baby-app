@@ -173,6 +173,8 @@ class _DropOffSheetState extends ConsumerState<_DropOffSheet> {
           onChanged: (v) => setState(() => _autoFeed = v),
         ),
         if (_autoFeed) ...[
+          _FirstAutoFeed(droppedAt: _time, intervalMinutes: interval),
+          const SizedBox(height: 4),
           const SizedBox(height: 8),
           SegmentedButton<MilkKind>(
             segments: [
@@ -200,6 +202,63 @@ class _DropOffSheetState extends ConsumerState<_DropOffSheet> {
           icon: const Icon(awayIcon),
           label: const Text('Drop off'),
         ),
+      ],
+    );
+  }
+}
+
+/// When the first automatic feed will be, and what it is counted from, so a
+/// feed not yet logged shows up before the drop-off rather than as a feed
+/// logged at the door.
+class _FirstAutoFeed extends ConsumerWidget {
+  const _FirstAutoFeed({
+    required this.droppedAt,
+    required this.intervalMinutes,
+  });
+
+  final DateTime droppedAt;
+  final int intervalMinutes;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final feeds = ref.watch(recentFeedingsProvider).value ?? const [];
+    final last = lastClockFeed(feeds);
+    final first = firstAutoFeed(
+      CareStay(
+        id: '',
+        droppedAt: droppedAt,
+        carer: '',
+        intervalMinutes: intervalMinutes,
+      ),
+      last,
+    );
+    String clock(DateTime t) => TimeOfDay.fromDateTime(t).format(context);
+    final theme = Theme.of(context);
+    final atDoor = !first.isAfter(droppedAt);
+    final text = switch (last) {
+      null =>
+        'No feed logged yet, so the first auto feed is at '
+            '${clock(first)}, an interval after drop-off.',
+      final l when atDoor =>
+        'The last feed logged was at ${clock(l)}, so one is logged at '
+            'drop-off. If they have eaten since, log that feed first.',
+      final l =>
+        'First auto feed at ${clock(first)}, from the last feed at '
+            '${clock(l)}.',
+    };
+    return Row(
+      key: const ValueKey('first-auto-feed'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          atDoor ? Icons.info_outline : Icons.schedule,
+          size: 18,
+          color: atDoor
+              ? theme.colorScheme.error
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
       ],
     );
   }

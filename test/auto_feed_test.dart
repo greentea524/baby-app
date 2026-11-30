@@ -115,4 +115,62 @@ void main() {
       );
     },
   );
+
+  group('a feed logged late moves the automatic ones', () {
+    FeedingEvent hand(DateTime t, {bool snack = false}) => FeedingEvent(
+      id: 'h${t.hour}${t.minute}',
+      type: FeedingType.bottle,
+      startTime: t,
+      amountMl: 120,
+      isSnack: snack,
+    );
+    FeedingEvent auto(DateTime t) => autoFeedAt(stay(), t);
+
+    test('the 7:00 feed logged after an 8:00 drop-off removes the feed '
+        'logged at the door', () {
+      // The app knew only of a 3:00 feed, so logged one at drop-off.
+      final feeds = [auto(drop), hand(at(7)), hand(at(3))];
+      expect(supersededAutoFeeds(feeds, stay()), [autoFeedId(stay(), drop)]);
+      // With it gone, the next is planned from 7:00: 10:00, not 11:00.
+      expect(
+        autoFeedTimes(
+          stay: stay(autoUntil: drop),
+          lastFeed: at(7),
+          until: at(10, 30),
+        ),
+        [at(10)],
+      );
+    });
+
+    test('Grandma feeding at 10:30 removes an automatic 10:45', () {
+      final feeds = [auto(at(10, 45)), hand(at(10, 30))];
+      expect(supersededAutoFeeds(feeds, stay()), hasLength(1));
+    });
+
+    test('but not automatic feeds before it, or a full interval after', () {
+      final feeds = [auto(at(13)), hand(at(10)), auto(at(9))];
+      expect(supersededAutoFeeds(feeds, stay()), isEmpty);
+    });
+
+    test('a top-up moves nothing', () {
+      final feeds = [auto(drop), hand(at(7, 30), snack: true)];
+      expect(supersededAutoFeeds(feeds, stay()), isEmpty);
+    });
+
+    test('nor does another automatic feed', () {
+      expect(supersededAutoFeeds([auto(at(11)), auto(drop)], stay()), isEmpty);
+    });
+  });
+
+  group('the first automatic feed, as the drop-off sheet says it', () {
+    test('an interval after the last feed', () {
+      expect(firstAutoFeed(stay(), at(7)), at(10));
+    });
+    test('at drop-off when the last feed is too long ago', () {
+      expect(firstAutoFeed(stay(), at(3)), drop);
+    });
+    test('an interval after drop-off with no feed at all', () {
+      expect(firstAutoFeed(stay(), null), at(11));
+    });
+  });
 }

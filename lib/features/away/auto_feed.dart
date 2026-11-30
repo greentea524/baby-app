@@ -53,6 +53,13 @@ List<DateTime> autoFeedTimes({
   return times;
 }
 
+/// When [stay]'s first automatic feed will be, given the last feed at
+/// [lastFeed]: for the drop-off sheet to say before anything is logged.
+DateTime firstAutoFeed(CareStay stay, DateTime? lastFeed) {
+  final t = (lastFeed ?? stay.droppedAt).add(stay.interval);
+  return t.isBefore(stay.droppedAt) ? stay.droppedAt : t;
+}
+
 /// The feed logged automatically at [at] during [stay].
 FeedingEvent autoFeedAt(CareStay stay, DateTime at) => FeedingEvent(
   id: autoFeedId(stay, at),
@@ -126,6 +133,32 @@ Future<int> logAutoFeeds({
   });
 }
 
+/// The ids of [stay]'s automatic feeds that a feed logged by hand has since
+/// overtaken: any less than a feed interval after a hand-logged one.
+///
+/// The automatic feeds go by the last feed the app knew of. If the morning
+/// feed was logged only after the drop-off — or Grandma texts that she fed
+/// at 10:30 — the ones planned from the older feed are wrong: the 7:00 feed
+/// logged late means no feed at the 7:30 drop-off, but one at 10:00. Those
+/// go, and the next is planned from the hand-logged feed.
+List<String> supersededAutoFeeds(List<FeedingEvent> feeds, CareStay stay) {
+  final hand = [
+    for (final f in feeds)
+      if (!isAutoFeed(f) && drivesFeedClock(f)) f.startTime,
+  ];
+  if (hand.isEmpty) return const [];
+  return [
+    for (final f in feeds)
+      if (f.id.startsWith(stay.autoFeedPrefix) &&
+          hand.any(
+            (h) =>
+                h.isBefore(f.startTime) &&
+                f.startTime.difference(h) < stay.interval,
+          ))
+        f.id,
+  ];
+}
+
 /// The last feed that drives the feed clock, from the newest-first [feeds].
 DateTime? lastClockFeed(List<FeedingEvent> feeds) {
   for (final f in feeds) {
@@ -166,8 +199,21 @@ class AutoFeeder {
     if (current == null || !current.autoFeed || user == null || baby == null) {
       return 0;
     }
-    final feeds = _ref.read(recentFeedingsProvider).value;
-    if (feeds == null) return 0;
+    final all = _ref.read(recentFeedingsProvider).value;
+    if (all == null) return 0;
+    // Feeds planned from an older feed than one since logged by hand go,
+    // and are left out of the planning below.
+    final stale = supersededAutoFeeds(all, current).toSet();
+    if (stale.isNotEmpty) {
+      final repo = _ref.read(feedingRepositoryProvider);
+      for (final id in stale) {
+        unawaited(repo?.delete(id).catchError((_) {}));
+      }
+    }
+    final feeds = [
+      for (final f in all)
+        if (!stale.contains(f.id)) f,
+    ];
     final end = until ?? DateTime.now();
     if (autoFeedTimes(
       stay: current,
