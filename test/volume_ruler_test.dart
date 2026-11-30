@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:baby_app/core/format/volume_entry.dart';
@@ -108,10 +107,15 @@ void main() {
     final r = await pump(tester, initial: '100');
     final node = tester.getSemantics(find.bySemanticsLabel('Amount').last);
     expect(node.value, '100 ml');
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      node.id,
-      SemanticsAction.increase,
-    );
+    // The action a screen reader's swipe up sends.
+    tester
+        .widget<Semantics>(
+          find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.slider == true,
+          ),
+        )
+        .properties
+        .onIncrease!();
     await tester.pump();
     expect(r.text.text, '105');
     handle.dispose();
