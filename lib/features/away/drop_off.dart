@@ -12,6 +12,7 @@ import '../../data/models/care_stay.dart';
 import '../../data/models/feeding_event.dart';
 import '../../data/models/milk_kind.dart';
 import '../../data/repositories/repository_providers.dart';
+import '../common/action_snack_bar.dart';
 import '../common/app_sheet.dart';
 import '../common/event_time_row.dart';
 import '../common/save_and_close.dart';
@@ -107,15 +108,16 @@ class _DropOffSheetState extends ConsumerState<_DropOffSheet> {
     _saving = true;
     saveAndClose(context, () {
       final added = repo.addNow(stay);
+      // Goes by itself after a few seconds, or with its ✕. A plain SnackBar
+      // with Undo on it stayed up until tapped.
       messenger.showSnackBar(
-        SnackBar(
+        actionSnackBar(
           content: Text(
             carer.isEmpty ? 'Dropped off' : 'Dropped off with $carer',
           ),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => unawaited(repo.delete(added.id)),
-          ),
+          actionLabel: 'Undo',
+          onAction: () => unawaited(repo.delete(added.id)),
+          duration: const Duration(seconds: 4),
         ),
       );
       return added.written;

@@ -14,6 +14,10 @@ import 'package:flutter/material.dart';
 /// passed the bar is only in the way. So every action snack bar in the app
 /// goes through this, which asks for the old behaviour back explicitly rather
 /// than trusting a default that has already moved once.
+///
+/// It also has an ✕, so it can be put away straight off rather than waited
+/// out: it sits over the bottom of the screen, often over a row someone
+/// is about to tap.
 SnackBar actionSnackBar({
   required Widget content,
   required String actionLabel,
@@ -23,5 +27,6 @@ SnackBar actionSnackBar({
   content: content,
   duration: duration,
   persist: false,
+  showCloseIcon: true,
   action: SnackBarAction(label: actionLabel, onPressed: onAction),
 );
