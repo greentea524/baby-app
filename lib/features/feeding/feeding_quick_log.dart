@@ -699,6 +699,7 @@ class _BottleFormState extends ConsumerState<_BottleForm> {
         VolumeField(
           controller: _amountController,
           unit: _unit,
+          ruler: true,
           // Not with a draft: the amount is already there, and a keyboard
           // coming up would cover the Save button it is one tap from.
           autofocus: widget.existing == null && widget.draft == null,

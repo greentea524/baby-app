@@ -208,6 +208,8 @@ class _PumpingSheetState extends ConsumerState<_PumpingSheet> {
           controller: _amount,
           unit: _unit,
           autofocus: !isEdit,
+          ruler: true,
+          rulerMaxMl: 500,
           onUnitChanged: (unit, text) => setState(() {
             _unit = unit;
             _amount.text = text;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/format/volume_entry.dart';
 import 'number_input.dart';
+import 'volume_ruler.dart';
 
 /// An amount field with a unit beside it, shared by the bottle and pumping
 /// forms.
@@ -20,7 +21,17 @@ class VolumeField extends StatelessWidget {
     this.label = 'Amount',
     this.errorText,
     this.autofocus = false,
+    this.ruler = false,
+    this.rulerMaxMl = 400,
   });
+
+  /// A [VolumeRuler] under the field, to drag instead of typing. With it
+  /// the field does not take focus on its own: the keyboard coming up
+  /// would cover the ruler it is there to save you from.
+  final bool ruler;
+
+  /// Where the ruler ends.
+  final double rulerMaxMl;
 
   final TextEditingController controller;
   final VolumeUnit unit;
@@ -50,13 +61,31 @@ class VolumeField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final field = _field();
+    if (!ruler) return field;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        field,
+        VolumeRuler(
+          controller: controller,
+          unit: unit,
+          onChanged: onChanged,
+          maxMl: rulerMaxMl,
+        ),
+      ],
+    );
+  }
+
+  Widget _field() {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: TextField(
             controller: controller,
-            autofocus: autofocus,
+            autofocus: autofocus && !ruler,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: positiveDecimalInput,
             decoration: InputDecoration(

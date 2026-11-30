@@ -176,6 +176,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ],
               ),
         title: baby == null ? const Text('Home') : const BabySwitcher(),
+        // Settings, now it is no longer a tab: a gear in the corner, where
+        // it is seen without taking room from the things used every day.
+        actions: [
+          IconButton(
+            key: const ValueKey('open-settings'),
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
+            onPressed: () => context.push(AppRoutes.settings),
+          ),
+        ],
         // The next visit lives in the corner rather than in the status card:
         // it is the one thing on Home you cannot act on today, so it wants to
         // be visible without taking a row from the things you can.

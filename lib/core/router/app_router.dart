@@ -64,6 +64,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.fridge,
         builder: (context, state) => const FridgeScreen(),
       ),
+      // Outside the shell too: Settings is opened now and then, from the gear
+      // on Home, and was not worth a fifth of the tab bar. Pushed, it gets a
+      // back button for free.
+      GoRoute(
+        path: AppRoutes.settings,
+        builder: (context, state) => const SettingsScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             _NavigationShell(navigationShell: navigationShell),
@@ -97,14 +104,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppRoutes.appointments,
                 builder: (context, state) => const AppointmentsScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.settings,
-                builder: (context, state) => const SettingsScreen(),
               ),
             ],
           ),
@@ -176,11 +175,6 @@ class _NavigationShell extends ConsumerWidget {
             icon: Icon(Icons.event_outlined),
             selectedIcon: Icon(Icons.event),
             label: 'Visits',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
           ),
         ],
       ),

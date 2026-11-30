@@ -316,6 +316,7 @@ class _BottleSheetState extends ConsumerState<_BottleSheet> {
           controller: _amount,
           unit: _unit,
           autofocus: !isEdit,
+          ruler: true,
           onUnitChanged: (unit, text) => setState(() {
             _unit = unit;
             _amount.text = text;

@@ -188,6 +188,7 @@ class _DropOffSheetState extends ConsumerState<_DropOffSheet> {
           VolumeField(
             controller: _amount,
             unit: _unit,
+            ruler: true,
             label: 'Each feed',
             onUnitChanged: (unit, text) => setState(() {
               _unit = unit;

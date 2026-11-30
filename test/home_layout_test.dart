@@ -175,6 +175,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Settings is a gear in the corner, not a tab', (tester) async {
+    await pumpHome(tester);
+    expect(find.byKey(const ValueKey('open-settings')), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
+    // At 200% text on a small phone, still there and nothing overflows.
+    await pumpHome(tester, textScale: 2.0, size: const Size(320, 640));
+    expect(find.byKey(const ValueKey('open-settings')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the fixture really is a full Home', (tester) async {
     // Guards the harness, not the app: the streams need a second frame to
     // deliver, and without it every test below would be quietly measuring an

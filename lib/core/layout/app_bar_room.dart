@@ -85,6 +85,9 @@ class AppBarRoom {
           clockWidth -
           (medicine ? medicineWidth : 0) -
           _dropOff -
+          // Also covers Home's Settings gear: the appointment's share is
+          // still counted, though it now sits in the row below, and the gear
+          // fits well inside it.
           (appointment ? appointmentWidth : 0) -
           barPadding >=
       nameFloor;
