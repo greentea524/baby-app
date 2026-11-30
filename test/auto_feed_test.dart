@@ -157,8 +157,32 @@ void main() {
       expect(supersededAutoFeeds(feeds, stay()), isEmpty);
     });
 
-    test('nor does another automatic feed', () {
+    test('automatic feeds a full interval apart all stay', () {
       expect(supersededAutoFeeds([auto(at(11)), auto(drop)], stay()), isEmpty);
+    });
+
+    test('one planned from a feed since removed goes (the 10:16 after '
+        '9:29)', () {
+      // 2h30 interval. 6:59 by hand; 9:29 planned from it; 10:16 planned
+      // by a device that still had a 7:46 feed at the door.
+      final s = stay(interval: 150);
+      FeedingEvent a(DateTime t) => autoFeedAt(s, t);
+      final feeds = [a(at(10, 16)), a(at(9, 29)), hand(at(6, 59))];
+      expect(supersededAutoFeeds(feeds, s), [autoFeedId(s, at(10, 16))]);
+    });
+
+    test('a feed that goes is not counted against the next', () {
+      // 7:00 by hand; 8:00 is too soon and goes; 10:00 is a full interval
+      // after 7:00, so it stays even though it is two hours after 8:00.
+      final feeds = [auto(at(10)), auto(at(8)), hand(at(7))];
+      expect(supersededAutoFeeds(feeds, stay()), [autoFeedId(stay(), at(8))]);
+    });
+
+    test('feeds logged by hand are never removed', () {
+      final feeds = [hand(at(9)), auto(at(8, 30)), hand(at(8))];
+      expect(supersededAutoFeeds(feeds, stay()), [
+        autoFeedId(stay(), at(8, 30)),
+      ]);
     });
   });
 

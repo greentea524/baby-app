@@ -133,30 +133,42 @@ Future<int> logAutoFeeds({
   });
 }
 
-/// The ids of [stay]'s automatic feeds that a feed logged by hand has since
-/// overtaken: any less than a feed interval after a hand-logged one.
+/// The ids of [stay]'s automatic feeds that come too soon after the feed
+/// before them: less than a feed interval after it.
 ///
-/// The automatic feeds go by the last feed the app knew of. If the morning
-/// feed was logged only after the drop-off — or Grandma texts that she fed
-/// at 10:30 — the ones planned from the older feed are wrong: the 7:00 feed
-/// logged late means no feed at the 7:30 drop-off, but one at 10:00. Those
-/// go, and the next is planned from the hand-logged feed.
+/// The automatic feeds go by the last feed the app knew of, and that can
+/// change under them. If the morning feed was logged only after the
+/// drop-off — or Grandma texts that she fed at 10:30 — the ones planned
+/// from the older feed are wrong: the 7:00 feed logged late means no feed
+/// at the 7:30 drop-off, but one at 10:00. And a device that had not yet
+/// caught up can plan from a feed that has since gone, leaving two
+/// automatic feeds 47 minutes apart. Each such feed goes, and the next is
+/// planned from the one before it.
+///
+/// Walked oldest first, so a feed that goes is not then counted against
+/// the one after it. Feeds logged by hand are never removed, and a top-up
+/// counts for nothing either way.
 List<String> supersededAutoFeeds(List<FeedingEvent> feeds, CareStay stay) {
-  final hand = [
+  // A minute's slack: an automatic feed exactly an interval after the one
+  // before is on time, whatever rounding a stored time picked up.
+  final tooSoon = stay.interval - const Duration(minutes: 1);
+  final clock = [
     for (final f in feeds)
-      if (!isAutoFeed(f) && drivesFeedClock(f)) f.startTime,
-  ];
-  if (hand.isEmpty) return const [];
-  return [
-    for (final f in feeds)
-      if (f.id.startsWith(stay.autoFeedPrefix) &&
-          hand.any(
-            (h) =>
-                h.isBefore(f.startTime) &&
-                f.startTime.difference(h) < stay.interval,
-          ))
-        f.id,
-  ];
+      if (drivesFeedClock(f)) f,
+  ]..sort((a, b) => a.startTime.compareTo(b.startTime));
+  final stale = <String>[];
+  DateTime? previous;
+  for (final f in clock) {
+    final ours = f.id.startsWith(stay.autoFeedPrefix);
+    if (ours &&
+        previous != null &&
+        f.startTime.difference(previous) < tooSoon) {
+      stale.add(f.id);
+      continue;
+    }
+    previous = f.startTime;
+  }
+  return stale;
 }
 
 /// The last feed that drives the feed clock, from the newest-first [feeds].
