@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/baby.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../common/save_and_close.dart';
+import '../timeline/timeline_format.dart';
 
 /// Create a baby (and auto-select it), or edit an existing one when
 /// [existing] is passed (KAN-135).
@@ -146,9 +147,7 @@ class _BabyDialogState extends ConsumerState<_BabyDialog> {
                   const Icon(Icons.cake_outlined, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      'Born ${_birthDate.month}/${_birthDate.day}/${_birthDate.year}',
-                    ),
+                    child: Text('Born ${TimelineFormat.fullDate(_birthDate)}'),
                   ),
                   TextButton(onPressed: _pickDate, child: const Text('Change')),
                 ],

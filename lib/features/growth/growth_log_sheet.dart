@@ -9,6 +9,7 @@ import '../common/app_sheet.dart';
 import '../common/number_input.dart';
 import '../common/save_and_close.dart';
 import 'growth_units.dart';
+import '../timeline/timeline_format.dart';
 
 /// Opens the growth measurement sheet. Pass [existing] to edit.
 Future<void> showGrowthLog(
@@ -192,7 +193,7 @@ class _GrowthSheetState extends ConsumerState<_GrowthSheet> {
           children: [
             const Icon(Icons.event, size: 20),
             const SizedBox(width: 8),
-            Expanded(child: Text('${_date.month}/${_date.day}/${_date.year}')),
+            Expanded(child: Text(TimelineFormat.fullDate(_date))),
             TextButton(onPressed: _pickDate, child: const Text('Change')),
           ],
         ),

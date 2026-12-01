@@ -34,7 +34,7 @@ void main() {
 
   testWidgets('reads date then time, matching the buttons', (tester) async {
     await pumpRow(tester, DateTime(2026, 7, 30, 14, 30));
-    expect(find.text('7/30 · 2:30 PM'), findsOneWidget);
+    expect(find.text('Jul 30 · 2:30 PM'), findsOneWidget);
   });
 
   testWidgets('Time opens only the time picker', (tester) async {

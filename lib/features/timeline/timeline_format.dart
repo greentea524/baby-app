@@ -36,6 +36,11 @@ abstract final class TimelineFormat {
   /// "Jul 24" — a compact date used to stamp rows that aren't from today.
   static String shortDate(DateTime d) => '${_months[d.month - 1]} ${d.day}';
 
+  /// "Nov 25, 2026": a date with its year, spelled so it reads the same
+  /// to everyone. 11/12/2026 is November to some readers and December to
+  /// others (#47).
+  static String fullDate(DateTime d) => '${shortDate(d)}, ${d.year}';
+
   /// "Thu, Jul 30" — weekday and date, always concrete. Unlike [dayLabel]
   /// this never collapses to "Today", so it can sit beside a relative
   /// countdown without repeating it.

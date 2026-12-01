@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../timeline/timeline_format.dart';
 
 /// Whether [time] is ahead of the clock, and so cannot describe something that
 /// has already happened.
@@ -108,7 +109,7 @@ class _EventTimeRowState extends State<EventTimeRow> {
               child: Text(
                 [
                   ?widget.label,
-                  '${widget.time.month}/${widget.time.day} · $local',
+                  '${TimelineFormat.shortDate(widget.time)} · $local',
                 ].join('  '),
               ),
             ),

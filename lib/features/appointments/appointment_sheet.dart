@@ -7,6 +7,7 @@ import '../common/delete_entry_button.dart';
 import '../common/app_sheet.dart';
 import '../common/save_and_close.dart';
 import 'appointment_format.dart';
+import '../timeline/timeline_format.dart';
 
 /// Opens the appointment sheet. Pass [existing] to edit.
 Future<void> showAppointmentSheet(
@@ -167,7 +168,7 @@ class _AppointmentSheetState extends ConsumerState<_AppointmentSheet> {
               child: OutlinedButton.icon(
                 onPressed: _pickDate,
                 icon: const Icon(Icons.event, size: 18),
-                label: Text('${_at.month}/${_at.day}/${_at.year}'),
+                label: Text(TimelineFormat.fullDate(_at)),
               ),
             ),
             const SizedBox(width: 8),

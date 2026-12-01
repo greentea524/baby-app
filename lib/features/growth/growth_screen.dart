@@ -11,6 +11,7 @@ import 'growth_log_sheet.dart';
 import 'growth_metric.dart';
 import 'growth_units.dart';
 import 'who_percentiles.dart';
+import '../timeline/timeline_format.dart';
 
 /// Growth tab: log weight/height/head over time (KAN-162) and view the
 /// trend chart (KAN-163).
@@ -246,8 +247,7 @@ class _MeasurementTile extends ConsumerWidget {
     return EventTile(
       key: ValueKey(measurement.id),
       icon: Icons.straighten,
-      title:
-          '${measurement.date.month}/${measurement.date.day}/${measurement.date.year}',
+      title: TimelineFormat.fullDate(measurement.date),
       subtitle: parts.join(' · '),
       trailing: age,
       confirmTitle: 'Delete measurement?',

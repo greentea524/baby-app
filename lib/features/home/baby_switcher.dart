@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/repositories/repository_providers.dart';
 import 'add_baby_dialog.dart';
 import 'baby_age.dart';
+import '../timeline/timeline_format.dart';
 
 /// App-bar title showing the current baby with a tap target to switch
 /// between profiles (KAN-135).
@@ -113,8 +114,7 @@ class _BabyPickerSheet extends ConsumerWidget {
               title: Text(baby.name),
               subtitle: Text(
                 '${babyAgeLabel(baby.birthDate)} · born '
-                '${baby.birthDate.month}/${baby.birthDate.day}/'
-                '${baby.birthDate.year}',
+                '${TimelineFormat.fullDate(baby.birthDate)}',
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,

@@ -36,43 +36,52 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
+          // Grouped under headers (#47): sixteen-odd rows in one run made
+          // every one of them a read-through to find.
+          const _SectionHeader('Appearance'),
           ListTile(
             leading: const Icon(Icons.brightness_6),
-            title: const Text('Appearance'),
-            subtitle: SegmentedButton<ThemeMode>(
-              segments: const [
-                ButtonSegment(
-                  value: ThemeMode.system,
-                  label: Text('System'),
-                  icon: Icon(Icons.brightness_auto),
-                ),
-                ButtonSegment(
-                  value: ThemeMode.light,
-                  label: Text('Light'),
-                  icon: Icon(Icons.light_mode),
-                ),
-                ButtonSegment(
-                  value: ThemeMode.dark,
-                  label: Text('Dark'),
-                  icon: Icon(Icons.dark_mode),
-                ),
-              ],
-              selected: {mode},
-              onSelectionChanged: (selection) {
-                ref.read(themeModeProvider.notifier).setMode(selection.first);
-              },
+            title: const Text('Theme'),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SegmentedButton<ThemeMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: ThemeMode.system,
+                    label: Text('System'),
+                    icon: Icon(Icons.brightness_auto),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.light,
+                    label: Text('Light'),
+                    icon: Icon(Icons.light_mode),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.dark,
+                    label: Text('Dark'),
+                    icon: Icon(Icons.dark_mode),
+                  ),
+                ],
+                selected: {mode},
+                onSelectionChanged: (selection) {
+                  ref.read(themeModeProvider.notifier).setMode(selection.first);
+                },
+              ),
             ),
           ),
           const _AccentPicker(),
           const _HomeLayoutPicker(),
           const _UnitsPicker(),
+          const _SectionHeader('Home & logging'),
           const _BottleShortcutToggle(),
           const _PumpingActionToggle(),
           const _PumpIntervalTile(),
           const _FridgeToggle(),
           const _MedicationToggle(),
           const ChecklistSettingsTile(),
-          const Divider(),
+          const _SectionHeader('Reminders'),
+          const _ReminderSection(),
+          const _SectionHeader('Household & data'),
           ListTile(
             leading: const Icon(Icons.group_outlined),
             title: const Text('Caregivers'),
@@ -82,9 +91,6 @@ class SettingsScreen extends ConsumerWidget {
               MaterialPageRoute<void>(builder: (_) => const CaregiversScreen()),
             ),
           ),
-          const Divider(),
-          const _ReminderSection(),
-          const Divider(),
           ListTile(
             leading: const Icon(Icons.ios_share),
             title: const Text('Export data'),
@@ -94,7 +100,6 @@ class SettingsScreen extends ConsumerWidget {
               MaterialPageRoute<void>(builder: (_) => const ExportScreen()),
             ),
           ),
-          const Divider(),
           const _InstallTile(),
           if (privacyPolicyAvailable)
             const ListTile(
@@ -136,6 +141,37 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
+/// A group's name, small and in the accent colour, lined up with the
+/// rows' text.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+      child: Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A sub-setting's leading slot: empty, but as wide as an icon, so the
+/// row's text lines up with the rows around it rather than sitting flush
+/// left under them (#47).
+const _indent = SizedBox(width: 24);
+
 /// The way back to the install guide once Home's banner is put away. Only
 /// where there is something to install: an iPhone or iPad browser tab.
 class _InstallTile extends ConsumerWidget {
@@ -171,30 +207,43 @@ class _AccentPicker extends ConsumerWidget {
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Wrap(
-          spacing: 12,
+          // The 48 targets already leave 12 between the circles.
+          spacing: 0,
           children: [
             for (final accent in AppAccent.values)
               Semantics(
                 label: accent.label,
                 button: true,
                 selected: accent == selected,
+                // 48 to tap, 36 to see (#47): the circle sits in the middle
+                // of a target the size the rest of the screen's buttons are.
                 child: InkWell(
                   onTap: () =>
                       ref.read(accentProvider.notifier).setAccent(accent),
                   customBorder: const CircleBorder(),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: accent.seed,
-                      border: accent == selected
-                          ? Border.all(color: scheme.onSurface, width: 2)
-                          : null,
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: accent.seed,
+                          border: accent == selected
+                              ? Border.all(color: scheme.onSurface, width: 2)
+                              : null,
+                        ),
+                        child: accent == selected
+                            ? Icon(
+                                Icons.check,
+                                size: 18,
+                                color: scheme.onPrimary,
+                              )
+                            : null,
+                      ),
                     ),
-                    child: accent == selected
-                        ? Icon(Icons.check, size: 18, color: scheme.onPrimary)
-                        : null,
                   ),
                 ),
               ),
@@ -392,6 +441,7 @@ class _PumpIntervalTile extends ConsumerWidget {
     final minutes = ref.watch(pumpIntervalProvider);
 
     return ListTile(
+      leading: _indent,
       title: const Text('Pump interval'),
       subtitle: Text(
         minutes == 0
@@ -448,11 +498,12 @@ class _ReminderSection extends ConsumerWidget {
         ),
         if (settings.mode == ReminderMode.fixedInterval)
           ListTile(
+            leading: _indent,
             title: const Text('Interval'),
             subtitle: Text(_minutesLabel(settings.intervalMinutes)),
             trailing: DropdownButton<int>(
               value: settings.intervalMinutes,
-              items: const [90, 120, 150, 180, 210, 240, 300, 360]
+              items: feedIntervalOptions
                   .map(
                     (m) => DropdownMenuItem(
                       value: m,
@@ -471,6 +522,7 @@ class _ReminderSection extends ConsumerWidget {
         // setting with nothing to change.
         if (settings.mode != ReminderMode.off)
           ListTile(
+            leading: _indent,
             title: const Text('Heads-up'),
             subtitle: Text(
               settings.headsUpMinutes == 0
@@ -509,6 +561,15 @@ class _ReminderSection extends ConsumerWidget {
     );
   }
 }
+
+/// The feed intervals the reminder offers.
+const feedIntervalOptions = [90, 120, 150, 180, 210, 240, 300, 360];
+
+/// The offered interval nearest [minutes]: what "set it to how they have
+/// actually been feeding" can set, since the menu holds only these.
+int nearestFeedInterval(int minutes) => feedIntervalOptions.reduce(
+  (a, b) => (b - minutes).abs() < (a - minutes).abs() ? b : a,
+);
 
 /// A gap in minutes, spelled for a menu: "90 min", "3 hr", "3 hr 30 min".
 ///
@@ -582,7 +643,7 @@ class _QuietHoursSection extends ConsumerWidget {
         ),
         if (prefs.quietHoursEnabled)
           Padding(
-            padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(56, 0, 16, 8),
             child: Row(
               children: [
                 Expanded(
@@ -634,7 +695,7 @@ class _RhythmInsight extends ConsumerWidget {
     final drifted = typical != null && (typical - chosen).abs() >= 30;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(72, 0, 16, 12),
+      padding: const EdgeInsets.fromLTRB(56, 0, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -667,6 +728,19 @@ class _RhythmInsight extends ConsumerWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
+            // The adjustment in one tap (#47), to the nearest interval the
+            // menu offers. Not done for them: the interval stays theirs.
+            if (nearestFeedInterval(typical) case final suggested
+                when suggested != chosen) ...[
+              const SizedBox(height: 8),
+              FilledButton.tonal(
+                key: const ValueKey('apply-rhythm'),
+                onPressed: () => ref
+                    .read(reminderSettingsProvider.notifier)
+                    .setIntervalMinutes(suggested),
+                child: Text('Set to ${_minutesLabel(suggested)}'),
+              ),
+            ],
           ],
         ],
       ),
