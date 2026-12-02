@@ -1,20 +1,33 @@
 name: CI
 
-# Checks for pull requests, and for what actually lands on main.
+# Pull requests run the checks. A push to main runs the same checks, then
+# deploys, but only if every one of them passed.
 #
-# Pull requests alone were not enough: this repository merges straight to
-# main, so the checks below — the formatting one in particular — had never
-# run at all, and 38 files had drifted out of shape before anyone looked.
-# Deploy re-runs analyze and test before publishing, but not the formatter,
-# so main is where that gate has to be.
+# One workflow rather than two, because a separate deploy workflow does not
+# wait for these checks: two commits went live in November 2026 even though
+# the formatting check had failed.
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
 
+# On main, one run at a time, in push order. Otherwise an older run could
+# finish last and put old code or old rules back into production. Queued, not
+# cancelled, so a deploy is never cut off halfway. If several pushes wait, only
+# the newest stays in the queue; it carries everything the others had.
+#
+# On a pull request, a newer push cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
 jobs:
-  analyze-and-test:
+  app:
+    name: App checks and build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -39,11 +52,39 @@ jobs:
       - name: Run tests
         run: flutter test
 
+      # Built on pull requests too: some problems only show up in a release
+      # web build. Stamped with the commit and time, which Settings shows, so
+      # two devices can be checked for running the same build.
+      - name: Build web (release)
+        run: >-
+          flutter build web --release
+          --dart-define=APP_BUILD=${GITHUB_SHA::7}
+          "--dart-define=APP_BUILT_AT=$(date -u '+%Y-%m-%d %H:%M UTC')"
+
+      # Fills in the offline worker's version and file list from what was
+      # just built (#34). Unstamped, the worker installs and does nothing, so
+      # skipping this would quietly ship an app that cannot open offline.
+      - name: Stamp the offline service worker
+        run: dart run tool/stamp_service_worker.dart build/web
+
+      # The deploy job publishes these exact files, so what was checked is
+      # what ships. Kept a week so a failed deploy can be re-run.
+      - name: Save the build for the deploy job
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: build/web
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
   # The functions are dormant — never deployed, because enabling them is a
   # billing decision. That is exactly why this job exists: nothing else here
   # compiles that TypeScript, so it was free to rot until the day somebody
   # turns Blaze on and finds out at the worst moment.
   functions:
+    name: Functions build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -67,6 +108,7 @@ jobs:
         working-directory: functions
 
   firestore-rules:
+    name: Firestore rules tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -81,8 +123,7 @@ jobs:
           cache-dependency-path: rules-tests/package-lock.json
 
       # The Firestore emulator is a Java program, and firebase-tools 15 wants
-      # Java 21. Pinned rather than left to the runner, whose default JDK is
-      # older — the deploy workflow pins the same.
+      # Java 21. Pinned rather than left to the runner.
       - name: Set up Java
         uses: actions/setup-java@v6
         with:
@@ -90,7 +131,7 @@ jobs:
           java-version: 21
 
       # `npm ci`, not `npm install`: the exact versions in the lockfile, so
-      # what is tested here is what the deploy workflow releases with.
+      # what is tested here is what the deploy job releases with.
       - name: Install dependencies
         run: npm ci
         working-directory: rules-tests
@@ -98,3 +139,61 @@ jobs:
       - name: Run security rules tests
         run: npm test
         working-directory: rules-tests
+
+  deploy:
+    name: Deploy
+    needs: [app, functions, firestore-rules]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      # The locked copy the rules tests run on, used for every deploy step.
+      FIREBASE: rules-tests/node_modules/.bin/firebase
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: rules-tests/package-lock.json
+
+      - name: Install the Firebase CLI
+        run: npm ci
+        working-directory: rules-tests
+
+      - name: Get the build
+        uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: build/web
+
+      # After everything is installed and downloaded, so the service account's
+      # key is never around while other code is being fetched.
+      - name: Authenticate
+        uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      # Indexes go first: a missing index breaks a query, while an extra one
+      # breaks nothing. A failure here does not hold up the app; the last step
+      # turns the run red instead.
+      - name: Deploy Firestore indexes
+        id: indexes
+        continue-on-error: true
+        run: $FIREBASE deploy --only firestore:indexes --project baby-6f5b0 --non-interactive
+
+      - name: Deploy Hosting
+        run: $FIREBASE deploy --only hosting --project baby-6f5b0 --non-interactive
+
+      # The app before the rules: a stricter rule must not go live ahead of
+      # the app that follows it. If Hosting fails, this does not run.
+      - name: Deploy Firestore rules
+        run: $FIREBASE deploy --only firestore:rules --project baby-6f5b0 --non-interactive
+
+      - name: Report an index failure
+        if: ${{ !cancelled() && steps.indexes.outcome == 'failure' }}
+        run: |
+          echo "::error::Firestore indexes were not deployed; see the index step's log. If permission was denied, give the deploy service account the Cloud Datastore Index Admin role on baby-6f5b0 (see README.md)."
+          exit 1

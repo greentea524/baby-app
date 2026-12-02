@@ -178,7 +178,7 @@ neither is Hosting's own `/__/` (the sign-in helper).
 
 `web/app_sw.js` is a template. `tool/stamp_service_worker.dart` fills in its
 version (a hash of the shell's files) and file list after `flutter build web`,
-and the deploy workflow runs it. Unstamped — under `flutter run`, or a build
+and the CI workflow runs it. Unstamped — under `flutter run`, or a build
 someone forgot to stamp — the worker installs and does nothing. To try
 offline locally:
 
@@ -308,11 +308,18 @@ Passing tests only mean the rules are correct, not that they are live — see
 
 ## Continuous deployment
 
-`.github/workflows/deploy.yml` builds and deploys to Firebase Hosting on
-every push to `main` (after `flutter analyze` + `flutter test` pass), then
-tests and releases `firestore.rules` — see
-[Security rules deploy](#security-rules-deploy). Pull requests run checks only,
-via `ci.yml`.
+`.github/workflows/ci.yml` does everything. Every pull request and every push
+to `main` runs three jobs of checks side by side:
+
+| Job | Checks |
+|---|---|
+| `app` | formatting, analyze, tests, release web build |
+| `functions` | the functions compile |
+| `firestore-rules` | the `rules-tests/` emulator suite |
+
+On a push to `main`, and only if **all three pass**, the `deploy` job publishes
+the Firestore indexes, then the app, then the rules. It publishes the files the
+`app` job built rather than building again.
 
 **One-time setup** — add a Firebase service-account key as a repo secret so
 the Action can deploy:
@@ -324,30 +331,20 @@ the Action can deploy:
    gh secret set FIREBASE_SERVICE_ACCOUNT --repo greentea524/baby-app < path/to/serviceAccountKey.json
    ```
 
-After that, `git push` to `main` deploys the **app** automatically. (To also
+After that, a push to `main` deploys automatically once the checks pass. (To also
 inject the push VAPID key, add `--dart-define=VAPID_KEY=${{ secrets.VAPID_KEY }}`
 to the build step and set that secret too.)
 
 ### Security rules deploy
 
-`firestore.rules` ships with the app. Every push to `main` runs three jobs in
-`deploy.yml`:
+`firestore.rules` ships with the app. If any check fails, neither is published.
+When `firestore.rules` hasn't changed, the deploy reuses the ruleset already
+live and creates nothing new.
 
-| Job | Runs | Does |
-|---|---|---|
-| `build-and-deploy` | straight away | analyze, test, build, publish Hosting |
-| `rules-test` | alongside it | the `rules-tests/` emulator suite |
-| `rules-deploy` | once both pass | `firebase deploy --only firestore:rules` |
-
-A failing rules test stops the rules and nothing else: the app still ships, on
-the rules already in production. Hosting never waits on either rules job. When
-`firestore.rules` hasn't changed, `rules-deploy` reuses the ruleset already live
-and creates nothing new.
-
-**One-time setup: let the service account release rules.** The key in
+**One-time setup: let the service account release rules and indexes.** The key in
 `FIREBASE_SERVICE_ACCOUNT` was set up for Hosting and may not be allowed to
-touch rules. Open Google Cloud console → **IAM**, find the account (the
-`client_email` in the key file), and grant it two roles:
+touch either. Open Google Cloud console → **IAM**, find the account (the
+`client_email` in the key file), and grant it three roles:
 
 - **Firebase Rules Admin** — to release the rules, through the Firebase
   Rules API.
@@ -356,17 +353,18 @@ touch rules. Open Google Cloud console → **IAM**, find the account (the
   project, and stops with *403, Permission denied to get service
   [firestore.googleapis.com]* if it may not. This role lets it ask; it
   cannot turn APIs on or off.
+- **Cloud Datastore Index Admin** — to publish `firestore.indexes.json`.
 
-Until both are in place, only this job goes red; releases carry on.
+If a role is missing, the run goes red but the app still ships. A failed index
+step does not stop the app or the rules.
 
-Runs are queued one at a time in push order (`concurrency: deploy-main`), so
+Runs are queued one at a time in push order (`concurrency` in `ci.yml`), so
 two merges close together cannot finish out of order and leave older rules in
 force.
 
 Afterwards, **Firestore → Rules** in the Firebase console shows the ruleset
-actually live. `firestore.indexes.json` (`--only firestore:indexes`) and the
-reminder function in `functions/` (`npm run deploy`) are still deployed by
-hand.
+actually live. The reminder function in `functions/` (`npm run deploy`) is still
+deployed by hand.
 
 #### By hand, when you need to
 
@@ -398,8 +396,8 @@ and gets an error minutes later. Ship the app first, then the rules. That is
 the order the workflow runs them in.
 
 The cost falls on the other kind of change. A brand-new collection is purely a
-loosening, and until `rules-deploy` finishes — a minute or so after the app
-goes live — writes to it are refused: anything added in that window appears to
+loosening, and until the rules step finishes — shortly after the app goes
+live — writes to it are refused: anything added in that window appears to
 save and is rejected on sync. If that matters for a particular change, release
 its rules by hand before merging. Releasing a loosening early is always safe.
 
