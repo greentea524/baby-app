@@ -5,6 +5,7 @@ import '../../data/models/feeding_event.dart';
 import '../../data/models/pumping_event.dart';
 import '../../data/repositories/repository_providers.dart';
 import 'range_stats.dart';
+import 'weekly_summary.dart';
 
 /// How far back the insights trends look (KAN-166).
 enum InsightsRange {
@@ -96,5 +97,38 @@ final rangeStatsProvider = FutureProvider.family<InsightsData?, InsightsRange>((
     feedings: feedings,
     diapers: diapers,
     pumps: pumps,
+  );
+});
+
+/// The last seven whole days against the seven before (#49).
+///
+/// Fetched up to the end of today rather than last midnight: the last night
+/// of the week is measured by the first feed of this morning.
+final weeklySummaryProvider = FutureProvider<WeeklySummary?>((ref) async {
+  // Refetch when something is logged, as the range charts do.
+  ref.watch(recentFeedingsProvider);
+  ref.watch(recentDiapersProvider);
+  ref.watch(recentPumpingProvider);
+  final stays = ref.watch(recentStaysProvider).value ?? const [];
+
+  final feedingRepo = ref.watch(feedingRepositoryProvider);
+  final diaperRepo = ref.watch(diaperRepositoryProvider);
+  final pumpingRepo = ref.watch(pumpingRepositoryProvider);
+  if (feedingRepo == null || diaperRepo == null) return null;
+
+  final now = DateTime.now();
+  final end = DateTime(now.year, now.month, now.day + 1);
+  final start = DateTime(now.year, now.month, now.day - 14);
+  final feedings = await feedingRepo.fetchRange(start, end);
+  final diapers = await diaperRepo.fetchRange(start, end);
+  final pumps = pumpingRepo == null
+      ? const <PumpingEvent>[]
+      : await pumpingRepo.fetchRange(start, end);
+  return weeklySummary(
+    today: now,
+    feedings: feedings,
+    diapers: diapers,
+    pumps: pumps,
+    stays: stays,
   );
 });

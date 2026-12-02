@@ -19,6 +19,7 @@ import 'insights_providers.dart';
 import 'milk_charts.dart';
 import 'milk_mix.dart';
 import 'range_stats.dart';
+import 'weekly_summary_card.dart';
 import 'report_tables.dart';
 import 'trend_chart.dart';
 
@@ -199,6 +200,9 @@ class _Trends extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
+        // The week against the one before, ahead of the week's own charts
+        // (#49).
+        if (range == InsightsRange.week) const WeeklySummaryCard(),
         _SummaryGrid(
           stats: stats,
           bestNightMinutes: nights.isEmpty
