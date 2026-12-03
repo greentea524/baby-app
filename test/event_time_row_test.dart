@@ -24,22 +24,46 @@ void main() {
 
   testWidgets('offers both buttons, date first', (tester) async {
     await pumpRow(tester, DateTime(2026, 7, 30, 14, 30));
-    expect(find.text('Date'), findsOneWidget);
-    expect(find.text('Time'), findsOneWidget);
+    expect(find.byKey(const ValueKey('event-date')), findsOneWidget);
+    expect(find.byKey(const ValueKey('event-time')), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('Date')).dx,
-      lessThan(tester.getTopLeft(find.text('Time')).dx),
+      tester.getTopLeft(find.byKey(const ValueKey('event-date'))).dx,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('event-time'))).dx),
     );
   });
 
-  testWidgets('reads date then time, matching the buttons', (tester) async {
+  testWidgets('each button shows its own value', (tester) async {
     await pumpRow(tester, DateTime(2026, 7, 30, 14, 30));
-    expect(find.text('Jul 30 · 2:30 PM'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('event-date')),
+        matching: find.text('Jul 30'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('event-time')),
+        matching: find.text('2:30 PM'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('today and yesterday by name', (tester) async {
+    final now = DateTime.now();
+    await pumpRow(tester, now.subtract(const Duration(minutes: 5)));
+    // Just after midnight, five minutes ago was yesterday.
+    expect(
+      find.text('Today').evaluate().isNotEmpty ||
+          find.text('Yesterday').evaluate().isNotEmpty,
+      isTrue,
+    );
   });
 
   testWidgets('Time opens only the time picker', (tester) async {
     await pumpRow(tester, DateTime(2026, 7, 30, 14, 30));
-    await tester.tap(find.text('Time'));
+    await tester.tap(find.byKey(const ValueKey('event-time')));
     await tester.pumpAndSettle();
 
     expect(find.byType(TimePickerDialog), findsOneWidget);
@@ -48,7 +72,7 @@ void main() {
 
   testWidgets('Date opens only the date picker', (tester) async {
     await pumpRow(tester, DateTime(2026, 7, 30, 14, 30));
-    await tester.tap(find.text('Date'));
+    await tester.tap(find.byKey(const ValueKey('event-date')));
     await tester.pumpAndSettle();
 
     expect(find.byType(DatePickerDialog), findsOneWidget);
@@ -62,7 +86,7 @@ void main() {
       DateTime(2026, 7, 30, 14, 30),
       onChanged: (t) => saved = t,
     );
-    await tester.tap(find.text('Time'));
+    await tester.tap(find.byKey(const ValueKey('event-time')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
@@ -80,7 +104,7 @@ void main() {
       DateTime(2026, 7, 30, 14, 30),
       onChanged: (t) => saved = t,
     );
-    await tester.tap(find.text('Date'));
+    await tester.tap(find.byKey(const ValueKey('event-date')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('29'));
     await tester.pumpAndSettle();
@@ -101,12 +125,12 @@ void main() {
       onChanged: (_) => calls++,
     );
 
-    await tester.tap(find.text('Time'));
+    await tester.tap(find.byKey(const ValueKey('event-time')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Date'));
+    await tester.tap(find.byKey(const ValueKey('event-date')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -145,7 +169,7 @@ void main() {
 
       // Type a time two hours out, which is the one thing the dial cannot be
       // driven to reliably from a test.
-      await tester.tap(find.text('Time'));
+      await tester.tap(find.byKey(const ValueKey('event-time')));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.keyboard_outlined));
       await tester.pumpAndSettle();
@@ -180,7 +204,7 @@ void main() {
       );
 
       Future<void> pickHour(int hour24) async {
-        await tester.tap(find.text('Time'));
+        await tester.tap(find.byKey(const ValueKey('event-time')));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.keyboard_outlined));
         await tester.pumpAndSettle();
@@ -220,7 +244,7 @@ void main() {
       // clamp, so a future-stamped entry would crash the picker it needs in
       // order to be fixed.
       await pumpRow(tester, DateTime.now().add(const Duration(days: 5)));
-      await tester.tap(find.text('Date'));
+      await tester.tap(find.byKey(const ValueKey('event-date')));
       await tester.pumpAndSettle();
       expect(find.byType(DatePickerDialog), findsOneWidget);
     });
@@ -238,7 +262,7 @@ void main() {
         DateTime(now.year, now.month, now.day),
         onChanged: (t) => saved = t,
       );
-      await tester.tap(find.text('Date'));
+      await tester.tap(find.byKey(const ValueKey('event-date')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('${tomorrow.day}'), warnIfMissed: false);

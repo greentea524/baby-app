@@ -332,6 +332,26 @@ void main() {
       expect(chooser.selected, {Vessel.container});
     });
 
+    testWidgets('and an edit can move when it was filled', (tester) async {
+      final repo = _RecordingFridge();
+      await pumpFridge(tester, bottles: [jar], repo: repo);
+      await tester.tap(find.text('90'));
+      await tester.pumpAndSettle();
+      final date = find.byKey(const ValueKey('event-date'));
+      await tester.ensureVisible(date);
+      await tester.tap(date);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('20'));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      final saved = repo.updated.single.filledAt;
+      expect(saved.day, 20);
+      // The clock is kept; only the day moved.
+      expect(saved.hour, jar.filledAt.hour);
+    });
+
     testWidgets('and an edit keeps what it is kept in', (tester) async {
       final repo = _RecordingFridge();
       await pumpFridge(tester, bottles: [jar], repo: repo);

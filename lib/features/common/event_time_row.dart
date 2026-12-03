@@ -98,28 +98,49 @@ class _EventTimeRowState extends State<EventTimeRow> {
     // here, and it should be visible rather than only disabling the save.
     final warn = _refused || isFutureLogTime(widget.time);
 
+    // The day as a person says it: today and yesterday by name, anything
+    // further back by date.
+    final now = DateTime.now();
+    final day = TimelineFormat.isSameDay(widget.time, now)
+        ? 'Today'
+        : TimelineFormat.isSameDay(
+            widget.time,
+            DateTime(now.year, now.month, now.day - 1),
+          )
+        ? 'Yesterday'
+        : TimelineFormat.shortDate(widget.time);
+
+    // The date and the time are each a button showing its value, rather
+    // than the value as text with "Date" and "Time" beside it: those two
+    // words read as labels, and the time looked fixed (a fridge bottle's
+    // was reported as not editable at all).
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
           children: [
-            const Icon(Icons.schedule, size: 20),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                [
-                  ?widget.label,
-                  '${TimelineFormat.shortDate(widget.time)} · $local',
-                ].join('  '),
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.schedule, size: 20),
+                const SizedBox(width: 8),
+                Text(widget.label ?? 'When'),
+              ],
             ),
-            TextButton(
+            OutlinedButton.icon(
+              key: const ValueKey('event-date'),
               onPressed: () => _pickDate(context),
-              child: const Text('Date'),
+              icon: const Icon(Icons.calendar_today, size: 16),
+              label: Text(day),
             ),
-            TextButton(
+            OutlinedButton.icon(
+              key: const ValueKey('event-time'),
               onPressed: () => _pickTime(context),
-              child: const Text('Time'),
+              icon: const Icon(Icons.access_time, size: 16),
+              label: Text(local),
             ),
           ],
         ),
