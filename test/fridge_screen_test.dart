@@ -1618,6 +1618,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField).first, '50');
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Save changes'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Save changes'));
         await tester.pumpAndSettle();
         final saved = repo.updated.single;
