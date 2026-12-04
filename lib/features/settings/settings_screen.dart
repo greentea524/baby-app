@@ -550,14 +550,25 @@ class _ReminderSection extends ConsumerWidget {
             ),
           ),
         // Both of these only govern pushes sent by the reminder Cloud
-        // Function. Until that is deployed and the build carries a VAPID key,
-        // they are switches with nothing behind them — quiet hours especially,
-        // which would promise "no reminders 10 PM – 7 AM" when no reminder can
-        // arrive at any hour.
-        if (backgroundRemindersAvailable) ...[
+        // Function. Until it is running and the build carries a VAPID key,
+        // they would be switches with nothing behind them — quiet hours
+        // especially, which would promise "no reminders 10 PM – 7 AM" when no
+        // reminder can arrive at any hour. So they wait, greyed out, and
+        // appear by themselves once the function has run.
+        if (ref.watch(remindersLiveProvider)) ...[
           const _PushToggle(),
           const _QuietHoursSection(),
-        ],
+        ] else
+          const ListTile(
+            key: ValueKey('reminders-pending'),
+            enabled: false,
+            leading: Icon(Icons.notifications_active_outlined),
+            title: Text('Background reminders'),
+            subtitle: Text(
+              'Available once reminders are set up. Home still counts down '
+              'to each feed in the meantime.',
+            ),
+          ),
       ],
     );
   }

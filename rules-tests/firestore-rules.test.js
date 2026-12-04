@@ -939,6 +939,29 @@ describe("fcm tokens", () => {
   });
 });
 
+describe("whether reminders are running", () => {
+  it("can be read by anyone signed in", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "status", "reminders"), {
+        lastRunAt: AT,
+      });
+    });
+    await assertSucceeds(getDoc(doc(asMallory(), "status", "reminders")));
+  });
+
+  it("cannot be read signed out", async () => {
+    await assertFails(
+      getDoc(doc(asAnon(), "status", "reminders")),
+    );
+  });
+
+  it("cannot be written by the app, only by the function", async () => {
+    await assertFails(
+      setDoc(doc(asAlice(), "status", "reminders"), { lastRunAt: AT }),
+    );
+  });
+});
+
 // --- Deleting a baby and everything under it (#28) -------------------------
 //
 // Firestore does not delete subcollections with their parent, and every

@@ -3,6 +3,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/auth/auth_providers.dart';
 import '../../core/theme/theme_mode_provider.dart';
 import '../../data/repositories/repository_providers.dart';
 
@@ -24,6 +25,43 @@ const kWebPushVapidKey = String.fromEnvironment('VAPID_KEY');
 /// Settings hides the reminder switches while this is false rather than
 /// offering controls that quietly do nothing.
 bool get backgroundRemindersAvailable => kWebPushVapidKey.isNotEmpty;
+
+/// How long since the reminder function last ran before it no longer counts
+/// as running. It runs every 15 minutes, so an hour is three missed runs.
+const remindersStaleAfter = Duration(hours: 1);
+
+/// Whether the reminder function counts as running, given when it last
+/// stamped `status/reminders`.
+bool remindersRunning(DateTime? lastRunAt, DateTime now) =>
+    lastRunAt != null && now.difference(lastRunAt) < remindersStaleAfter;
+
+/// When the reminder function last ran, or null if it never has — as on a
+/// project not yet on the Blaze plan, where it cannot be deployed.
+final remindersLastRunProvider = StreamProvider<DateTime?>((ref) {
+  if (ref.watch(authStateProvider).value == null) return Stream.value(null);
+  return ref
+      .watch(firestoreProvider)
+      .collection('status')
+      .doc('reminders')
+      .snapshots()
+      .map((s) => (s.data()?['lastRunAt'] as Timestamp?)?.toDate());
+});
+
+/// Whether a reminder switched on here would actually arrive: this build
+/// can mint a push token, and the function is running to send it.
+///
+/// Settings offers the reminder switches only while this is true. Until
+/// then, rather than a switch that quietly does nothing, it says they are
+/// on their way — and they turn up by themselves once the function is
+/// deployed, with no new build of the app.
+final remindersLiveProvider = Provider<bool>(
+  (ref) =>
+      backgroundRemindersAvailable &&
+      remindersRunning(
+        ref.watch(remindersLastRunProvider).value,
+        DateTime.now(),
+      ),
+);
 
 /// Registers this device for push and records its FCM token so the reminder
 /// Cloud Function (KAN-156) can target the caregiver. Tokens live at

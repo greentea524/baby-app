@@ -54,12 +54,15 @@ jobs:
 
       # Built on pull requests too: some problems only show up in a release
       # web build. Stamped with the commit and time, which Settings shows, so
-      # two devices can be checked for running the same build.
+      # two devices can be checked for running the same build. The web push
+      # key is the public half of Firebase's Web Push certificate; while the
+      # secret is not set it builds empty, and the app offers no reminders.
       - name: Build web (release)
         run: >-
           flutter build web --release
           --dart-define=APP_BUILD=${GITHUB_SHA::7}
           "--dart-define=APP_BUILT_AT=$(date -u '+%Y-%m-%d %H:%M UTC')"
+          --dart-define=VAPID_KEY=${{ secrets.VAPID_KEY }}
 
       # Fills in the offline worker's version and file list from what was
       # just built (#34). Unstamped, the worker installs and does nothing, so
@@ -157,11 +160,19 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: rules-tests/package-lock.json
+          cache-dependency-path: |
+            rules-tests/package-lock.json
+            functions/package-lock.json
 
       - name: Install the Firebase CLI
         run: npm ci
         working-directory: rules-tests
+
+      # The reminder function's dependencies, for its deploy below (its
+      # predeploy compiles it).
+      - name: Install the functions' dependencies
+        run: npm ci
+        working-directory: functions
 
       - name: Get the build
         uses: actions/download-artifact@v8
@@ -191,6 +202,21 @@ jobs:
       # the app that follows it. If Hosting fails, this does not run.
       - name: Deploy Firestore rules
         run: $FIREBASE deploy --only firestore:rules --project baby-6f5b0 --non-interactive
+
+      # The feed reminders. Firebase refuses to deploy functions to a project
+      # on the free plan, so until it is on Blaze this fails and the deploy
+      # carries on without it; the first push after the upgrade deploys it,
+      # and the app's reminder switches appear once it has run. Last, so
+      # nothing else waits on it.
+      - name: Deploy feed reminders
+        id: reminders
+        continue-on-error: true
+        run: $FIREBASE deploy --only functions --project baby-6f5b0 --non-interactive --force
+
+      - name: Note the reminders were not deployed
+        if: ${{ !cancelled() && steps.reminders.outcome == 'failure' }}
+        run: |
+          echo "::notice::Feed reminders were not deployed. Expected while the project is on Firebase's free plan; after upgrading to Blaze, see this step's log (the deploy service account may need the Cloud Functions Admin, Service Account User and Cloud Scheduler Admin roles)."
 
       - name: Report an index failure
         if: ${{ !cancelled() && steps.indexes.outcome == 'failure' }}

@@ -99,6 +99,15 @@ service cloud.firestore {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
 
+    // Whether the reminder Cloud Function is running: it stamps
+    // `status/reminders` on every run, and the app offers the reminder switch
+    // only while that is recent. Readable by anyone signed in; written only
+    // by the function, through the Admin SDK.
+    match /status/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     // Per-device push tokens (KAN-156): a user manages only their own; the
     // reminder Cloud Function reads them all via the Admin SDK.
     match /fcmTokens/{token} {

@@ -331,9 +331,9 @@ the Action can deploy:
    gh secret set FIREBASE_SERVICE_ACCOUNT --repo greentea524/baby-app < path/to/serviceAccountKey.json
    ```
 
-After that, a push to `main` deploys automatically once the checks pass. (To also
-inject the push VAPID key, add `--dart-define=VAPID_KEY=${{ secrets.VAPID_KEY }}`
-to the build step and set that secret too.)
+After that, a push to `main` deploys automatically once the checks pass. The
+build reads the push VAPID key from the `VAPID_KEY` secret when it is set; see
+[Background push notifications](#background-push-notifications-kan-156--waiting-on-blaze).
 
 ### Security rules deploy
 
@@ -363,8 +363,9 @@ two merges close together cannot finish out of order and leave older rules in
 force.
 
 Afterwards, **Firestore → Rules** in the Firebase console shows the ruleset
-actually live. The reminder function in `functions/` (`npm run deploy`) is still
-deployed by hand.
+actually live. The reminder function in `functions/` is deployed last, and only
+succeeds once the project is on the Blaze plan; until then that step fails
+without failing the run.
 
 #### By hand, when you need to
 
@@ -481,53 +482,45 @@ It does not make the app depend on the network: offline, the service worker
 serves its own copy, and the headers only decide how fresh an *online* load
 is. See [Opening with no connection](#opening-with-no-connection-34).
 
-## Background push notifications (KAN-156) — built, not deployed
+## Background push notifications (KAN-156) — waiting on Blaze
 
-> **Status: dormant.** The code is complete and merged, but the Cloud Function
-> has never been deployed, so **the live app does not send notifications** and
-> the reminder switches are hidden. Nothing here is described as a feature of
-> the running app — treat it as ready to enable, not as working.
->
-> Kept rather than deleted because enabling it is a billing decision, not a
-> development one: the three steps below are all that stand between this and
-> working. Do not describe it as a shipped feature until they are done.
+> **Status: ready, not running.** CI tries to deploy the reminder function on
+> every push to `main`. Firebase refuses while the project is on the free
+> plan, so **the live app does not send notifications yet**, and Settings
+> shows "Background reminders" greyed out. Nothing else needs doing in the
+> code: it switches on by itself after the two steps below.
 
 Feed reminders can be delivered while the app is closed, via Firebase Cloud
-Messaging + a scheduled Cloud Function. This needs a few one-time steps that
-**can't be automated** (billing + a device permission):
+Messaging and a scheduled Cloud Function. A web app cannot keep a timer while
+it is closed, so the push has to come from a server.
 
-1. **Upgrade to the Blaze plan** — Cloud Functions require it (there's a free
-   tier; a scheduled 15-min job is well within it).
-2. **Generate a Web Push key** — Firebase console → Project settings → Cloud
-   Messaging → *Web configuration* → **Generate key pair**. Build the web app
-   with it:
-   ```bash
-   flutter build web --dart-define=VAPID_KEY=<your-web-push-public-key>
-   ```
-3. **Deploy the function** (the reminder engine, in `functions/`):
-   ```bash
-   cd functions && npm install && npm run deploy
-   ```
-   It runs every 15 minutes: for each baby it takes the last feed that resets
-   the clock — skipping snacks and solids — adds each caregiver's own reminder
-   interval, and pushes anyone now overdue whose device token is registered
-   (`fcmTokens/{token}`), respecting their quiet hours and grace period.
-4. In the app, open **Settings → Background reminders** and toggle it on to
-   grant notification permission and register this device.
+1. **Generate a Web Push key** — Firebase console → Project settings → Cloud
+   Messaging → *Web Push certificates* → **Generate key pair**. Store the
+   public key as the repository's `VAPID_KEY` secret; the next build picks
+   it up.
+2. **Upgrade to the Blaze plan** — Cloud Functions require it. A
+   15-minute job for one household is well within the free allowance; set a
+   budget alert to be sure. The next push to `main` deploys the function.
+   The deploy service account may need the Cloud Functions Admin, Service
+   Account User and Cloud Scheduler Admin roles; the "Deploy feed reminders"
+   step's log says if so.
 
-### Why the reminder switches may not be there
+The function (`functions/src/index.ts`) runs every 15 minutes. It stamps
+`status/reminders` first, then for each baby not currently dropped off takes
+the last feed that resets the clock — skipping snacks and solids — adds each
+caregiver's own reminder interval, and pushes anyone now overdue whose device
+token is registered (`fcmTokens/{token}`), respecting their quiet hours and
+grace period.
 
-**Settings → Background reminders** and **Quiet hours** are hidden unless the
-build carries a `VAPID_KEY`. Both only govern pushes sent by the function
-above, so without that setup they are switches with nothing behind them — and
-quiet hours would read "no reminders 10 PM – 7 AM" when no reminder can arrive
-at any hour. Supplying the key at build time (step 2) brings both back;
-`backgroundRemindersAvailable` in `lib/features/notifications/push_service.dart`
-is the single check.
+### When the reminder switches appear
 
-The key stands in for the whole setup because it is the part the app can see.
-It does **not** prove the function is deployed — if the switches appear but no
-notification ever arrives, check step 3.
+**Settings → Background reminders** and **Quiet hours** appear only when the
+build carries a `VAPID_KEY` **and** `status/reminders` was stamped within the
+last hour — that is, when a reminder switched on would actually arrive
+(`remindersLiveProvider` in `lib/features/notifications/push_service.dart`).
+Until then Settings shows the row greyed out, and the switches turn up by
+themselves once the function has run, without a new build. Each caregiver
+then turns reminders on for their own device.
 
 The in-app "next feed" chip works with none of this: it is computed on the
 device from the last feed plus your chosen interval. The above only adds

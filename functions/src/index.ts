@@ -1,14 +1,12 @@
-// DORMANT — this function has never been deployed.
+// Deployed by CI on every push to main, once the project is on the Blaze
+// plan. Until then Firebase refuses the deploy, CI carries on without it, and
+// the app offers no reminder switch: it shows the switch only while
+// `status/reminders` says this has run lately (see `remindersLiveProvider`
+// in lib/features/notifications/push_service.dart).
 //
-// It is complete and kept deliberately: enabling it is a billing decision (the
-// Blaze plan) rather than a development one. Until `npm run deploy` is run
-// against a Blaze project, the app sends no background notifications, and the
-// reminder switches in Settings stay hidden — see `backgroundRemindersAvailable`
-// in lib/features/notifications/push_service.dart and the README.
-//
-// Nothing here has ever run against real Firestore, so the first deploy is
-// where per-caregiver intervals and `lastNotifiedByUid` get their first real
-// exercise. Watch for duplicate or missing pushes.
+// Nothing here has run against real Firestore yet, so the first runs after
+// the upgrade are where per-caregiver intervals and `lastNotifiedByUid` get
+// their first real exercise. Watch for duplicate or missing pushes.
 
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { logger } from "firebase-functions/v2";
@@ -115,6 +113,21 @@ export function isQuietAt(
 }
 
 /**
+ * Whether the baby is dropped off somewhere right now: their latest stay has
+ * no pick-up yet.
+ */
+async function isAway(
+  baby: FirebaseFirestore.DocumentReference,
+): Promise<boolean> {
+  const latest = await baby
+    .collection("stays")
+    .orderBy("droppedAt", "desc")
+    .limit(1)
+    .get();
+  return !latest.empty && latest.docs[0].get("pickedUpAt") == null;
+}
+
+/**
  * Scheduled feed reminder (KAN-156, preferences in KAN-167). Every 15 minutes,
  * for each baby, this takes the last feed that resets the clock and adds each
  * caregiver's own reminder interval — the same rule as the in-app card
@@ -130,15 +143,27 @@ export function isQuietAt(
  * time falls inside their quiet hours, or when their personal grace period has
  * not elapsed yet.
  *
- * Deploy: requires the Blaze plan. `cd functions && npm i && npm run deploy`.
+ * Deploy: requires the Blaze plan. CI deploys it on every push to main; by
+ * hand, `cd functions && npm i && npm run deploy`.
  */
 export const feedReminder = onSchedule("every 15 minutes", async () => {
+  // First, so the app can tell reminders are running at all: it offers the
+  // switch only while this is recent.
+  await db
+    .collection("status")
+    .doc("reminders")
+    .set({ lastRunAt: Timestamp.now() });
+
   const babies = await db.collection("babies").get();
   const now = Date.now();
 
   for (const babyDoc of babies.docs) {
     const baby = babyDoc.data();
     try {
+      // Not while the baby is dropped off: nobody at home can feed them,
+      // and the app logs those feeds by itself (lib/features/away/).
+      if (await isAway(babyDoc.ref)) continue;
+
       const feedsSnap = await babyDoc.ref
         .collection("feedings")
         .orderBy("startTime", "desc")

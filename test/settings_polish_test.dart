@@ -7,6 +7,7 @@ import 'package:baby_app/core/auth/auth_providers.dart';
 import 'package:baby_app/core/theme/theme_mode_provider.dart';
 import 'package:baby_app/data/models/baby.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
+import 'package:baby_app/features/notifications/push_service.dart';
 import 'package:baby_app/features/reminders/feed_prediction.dart';
 import 'package:baby_app/features/reminders/reminder_providers.dart';
 import 'package:baby_app/features/settings/settings_screen.dart';
@@ -24,7 +25,11 @@ void main() {
     members: const {'alice': CaregiverRole.owner},
   );
 
-  Future<ProviderContainer> pump(WidgetTester tester, {int? typicalGap}) async {
+  Future<ProviderContainer> pump(
+    WidgetTester tester, {
+    int? typicalGap,
+    bool? remindersLive,
+  }) async {
     SharedPreferences.setMockInitialValues({'reminder_mode': 'fixedInterval'});
     final stored = await SharedPreferences.getInstance();
     tester.view.physicalSize = const Size(390, 3000);
@@ -36,6 +41,8 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(stored),
           authStateProvider.overrideWith((ref) => Stream.value(null)),
           babiesStreamProvider.overrideWith((ref) => Stream.value([baby])),
+          if (remindersLive != null)
+            remindersLiveProvider.overrideWithValue(remindersLive),
           if (typicalGap != null)
             feedRhythmProvider.overrideWithValue(
               FeedRhythm(typicalGapMinutes: typicalGap, samples: 6),
@@ -119,5 +126,38 @@ void main() {
 
   test('dates are spelled, not numbered', () {
     expect(TimelineFormat.fullDate(DateTime(2026, 11, 25)), 'Nov 25, 2026');
+  });
+
+  group('background reminders', () {
+    testWidgets('wait, greyed out, until the server is sending them', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(find.byKey(const ValueKey('reminders-pending')), findsOneWidget);
+      expect(find.text('Quiet hours'), findsNothing);
+    });
+
+    testWidgets('and appear by themselves once it is', (tester) async {
+      await pump(tester, remindersLive: true);
+      expect(find.byKey(const ValueKey('reminders-pending')), findsNothing);
+      expect(
+        find.widgetWithText(SwitchListTile, 'Background reminders'),
+        findsOneWidget,
+      );
+      expect(find.text('Quiet hours'), findsOneWidget);
+    });
+
+    test('count as running for an hour after the last run', () {
+      final now = DateTime(2026, 12, 4, 12);
+      expect(remindersRunning(null, now), isFalse);
+      expect(
+        remindersRunning(now.subtract(const Duration(minutes: 15)), now),
+        isTrue,
+      );
+      expect(
+        remindersRunning(now.subtract(const Duration(minutes: 61)), now),
+        isFalse,
+      );
+    });
   });
 }
