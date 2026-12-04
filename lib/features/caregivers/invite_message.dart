@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../core/app_info.dart';
+
 /// Text for passing a caregiver invitation on by hand.
 ///
 /// Adding a caregiver writes a Firestore document and nothing else — no email,
@@ -12,7 +14,7 @@ String inviteShareMessage({
   String? appUrl,
 }) {
   final buffer = StringBuffer()
-    ..writeln("I've added you as a caregiver for $babyName on Baby App.")
+    ..writeln("I've added you as a caregiver for $babyName on $appName.")
     ..writeln();
 
   if (appUrl != null && appUrl.isNotEmpty) {

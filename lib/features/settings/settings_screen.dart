@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_info.dart';
 import '../../core/build/build_info.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/format/unit_system.dart';
@@ -766,7 +767,7 @@ class _PushToggle extends ConsumerWidget {
         leading: const Icon(Icons.notifications_active_outlined),
         title: const Text('Background reminders'),
         subtitle: const Text(
-          'On iPhone and iPad, add Baby App to your Home Screen first, then '
+          'On iPhone and iPad, add $appName to your Home Screen first, then '
           'turn this on there.',
         ),
         trailing: const Icon(Icons.chevron_right),

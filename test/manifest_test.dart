@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:baby_app/core/app_info.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The PWA manifest, checked because nothing else reads it (#29).
@@ -31,6 +32,34 @@ void main() {
     expect(
       shortcuts.map((s) => (s as Map<String, dynamic>)['url']),
       containsAll(<String>['./?action=feed', './?action=diaper']),
+    );
+  });
+
+  test('platform display names match appName', () {
+    expect(manifest['name'], appName);
+    expect(manifest['short_name'], appName);
+
+    final indexHtml = File('web/index.html').readAsStringSync();
+    expect(indexHtml, contains('<title>$appName</title>'));
+    expect(
+      indexHtml,
+      contains('<meta name="apple-mobile-web-app-title" content="$appName">'),
+    );
+
+    final androidManifest = File(
+      'android/app/src/main/AndroidManifest.xml',
+    ).readAsStringSync();
+    expect(androidManifest, contains('android:label="$appName"'));
+    expect(androidManifest, isNot(contains('android:label="baby_app"')));
+
+    final infoPlist = File('ios/Runner/Info.plist').readAsStringSync();
+    expect(
+      infoPlist,
+      matches(
+        RegExp(
+          '<key>CFBundleDisplayName</key>\\s*<string>${RegExp.escape(appName)}</string>',
+        ),
+      ),
     );
   });
 }

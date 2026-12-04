@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/app_info.dart';
 import 'core/auth/auth_domain.dart';
 import 'core/launch_action.dart';
 import 'core/layout/content_width.dart';
@@ -72,7 +73,7 @@ class BabyApp extends ConsumerWidget {
     final seed = ref.watch(accentProvider).seed;
 
     return MaterialApp.router(
-      title: 'Baby App',
+      title: appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(seed),
       darkTheme: AppTheme.dark(seed),

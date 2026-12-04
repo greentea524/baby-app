@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_info.dart';
 import '../../core/auth/auth_providers.dart';
 import '../install/install_guide.dart';
 import '../legal/privacy_link.dart';
@@ -71,13 +72,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.child_care,
-                    size: 72,
-                    color: theme.colorScheme.primary,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: Image.asset(
+                      appIconAsset,
+                      width: 88,
+                      height: 88,
+                      excludeFromSemantics: true,
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  Text('Baby App', style: theme.textTheme.headlineSmall),
+                  Text(appName, style: theme.textTheme.headlineSmall),
                   const SizedBox(height: 8),
                   Text(
                     'Sign in to track feeds, diapers, and growth across devices.',

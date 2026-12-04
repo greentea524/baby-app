@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_info.dart';
 import '../../core/theme/theme_mode_provider.dart';
 import '../../core/web/browser_env.dart';
 import '../../core/web/install_hint.dart';
@@ -93,9 +94,9 @@ class InstallBanner extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     beforeSignIn
-                        ? 'Add Baby App to your Home Screen first, then sign '
+                        ? 'Add $appName to your Home Screen first, then sign '
                               'in from there. $why'
-                        : 'Add Baby App to your Home Screen. $why',
+                        : 'Add $appName to your Home Screen. $why',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onTertiaryContainer,
                     ),
@@ -194,7 +195,7 @@ class InstallGuideScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Baby App installs from the browser — there is nothing to '
+            '$appName installs from the browser — there is nothing to '
             'download from the App Store.',
             style: theme.textTheme.bodyLarge,
           ),
@@ -243,7 +244,7 @@ const _confirmStep = _Step(
 const _openStep = _Step(
   icon: Icons.child_care,
   text:
-      'Close the browser and open Baby App from its new icon on your Home '
+      'Close the browser and open $appName from its new icon on your Home '
       'Screen.',
 );
 

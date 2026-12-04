@@ -2,16 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:baby_app/core/app_info.dart';
 import 'package:baby_app/features/auth/login_screen.dart';
 
 void main() {
-  testWidgets('login screen shows Google sign-in button', (tester) async {
+  testWidgets('login screen shows Google sign-in button and app icon', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const ProviderScope(child: MaterialApp(home: LoginScreen())),
     );
 
     expect(find.text('Continue with Google'), findsOneWidget);
-    expect(find.text('Baby App'), findsOneWidget);
+    expect(find.text(appName), findsOneWidget);
+    expect(find.byIcon(Icons.child_care), findsNothing);
+    final logo = tester.widget<Image>(find.byType(Image));
+    expect(logo.image, const AssetImage(appIconAsset));
   });
 
   testWidgets('and a way out for the second person in the house', (

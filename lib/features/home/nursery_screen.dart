@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_info.dart';
 import '../../core/format/unit_system.dart';
 import '../../core/format/volume_format.dart';
 import '../../data/models/baby.dart';
@@ -641,7 +642,7 @@ class _Header extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                baby?.name ?? 'Baby App',
+                baby?.name ?? appName,
                 style: theme.textTheme.titleLarge,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
