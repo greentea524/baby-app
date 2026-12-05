@@ -128,13 +128,18 @@ void main() {
     expect(inBar, findsNothing);
   });
 
-  testWidgets('switched on, it stays regardless', (tester) async {
-    await pumpHome(
-      tester,
-      meds: [dose(const Duration(days: 30))],
-      prefs: {'show_medication': true},
-    );
-    expect(inBar, findsOneWidget);
+  testWidgets('is reachable from Home More menu when hidden from the corner', (
+    tester,
+  ) async {
+    await pumpHome(tester);
+    expect(inBar, findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('home-more-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log medicine'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dose (optional)'), findsOneWidget);
   });
 
   testWidgets('fits beside the clock on a tablet', (tester) async {
@@ -154,16 +159,9 @@ void main() {
 
     test('for a week after the last dose', () {
       bool shown(Duration ago) =>
-          medicineButtonShown(doses: [at(ago)], switchedOn: false, now: now);
+          medicineButtonShown(doses: [at(ago)], now: now);
       expect(shown(const Duration(days: 6, hours: 23)), isTrue);
       expect(shown(const Duration(days: 7)), isFalse);
-    });
-
-    test('always when switched on', () {
-      expect(
-        medicineButtonShown(doses: const [], switchedOn: true, now: now),
-        isTrue,
-      );
     });
   });
 }

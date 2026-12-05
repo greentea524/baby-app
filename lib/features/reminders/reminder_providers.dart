@@ -42,7 +42,7 @@ const _offSyncedKey = 'reminder_off_synced';
 const defaultReminderIntervalMinutes = 180; // 3 hours
 
 /// The choices offered for [ReminderSettings.headsUpMinutes]. 0 is off.
-const headsUpOptions = <int>[0, 10, 15, 20, 30, 45, 60];
+const headsUpOptions = <int>[0, 15, 30, 60];
 
 class ReminderSettings {
   const ReminderSettings({

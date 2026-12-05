@@ -1,6 +1,5 @@
 import 'package:baby_app/core/theme/app_accent.dart';
 import 'package:baby_app/core/theme/app_theme.dart';
-import 'package:baby_app/features/home/home_prefs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,25 +51,6 @@ void main() {
         AppTheme.light().colorScheme.primary,
         AppTheme.light(AppTheme.defaultSeed).colorScheme.primary,
       );
-    });
-  });
-
-  group('HomeLayout', () {
-    test('resolves a stored name', () {
-      expect(HomeLayout.fromName('separate'), HomeLayout.separate);
-      expect(HomeLayout.fromName('combined'), HomeLayout.combined);
-    });
-
-    test('defaults to combined', () {
-      expect(HomeLayout.fromName(null), HomeLayout.combined);
-      expect(HomeLayout.fromName('mosaic'), HomeLayout.combined);
-    });
-
-    test('every layout has a label and a description', () {
-      for (final l in HomeLayout.values) {
-        expect(l.label, isNotEmpty);
-        expect(l.description, isNotEmpty);
-      }
     });
   });
 }

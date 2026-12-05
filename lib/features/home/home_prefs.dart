@@ -2,28 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/theme_mode_provider.dart';
 
-/// How the Home status rows are grouped (KAN-180).
-///
-/// Feeding, diapers, and the next visit are the same three rows either way —
-/// this only changes whether they share one card or get their own. Kept as a
-/// presentation choice rather than two layouts so there is one set of rows to
-/// maintain.
-enum HomeLayout {
-  /// One card, rows separated by dividers. Compact, less scrolling.
-  combined('Combined', 'One card for everything'),
-
-  /// A card per row. Airier, and each section reads as its own thing.
-  separate('Separate', 'A card per section');
-
-  const HomeLayout(this.label, this.description);
-
-  final String label;
-  final String description;
-
-  static HomeLayout fromName(String? name) =>
-      values.asNameMap()[name] ?? HomeLayout.combined;
-}
-
 /// What Home's activity list covers.
 ///
 /// Two different questions, and the list can only answer one at a time.
@@ -70,26 +48,6 @@ class HomeActivityScopeNotifier extends Notifier<HomeActivityScope> {
     await ref
         .read(sharedPreferencesProvider)
         .setString(_activityScopeKey, scope.name);
-  }
-}
-
-const _homeLayoutKey = 'home_layout';
-
-final homeLayoutProvider = NotifierProvider<HomeLayoutNotifier, HomeLayout>(
-  HomeLayoutNotifier.new,
-);
-
-class HomeLayoutNotifier extends Notifier<HomeLayout> {
-  @override
-  HomeLayout build() => HomeLayout.fromName(
-    ref.read(sharedPreferencesProvider).getString(_homeLayoutKey),
-  );
-
-  Future<void> setLayout(HomeLayout layout) async {
-    state = layout;
-    await ref
-        .read(sharedPreferencesProvider)
-        .setString(_homeLayoutKey, layout.name);
   }
 }
 
@@ -144,31 +102,6 @@ class ShowPumpingActionNotifier extends Notifier<bool> {
   Future<void> set(bool value) async {
     state = value;
     await ref.read(sharedPreferencesProvider).setBool(_showPumpingKey, value);
-  }
-}
-
-const _showMedicationKey = 'show_medication';
-
-/// Whether Home's medicine button is always there (#37).
-///
-/// Off by default: most days most babies have no medicine. The button shows
-/// anyway while a dose has been given in the last week — see
-/// `medicineButtonShown` — so this is for logging the first dose of a
-/// course from Home, or for a household that gives something every day.
-final showMedicationProvider = NotifierProvider<ShowMedicationNotifier, bool>(
-  ShowMedicationNotifier.new,
-);
-
-class ShowMedicationNotifier extends Notifier<bool> {
-  @override
-  bool build() =>
-      ref.read(sharedPreferencesProvider).getBool(_showMedicationKey) ?? false;
-
-  Future<void> set(bool value) async {
-    state = value;
-    await ref
-        .read(sharedPreferencesProvider)
-        .setBool(_showMedicationKey, value);
   }
 }
 

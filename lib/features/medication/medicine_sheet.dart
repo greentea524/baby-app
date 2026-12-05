@@ -6,7 +6,6 @@ import '../../data/repositories/repository_providers.dart';
 import '../common/app_sheet.dart';
 import '../common/banded_track.dart';
 import '../feeding/feeding_format.dart';
-import '../home/home_prefs.dart';
 import '../home/home_status_card.dart';
 import '../reminders/feed_prediction.dart';
 import 'med_spacing.dart';
@@ -188,25 +187,22 @@ class _MedicineEntry extends StatelessWidget {
 /// days just after, then goes once the baby is better.
 const medicineQuietAfter = Duration(days: 7);
 
-/// Whether the medicine button is shown: always when switched on in
-/// Settings, and otherwise while a dose has been given within
-/// [medicineQuietAfter].
+/// Whether the medicine button is shown: automatically while a dose has been
+/// logged within [medicineQuietAfter]. First doses can be logged from Home's
+/// More menu.
 ///
 /// Not "once any dose has been logged", as the Home row used to be: a
 /// course of medicine ends, and a button that stayed for good after one
 /// dose of Tylenol would be clutter nobody could get rid of.
 bool medicineButtonShown({
   required List<MedicationEvent> doses,
-  required bool switchedOn,
   required DateTime now,
-}) =>
-    switchedOn || doses.any((d) => now.difference(d.time) < medicineQuietAfter);
+}) => doses.any((d) => now.difference(d.time) < medicineQuietAfter);
 
 /// [medicineButtonShown] for this household, as of [now].
 bool watchMedicineButtonShown(WidgetRef ref, DateTime now) =>
     medicineButtonShown(
       doses: ref.watch(recentMedsProvider).value ?? const [],
-      switchedOn: ref.watch(showMedicationProvider),
       now: now,
     );
 

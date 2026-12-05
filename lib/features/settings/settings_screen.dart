@@ -21,7 +21,6 @@ import '../install/install_guide.dart';
 import '../legal/privacy_link.dart';
 import '../notifications/push_service.dart';
 import '../pumping/pump_schedule.dart';
-import '../medication/medication_format.dart';
 import '../pumping/pumping_format.dart';
 import '../reminders/feed_prediction.dart';
 import '../reminders/reminder_providers.dart';
@@ -71,14 +70,12 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const _AccentPicker(),
-          const _HomeLayoutPicker(),
-          const _UnitsPicker(),
           const _SectionHeader('Home & logging'),
+          const _UnitsPicker(),
           const _BottleShortcutToggle(),
           const _PumpingActionToggle(),
           const _PumpIntervalTile(),
           const _FridgeToggle(),
-          const _MedicationToggle(),
           const ChecklistSettingsTile(),
           const _SectionHeader('Reminders'),
           const _ReminderSection(),
@@ -111,19 +108,13 @@ class SettingsScreen extends ConsumerWidget {
               onTap: openPrivacyPolicy,
             ),
           const Divider(),
-          const _DangerZone(),
-          const Divider(),
           ListTile(
-            leading: Icon(
-              Icons.logout,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            title: Text(
-              'Sign out',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+            leading: const Icon(Icons.logout),
+            title: const Text('Sign out'),
             onTap: () => ref.read(authRepositoryProvider).signOut(),
           ),
+          const Divider(),
+          const _DangerZone(),
           // Last, small, and out of the way: it is only for comparing two
           // devices, or for telling someone which build a problem is on.
           Padding(
@@ -204,7 +195,7 @@ class _AccentPicker extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
       leading: const Icon(Icons.palette_outlined),
-      title: const Text('Colour'),
+      title: const Text('Color'),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Wrap(
@@ -250,36 +241,6 @@ class _AccentPicker extends ConsumerWidget {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Whether the Home status rows share a card or get their own (KAN-180).
-class _HomeLayoutPicker extends ConsumerWidget {
-  const _HomeLayoutPicker();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selected = ref.watch(homeLayoutProvider);
-    return ListTile(
-      leading: const Icon(Icons.dashboard_outlined),
-      title: const Text('Home layout'),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(selected.description),
-          const SizedBox(height: 8),
-          SegmentedButton<HomeLayout>(
-            segments: [
-              for (final layout in HomeLayout.values)
-                ButtonSegment(value: layout, label: Text(layout.label)),
-            ],
-            selected: {selected},
-            onSelectionChanged: (s) =>
-                ref.read(homeLayoutProvider.notifier).setLayout(s.first),
-          ),
-        ],
       ),
     );
   }
@@ -333,12 +294,12 @@ class _BottleShortcutToggle extends ConsumerWidget {
     final enabled = ref.watch(bottleShortcutProvider);
     return SwitchListTile(
       secondary: Icon(FeedingFormat.typeIcon(FeedingType.bottle)),
-      title: const Text('Log bottle directly'),
+      title: const Text('Skip feed type chooser'),
       subtitle: Text(
         enabled
-            ? "Home's button opens the bottle form. Turn off to log solids "
-                  'or breastfeeding.'
-            : "Home's button asks which kind of feed first",
+            ? 'Home logs a bottle directly. Turn off to log solids or '
+                  'breastfeeding.'
+            : 'Home asks which kind of feed first',
       ),
       value: enabled,
       onChanged: (v) => ref.read(bottleShortcutProvider.notifier).set(v),
@@ -369,33 +330,6 @@ class _PumpingActionToggle extends ConsumerWidget {
   }
 }
 
-/// Whether Home always has its medicine button — see
-/// [showMedicationProvider].
-class _MedicationToggle extends ConsumerWidget {
-  const _MedicationToggle();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final enabled = ref.watch(showMedicationProvider);
-    return SwitchListTile(
-      secondary: const Icon(MedicationFormat.icon),
-      title: const Text('Medication'),
-      subtitle: Text(
-        enabled
-            ? 'A medicine button at the top of Home, always'
-            : 'Shown while medicine is being given, and for a week after',
-      ),
-      value: enabled,
-      onChanged: (v) => ref.read(showMedicationProvider.notifier).set(v),
-    );
-  }
-}
-
-/// Whether the fridge is offered at all — see [showFridgeProvider].
-///
-/// Its own switch rather than riding on pumping's: formula and whole milk go
-/// in the fridge too. The subtitle says what turning it off keeps, because
-/// "hide" next to a shelf of bottles reads like "delete".
 class _FridgeToggle extends ConsumerWidget {
   const _FridgeToggle();
 
@@ -404,12 +338,11 @@ class _FridgeToggle extends ConsumerWidget {
     final enabled = ref.watch(showFridgeProvider);
     return SwitchListTile(
       secondary: const Icon(Icons.kitchen_outlined),
-      title: const Text('In the fridge'),
+      title: const Text('Fridge bottle tracker'),
       subtitle: Text(
         enabled
-            ? 'Keep track of the bottles in the fridge'
-            : 'Hidden — any bottles already there are kept for when you turn '
-                  'it back on',
+            ? 'Track bottles stored in the fridge'
+            : 'Hidden — bottles already saved are kept if you turn it back on',
       ),
       value: enabled,
       onChanged: (v) => ref.read(showFridgeProvider.notifier).set(v),
@@ -447,7 +380,7 @@ class _PumpIntervalTile extends ConsumerWidget {
       subtitle: Text(
         minutes == 0
             ? 'Home shows when you last pumped, with no countdown'
-            : 'Home counts down from the last session, and colours the row '
+            : 'Home counts down from the last session, and colors the row '
                   'as the next one comes due',
       ),
       trailing: DropdownButton<int>(
@@ -478,30 +411,29 @@ class _ReminderSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(reminderSettingsProvider);
     final notifier = ref.read(reminderSettingsProvider.notifier);
+    final enabled = settings.mode != ReminderMode.off;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListTile(
-          leading: const Icon(Icons.notifications_outlined),
+        SwitchListTile(
+          secondary: const Icon(Icons.notifications_outlined),
           title: const Text('Feed reminder'),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: SegmentedButton<ReminderMode>(
-              segments: [
-                for (final m in ReminderMode.values)
-                  ButtonSegment(value: m, label: Text(m.label)),
-              ],
-              selected: {settings.mode},
-              onSelectionChanged: (s) => notifier.setMode(s.first),
-            ),
+          subtitle: Text(
+            enabled
+                ? 'Shows when the next feed is due on Home'
+                : 'Off — Home only shows when they last fed',
+          ),
+          value: enabled,
+          onChanged: (v) => notifier.setMode(
+            v ? ReminderMode.fixedInterval : ReminderMode.off,
           ),
         ),
-        if (settings.mode == ReminderMode.fixedInterval)
+        if (enabled)
           ListTile(
             leading: _indent,
             title: const Text('Interval'),
-            subtitle: Text(_minutesLabel(settings.intervalMinutes)),
+            subtitle: const Text('Time after the last full feed'),
             trailing: DropdownButton<int>(
               value: settings.intervalMinutes,
               items: feedIntervalOptions
@@ -517,19 +449,19 @@ class _ReminderSection extends ConsumerWidget {
               },
             ),
           ),
-        if (settings.mode == ReminderMode.fixedInterval) const _RhythmInsight(),
+        if (enabled) const _RhythmInsight(),
         // Only offered while there is a reminder to give notice of: with the
         // mode off there is no due time and no chip, so this would be a
         // setting with nothing to change.
-        if (settings.mode != ReminderMode.off)
+        if (enabled)
           ListTile(
             leading: _indent,
-            title: const Text('Heads-up'),
+            title: const Text('Due-soon highlight'),
             subtitle: Text(
               settings.headsUpMinutes == 0
-                  ? 'Home stays grey until the feed is due, then turns red'
+                  ? 'Home stays gray until a feed is due, then turns red'
                   : 'Home turns amber '
-                        '${_minutesLabel(settings.headsUpMinutes)} before it is due',
+                        '${_minutesLabel(settings.headsUpMinutes)} before due',
             ),
             trailing: DropdownButton<int>(
               // A stored value outside the list would leave the dropdown with
@@ -701,29 +633,27 @@ class _RhythmInsight extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Reminds you a fixed gap after the last full feed. Snacks and '
-            'solids do not reset it, and entries less than '
-            '$sameSessionMinutes minutes apart count as one feed.',
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            typical == null
-                ? 'Not enough history yet to compare with your own rhythm.'
-                : 'Lately they have fed about every '
-                      '${TimelineFormat.interval(typical)}, '
-                      'across ${rhythm.samples} recent '
-                      '${rhythm.samples == 1 ? 'gap' : 'gaps'}.',
+            'Top-ups and solids do not reset the timer.',
             style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.colorScheme.onSurface,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          if (typical != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Lately they have fed about every '
+              '${TimelineFormat.interval(typical)} '
+              '(${rhythm.samples} ${rhythm.samples == 1 ? 'gap' : 'gaps'}).',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ],
           if (drifted) ...[
             const SizedBox(height: 4),
             Text(
-              'That is a way off your ${TimelineFormat.interval(chosen)} '
-              'setting — worth adjusting.',
+              'Worth adjusting from ${TimelineFormat.interval(chosen)}.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.tertiary,
                 fontWeight: FontWeight.w600,

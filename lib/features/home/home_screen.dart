@@ -11,6 +11,8 @@ import '../../data/repositories/repository_providers.dart';
 import '../activity/activity_filter.dart';
 import '../appointments/appointment_format.dart';
 import '../appointments/next_appointment_button.dart';
+import '../medication/medication_format.dart';
+import '../medication/medication_quick_log.dart';
 import '../medication/medicine_sheet.dart';
 import '../caregivers/incoming_invites.dart';
 import '../checklist/daily_checklist.dart';
@@ -29,6 +31,8 @@ import 'home_status_card.dart';
 import '../away/drop_off.dart';
 import 'recent_activity_list.dart';
 import 'today_summary.dart';
+
+enum _HomeMenuAction { logMedicine }
 
 /// Home dashboard: last-fed / last-changed indicators, quick-log entry
 /// points for feeds (KAN-130) and diapers (KAN-131), and recent activity.
@@ -185,6 +189,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             tooltip: 'Settings',
             onPressed: () => context.push(AppRoutes.settings),
           ),
+          if (baby != null)
+            PopupMenuButton<_HomeMenuAction>(
+              key: const ValueKey('home-more-menu'),
+              tooltip: 'More',
+              onSelected: (action) {
+                switch (action) {
+                  case _HomeMenuAction.logMedicine:
+                    showMedicationQuickLog(context);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: _HomeMenuAction.logMedicine,
+                  child: Row(
+                    children: [
+                      Icon(MedicationFormat.icon, size: 20),
+                      SizedBox(width: 12),
+                      Text('Log medicine'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
         ],
         // The next visit lives in the corner rather than in the status card:
         // it is the one thing on Home you cannot act on today, so it wants to

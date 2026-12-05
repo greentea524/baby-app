@@ -116,29 +116,6 @@ class HomeStatusCard extends ConsumerWidget {
     DueState? markFor(Widget row) =>
         tint(row) == null ? null : (row as _StatusRow).alert;
 
-    if (ref.watch(homeLayoutProvider) == HomeLayout.separate) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: Column(
-          children: [
-            for (final row in rows)
-              AlertRowMark(
-                state: markFor(row),
-                ground: tint(row),
-                child: Card(
-                  color: tint(row),
-                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: row,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
-    }
-
     return Card(
       margin: const EdgeInsets.all(16),
       child: Padding(

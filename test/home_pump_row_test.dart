@@ -12,7 +12,6 @@ import 'package:baby_app/data/repositories/repository_providers.dart';
 import 'package:baby_app/features/common/banded_track.dart';
 import 'package:baby_app/features/common/detail_pill.dart';
 import 'package:baby_app/features/fridge/fridge_button.dart';
-import 'package:baby_app/features/home/home_prefs.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
 
 /// The pump row on the Home status card, and its countdown.
@@ -150,18 +149,6 @@ void main() {
 
     expect(find.byType(DetailPill), findsOneWidget);
     expect(find.byType(FridgeButton), findsNothing);
-  });
-
-  testWidgets('gets its own card in the separate layout', (tester) async {
-    await pumpCard(
-      tester,
-      pumping: pumps,
-      prefs: {'home_layout': HomeLayout.separate.name},
-    );
-
-    // Feeding, diapers, pumping and the fridge.
-    expect(find.byType(Card), findsNWidgets(4));
-    expect(rowLabel('PUMP'), findsOneWidget);
   });
 
   group('the countdown', () {

@@ -60,6 +60,7 @@ void main() {
     });
 
     test('every offered option is a real choice', () async {
+      expect(headsUpOptions, [0, 15, 30, 60]);
       expect(headsUpOptions, contains(0));
       expect(headsUpOptions, contains(defaultHeadsUpMinutes));
       expect(

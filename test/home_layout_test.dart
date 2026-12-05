@@ -299,15 +299,6 @@ void main() {
       expect(alertDot(tester, 'DIAPER'), calm);
     });
 
-    testWidgets('in the separate layout too', (tester) async {
-      await pumpHome(
-        tester,
-        prefs: {'home_layout': 'separate'},
-        feedings: [feedAt(200)],
-      );
-      expect(alertDot(tester, 'FEED'), isNotNull);
-    });
-
     Color? rowRed(WidgetTester tester) {
       final row = markedRow(DueState.overdue);
       if (row.evaluate().isEmpty) return null;
@@ -393,75 +384,54 @@ void main() {
       expect(markedRow(DueState.overdue), findsNothing);
       expect(markedRow(DueState.soon), findsNothing);
     });
-
-    testWidgets('and the whole card in the separate layout', (tester) async {
-      await pumpHome(
-        tester,
-        prefs: {'home_layout': 'separate'},
-        feedings: [feedAt(200)],
-      );
-      final card = markedRow(DueState.overdue);
-      expect(
-        find.descendant(of: card, matching: find.byType(Card)),
-        findsOneWidget,
-      );
-      expect(rowRed(tester), isNotNull);
-      expect(
-        find.descendant(of: card, matching: rowLabel('FEED')),
-        findsOneWidget,
-      );
-    });
   });
 
   group('two rows in the same state at once', () {
     // Each coloured row used to carry the same key for its state, and two in
     // one column threw: a feed and a pump both overdue took Home down to an
     // error screen.
-    for (final layout in ['combined', 'separate']) {
-      testWidgets('both coloured, in the $layout layout', (tester) async {
-        final pumped = DateTime.now().subtract(const Duration(hours: 4));
-        SharedPreferences.setMockInitialValues({
-          'reminder_mode': 'fixedInterval',
-          'pump_interval_minutes': 220,
-          'home_layout': layout,
-        });
-        final stored = await SharedPreferences.getInstance();
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              sharedPreferencesProvider.overrideWithValue(stored),
-              authStateProvider.overrideWith((ref) => Stream.value(null)),
-              babiesStreamProvider.overrideWith((ref) => Stream.value([baby])),
-              recentFeedingsProvider.overrideWith(
-                (ref) => Stream.value([
-                  FeedingEvent(
-                    id: 'f1',
-                    type: FeedingType.bottle,
-                    startTime: DateTime.now().subtract(
-                      const Duration(minutes: 200),
-                    ),
-                    amountMl: 120,
-                  ),
-                ]),
-              ),
-              recentDiapersProvider.overrideWith(
-                (ref) => Stream.value(fixtureDiapers),
-              ),
-              recentPumpingProvider.overrideWith(
-                (ref) => Stream.value([
-                  PumpingEvent(id: 'p1', time: pumped, amountMl: 90),
-                ]),
-              ),
-            ],
-            child: const MaterialApp(home: HomeScreen()),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(tester.takeException(), isNull);
-        expect(markedRow(DueState.overdue), findsNWidgets(2));
+    testWidgets('both coloured at once', (tester) async {
+      final pumped = DateTime.now().subtract(const Duration(hours: 4));
+      SharedPreferences.setMockInitialValues({
+        'reminder_mode': 'fixedInterval',
+        'pump_interval_minutes': 220,
       });
-    }
+      final stored = await SharedPreferences.getInstance();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(stored),
+            authStateProvider.overrideWith((ref) => Stream.value(null)),
+            babiesStreamProvider.overrideWith((ref) => Stream.value([baby])),
+            recentFeedingsProvider.overrideWith(
+              (ref) => Stream.value([
+                FeedingEvent(
+                  id: 'f1',
+                  type: FeedingType.bottle,
+                  startTime: DateTime.now().subtract(
+                    const Duration(minutes: 200),
+                  ),
+                  amountMl: 120,
+                ),
+              ]),
+            ),
+            recentDiapersProvider.overrideWith(
+              (ref) => Stream.value(fixtureDiapers),
+            ),
+            recentPumpingProvider.overrideWith(
+              (ref) => Stream.value([
+                PumpingEvent(id: 'p1', time: pumped, amountMl: 90),
+              ]),
+            ),
+          ],
+          child: const MaterialApp(home: HomeScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(markedRow(DueState.overdue), findsNWidgets(2));
+    });
   });
 
   group('the next-feed track', () {

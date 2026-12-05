@@ -140,14 +140,22 @@ void main() {
       bool medicine = true,
       List<MedicationEvent> doses = const [],
     }) async {
-      SharedPreferences.setMockInitialValues({
-        'show_pumping_action': pumping,
-        'show_medication': medicine,
-      });
+      SharedPreferences.setMockInitialValues({'show_pumping_action': pumping});
       final prefs = await SharedPreferences.getInstance();
+      final effectiveDoses = doses.isNotEmpty
+          ? doses
+          : medicine
+          ? [
+              MedicationEvent(
+                id: 'm-active',
+                name: 'Tylenol',
+                time: DateTime.now().subtract(const Duration(hours: 1)),
+              ),
+            ]
+          : const <MedicationEvent>[];
       return [
         sharedPreferencesProvider.overrideWithValue(prefs),
-        recentMedsProvider.overrideWith((ref) => Stream.value(doses)),
+        recentMedsProvider.overrideWith((ref) => Stream.value(effectiveDoses)),
       ];
     }
 
@@ -181,6 +189,7 @@ void main() {
           child: const MaterialApp(home: Scaffold(body: ActivityFilterBar())),
         ),
       );
+      await tester.pump();
       return ProviderScope.containerOf(
         tester.element(find.byType(ActivityFilterBar)),
       );

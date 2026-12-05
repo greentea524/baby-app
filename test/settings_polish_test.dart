@@ -71,16 +71,18 @@ void main() {
     expect(interval, reminder);
     // And the note under the interval with them.
     expect(
-      tester.getTopLeft(find.textContaining('Reminds you a fixed gap')).dx,
+      tester
+          .getTopLeft(find.text('Top-ups and solids do not reset the timer.'))
+          .dx,
       reminder,
     );
   });
 
-  testWidgets('colour swatches are 48 to tap', (tester) async {
+  testWidgets('color swatches are 48 to tap', (tester) async {
     await pump(tester);
     final swatch = find.descendant(
       of: find.ancestor(
-        of: find.text('Colour'),
+        of: find.text('Color'),
         matching: find.byType(ListTile),
       ),
       matching: find.byWidgetPredicate(
@@ -119,5 +121,78 @@ void main() {
 
   test('dates are spelled, not numbered', () {
     expect(TimelineFormat.fullDate(DateTime(2026, 11, 25)), 'Nov 25, 2026');
+  });
+
+  testWidgets(
+    'feed reminder uses a switch that reveals interval and highlight',
+    (tester) async {
+      await pump(tester);
+      expect(find.text('Fixed'), findsNothing);
+      expect(
+        find.ancestor(
+          of: find.text('Feed reminder'),
+          matching: find.byType(SwitchListTile),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Interval'), findsOneWidget);
+      expect(find.text('Time after the last full feed'), findsOneWidget);
+      expect(find.text('Due-soon highlight'), findsOneWidget);
+
+      await tester.tap(find.text('Feed reminder'));
+      await tester.pumpAndSettle();
+      expect(find.text('Interval'), findsNothing);
+      expect(find.text('Due-soon highlight'), findsNothing);
+
+      await tester.tap(find.text('Feed reminder'));
+      await tester.pumpAndSettle();
+      expect(find.text('Interval'), findsOneWidget);
+      expect(find.text('Due-soon highlight'), findsOneWidget);
+    },
+  );
+
+  testWidgets('due-soon highlight offers trimmed choices', (tester) async {
+    await pump(tester);
+    final dropdown = find.descendant(
+      of: find.ancestor(
+        of: find.text('Due-soon highlight'),
+        matching: find.byType(ListTile),
+      ),
+      matching: find.byType(DropdownButton<int>),
+    );
+    expect(dropdown, findsOneWidget);
+    final widget = tester.widget<DropdownButton<int>>(dropdown);
+    expect(widget.items?.map((i) => i.value).toList(), [0, 15, 30, 60]);
+  });
+
+  testWidgets('settings clarity, organization, and declutter (#60, #61)', (
+    tester,
+  ) async {
+    await pump(tester);
+
+    // Units moved under Home & logging.
+    final homeHeader = tester.getTopLeft(find.text('Home & logging')).dy;
+    final units = tester.getTopLeft(find.text('Units')).dy;
+    final remindersHeader = tester.getTopLeft(find.text('Reminders')).dy;
+    expect(units, greaterThan(homeHeader));
+    expect(units, lessThan(remindersHeader));
+
+    // Renamed toggles; removed Home layout & Medication switches.
+    expect(find.text('Skip feed type chooser'), findsOneWidget);
+    expect(find.text('Fridge bottle tracker'), findsOneWidget);
+    expect(find.text('Home layout'), findsNothing);
+    expect(find.text('Medication'), findsNothing);
+
+    // Sign out sits above Delete data or account with neutral styling.
+    final signOutDy = tester.getTopLeft(find.text('Sign out')).dy;
+    final deleteDy = tester.getTopLeft(find.text('Delete data or account')).dy;
+    expect(signOutDy, lessThan(deleteDy));
+
+    final context = tester.element(find.text('Sign out'));
+    final signOutText = tester.widget<Text>(find.text('Sign out'));
+    expect(
+      signOutText.style?.color,
+      isNot(Theme.of(context).colorScheme.error),
+    );
   });
 }

@@ -10,6 +10,7 @@ import 'package:baby_app/data/models/medication_event.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
 import 'package:baby_app/features/home/nursery_screen.dart';
+import 'package:baby_app/features/medication/medicine_sheet.dart';
 
 /// Nursery mode's medicine button, and the sheet it opens.
 void main() {
@@ -83,20 +84,25 @@ void main() {
     expect(find.byTooltip('Medicine'), findsNothing);
   });
 
-  testWidgets('is there once switched on, to log the first dose', (
-    tester,
-  ) async {
-    await pumpNursery(tester, prefs: {'show_medication': true});
-    await tester.tap(find.byTooltip('Medicine'));
-    await tester.pumpAndSettle();
-    expect(find.text('No medicine logged yet.'), findsOneWidget);
+  testWidgets(
+    'tapping Log medicine replaces the summary sheet rather than stacking',
+    (tester) async {
+      await pumpNursery(
+        tester,
+        meds: [dose('t1', 'Tylenol', const Duration(hours: 2))],
+      );
+      await tester.tap(find.byTooltip('Medicine'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MedicineSheet), findsOneWidget);
+      expect(find.text('Tylenol'), findsOneWidget);
 
-    // The log sheet in place of this one, not stacked on it.
-    await tester.tap(find.text('Log medicine'));
-    await tester.pumpAndSettle();
-    expect(find.text('No medicine logged yet.'), findsNothing);
-    expect(find.text('Dose (optional)'), findsOneWidget);
-  });
+      // The log sheet in place of this one, not stacked on it.
+      await tester.tap(find.text('Log medicine'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MedicineSheet), findsNothing);
+      expect(find.text('Dose (optional)'), findsOneWidget);
+    },
+  );
 
   testWidgets('lists each medicine by its last dose, newest first', (
     tester,

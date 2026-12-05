@@ -23,16 +23,12 @@ class ChecklistSettingsTile extends ConsumerWidget {
       title: const Text('Daily checklist'),
       subtitle: Text(
         items.isEmpty
-            ? 'Off — add something like vitamin D to tick off on Home'
-            : items
-                  .map(
-                    (i) => i.timed
-                        ? '${i.label} ${i.minutes} min'
-                        : i.perDay == 1
-                        ? i.label
-                        : '${i.label} ×${i.perDay}',
-                  )
-                  .join(', '),
+            ? 'Off — add daily items like vitamin D (shared with caregivers)'
+            : '${items.map((i) => i.timed
+                  ? '${i.label} ${i.minutes} min'
+                  : i.perDay == 1
+                  ? i.label
+                  : '${i.label} ×${i.perDay}').join(', ')} · Shared with caregivers',
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
