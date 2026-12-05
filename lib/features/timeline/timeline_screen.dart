@@ -46,6 +46,7 @@ class TimelineScreen extends ConsumerWidget {
       checks: checksAsync.value ?? const [],
       // Drop-offs and pick-ups, the ones on this day.
       stays: ref.watch(recentStaysProvider).value ?? const [],
+      sleeps: ref.watch(sleepsForDayProvider).value ?? const [],
       descending: false,
     ).where((e) => e is! StayEntry || _onDay(e.time, day)).toList();
     final filter = ref.watch(activityFilterProvider);

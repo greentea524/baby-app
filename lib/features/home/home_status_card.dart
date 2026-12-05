@@ -22,6 +22,8 @@ import '../reminders/reminder_providers.dart';
 import '../diaper/diaper_quick_log.dart';
 import '../feeding/feeding_quick_log.dart';
 import '../pumping/pumping_quick_log.dart';
+import '../sleep/sleep_format.dart';
+import '../sleep/sleep_quick_log.dart';
 import '../fridge/bottle_gauge.dart';
 import '../insights/day_view_data.dart';
 import '../insights/chart_palette.dart';
@@ -83,6 +85,7 @@ class HomeStatusCard extends ConsumerWidget {
       _feedingRow(context, ref),
       ?_solidsRow(context, ref),
       _diaperRow(context, ref),
+      ?_sleepRow(context, ref),
       ?_pumpRow(context, ref),
       ?_fridgeRow(context, ref),
     ];
@@ -464,6 +467,84 @@ class HomeStatusCard extends ConsumerWidget {
     );
   }
 
+  /// Asleep or awake, and since when, with the one-tap way to say the baby
+  /// has just gone down or just woken.
+  ///
+  /// Either way the row reads as a state and how long it has lasted —
+  /// "Asleep · 42m ago", "Awake · 1h 50m ago" — because how long they have
+  /// been awake is what decides the next nap, and how long they have been
+  /// asleep is what the other caregiver walks in wanting to know.
+  ///
+  /// A sleep left running past [SleepFormat.forgottenAfter] is marked, and
+  /// its button asks for the wake time instead of stamping now: ending it
+  /// with one tap would save a fifteen-hour sleep nobody had.
+  Widget? _sleepRow(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(showSleepProvider)) return null;
+    final active = ref.watch(activeSleepProvider);
+    final last = ref.watch(lastFinishedSleepProvider);
+    final today = SleepFormat.today(
+      ref.watch(recentSleepsProvider).value ?? const [],
+      now,
+    );
+    final forgotten = active != null && SleepFormat.looksForgotten(active, now);
+
+    final Widget button;
+    if (active == null) {
+      button = _SleepButton(
+        key: const ValueKey('sleep-start-now'),
+        icon: SleepFormat.icon,
+        label: 'Asleep now',
+        onPressed: () => startSleep(context, ref),
+      );
+    } else if (forgotten) {
+      button = _SleepButton(
+        key: const ValueKey('sleep-set-wake'),
+        icon: Icons.edit_calendar_outlined,
+        label: 'Set wake time',
+        onPressed: () => showSleepSheet(context, existing: active),
+      );
+    } else {
+      button = _SleepButton(
+        key: const ValueKey('sleep-woke-now'),
+        icon: Icons.wb_sunny_outlined,
+        label: 'Woke up',
+        onPressed: () => endSleep(context, ref, active),
+      );
+    }
+
+    return _StatusRow(
+      alert: forgotten ? DueState.overdue : null,
+      alertLabel: forgotten ? 'Still asleep? Started a long time ago' : null,
+      icon: SleepFormat.icon,
+      onLog: () => showSleepSheet(context),
+      logLabel: 'Log a past sleep',
+      label: 'Sleep',
+      headline: active != null
+          ? (forgotten ? 'Still asleep?' : 'Asleep')
+          : last != null
+          ? 'Awake'
+          : 'No sleeps yet',
+      when: active?.start ?? last?.end,
+      now: now,
+      detail: active != null
+          ? SleepFormat.kind(active, now)
+          : last != null
+          ? 'After a ${_whole(SleepFormat.length(last.duration(now)))} '
+                '${SleepFormat.kind(last, now).toLowerCase()}'
+          : null,
+      tally: today == null
+          ? null
+          : TodayTotal(
+              parts: [
+                _whole(SleepFormat.length(today.total)),
+                if (today.naps > 0)
+                  today.naps == 1 ? '1\u00a0nap' : '${today.naps}\u00a0naps',
+              ],
+            ),
+      chips: [button],
+    );
+  }
+
   /// What is in the fridge, and the way in to it.
   ///
   /// A row of its own rather than a button on the pump row, where it used to
@@ -636,6 +717,10 @@ class HomeStatusCard extends ConsumerWidget {
   /// (4.1 fl oz)" can still break between the two.
   static String _keep(String text) =>
       text.replaceAll(RegExp(r'(?<=\d) '), '\u00a0');
+
+  /// [text] held together on one line: "1h 25m", which [_keep] would let
+  /// break, since its space follows a letter rather than a number.
+  static String _whole(String text) => text.replaceAll(' ', '\u00a0');
 
   static String _join(String label, String details) =>
       details.isEmpty ? label : '$label · $details';
@@ -1483,6 +1568,39 @@ void logFeed(BuildContext context, WidgetRef ref) {
     context,
     type: ref.read(bottleShortcutProvider) ? FeedingType.bottle : null,
   );
+}
+
+/// The sleep row's one-tap start or stop, only as wide as its words, as the
+/// fridge row's up-next button is.
+class _SleepButton extends StatelessWidget {
+  const _SleepButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton.tonalIcon(
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+          ),
+          onPressed: onPressed,
+          icon: Icon(icon, size: 18),
+          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ),
+    );
+  }
 }
 
 /// A row's icon as its log button: the same picture, filled and pressable,

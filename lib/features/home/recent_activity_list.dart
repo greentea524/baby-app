@@ -65,6 +65,7 @@ class RecentActivityList extends ConsumerWidget {
       checks: checksAsync.value ?? const [],
       // Drop-offs and pick-ups.
       stays: ref.watch(recentStaysProvider).value ?? const [],
+      sleeps: ref.watch(recentSleepsProvider).value ?? const [],
     );
 
     if (all.isEmpty) {

@@ -131,6 +131,17 @@ const appointment = (over = {}) => ({
   ...over,
 });
 
+// A finished nap: an hour and a half, from the shared AT.
+const AT_PLUS_90 = Timestamp.fromDate(new Date("2026-08-13T10:30:00Z"));
+
+const sleep = (over = {}) => ({
+  start: AT,
+  end: AT_PLUS_90,
+  notes: null,
+  ...stamped(),
+  ...over,
+});
+
 const check = (over = {}) => ({
   itemId: "vitamin-d",
   time: AT,
@@ -375,6 +386,7 @@ describe("what the app writes today", () => {
     bottles: bottle,
     appointments: appointment,
     checks: check,
+    sleeps: sleep,
   };
 
   for (const [sub, build] of Object.entries(cases)) {
@@ -1412,6 +1424,56 @@ describe("a stay in someone else's care", () => {
         ...stamped(),
       }),
     );
+  });
+});
+
+describe("sleeps", () => {
+  const sleepRef = (db, id) => doc(db, "babies", BABY, "sleeps", id);
+
+  it("accepts a sleep still going, as the one-tap start writes it", async () => {
+    await assertSucceeds(setDoc(sleepRef(asAlice(), "s1"), sleep({ end: null })));
+  });
+
+  it("refuses a waking at or before falling asleep", async () => {
+    await assertFails(setDoc(sleepRef(asAlice(), "b1"), sleep({ end: AT })));
+    await assertFails(
+      setDoc(
+        sleepRef(asAlice(), "b2"),
+        sleep({ end: Timestamp.fromDate(new Date("2026-08-13T08:00:00Z")) }),
+      ),
+    );
+  });
+
+  it("refuses a start that is not a time, or notes that run on", async () => {
+    await assertFails(setDoc(sleepRef(asAlice(), "b3"), sleep({ start: "9am" })));
+    await assertFails(setDoc(sleepRef(asAlice(), "b4"), sleep({ start: null })));
+    await assertFails(setDoc(sleepRef(asAlice(), "b5"), sleep({ end: "later" })));
+    await assertFails(
+      setDoc(sleepRef(asAlice(), "b6"), sleep({ notes: "x".repeat(1001) })),
+    );
+  });
+
+  it("takes a waking, and its undo, as updates to the end alone", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(sleepRef(ctx.firestore(), "e1"), sleep({ end: null }));
+    });
+    await assertSucceeds(
+      updateDoc(sleepRef(asAlice(), "e1"), { end: AT_PLUS_90, ...edited() }),
+    );
+    await assertSucceeds(
+      updateDoc(sleepRef(asAlice(), "e1"), { end: null, ...edited() }),
+    );
+    await assertFails(
+      updateDoc(sleepRef(asAlice(), "e1"), { end: AT, ...edited() }),
+    );
+    await assertSucceeds(deleteDoc(sleepRef(asAlice(), "e1")));
+  });
+
+  it("keeps a non-member out", async () => {
+    await assertFails(
+      setDoc(sleepRef(asMallory(), "m"), sleep({ ...stamped("mallory") })),
+    );
+    await assertFails(getDoc(sleepRef(asMallory(), "m")));
   });
 });
 

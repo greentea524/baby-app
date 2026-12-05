@@ -98,6 +98,7 @@ void main() {
         'appointments',
         'checks',
         'stays',
+        'sleeps',
         'diaperStock',
         'invites',
       ]);

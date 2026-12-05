@@ -18,6 +18,7 @@ import '../models/growth_measurement.dart';
 import '../models/notification_prefs.dart';
 import '../models/medication_event.dart';
 import '../models/pumping_event.dart';
+import '../models/sleep_event.dart';
 import 'appointments_repository.dart';
 import 'account_data.dart';
 import 'baby_data.dart';
@@ -31,6 +32,7 @@ import 'growth_repository.dart';
 import 'notification_prefs_repository.dart';
 import 'medication_repository.dart';
 import 'pumping_repository.dart';
+import 'sleep_repository.dart';
 
 final firestoreProvider = Provider<FirebaseFirestore>((ref) {
   return FirebaseFirestore.instance;
@@ -248,6 +250,53 @@ final lastMedProvider = Provider<MedicationEvent?>((ref) {
 
 final medsForDayProvider = StreamProvider<List<MedicationEvent>>((ref) {
   final repo = ref.watch(medicationRepositoryProvider);
+  if (repo == null) return Stream.value(const []);
+  return repo.watchForDay(ref.watch(selectedDayProvider));
+});
+
+// --- Sleep -----------------------------------------------------------------
+
+final sleepRepositoryProvider = Provider<SleepRepository?>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  final baby = ref.watch(currentBabyProvider);
+  if (user == null || baby == null) return null;
+  return SleepRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+});
+
+/// The latest sleeps, by when they began, most recent first.
+final recentSleepsProvider = StreamProvider<List<SleepEvent>>((ref) {
+  final repo = ref.watch(sleepRepositoryProvider);
+  if (repo == null) return Stream.value(const []);
+  return repo.watchRecent();
+});
+
+/// The sleep going on now — fallen asleep and not yet woken — or null.
+///
+/// Any open one, not only the latest: a finished sleep logged by hand with a
+/// later start would otherwise hide the one still running.
+final activeSleepProvider = Provider<SleepEvent?>((ref) {
+  final sleeps = ref.watch(recentSleepsProvider).value ?? const [];
+  for (final s in sleeps) {
+    if (s.isActive) return s;
+  }
+  return null;
+});
+
+/// The most recent sleep that has ended, or null. What "awake for" counts
+/// from.
+final lastFinishedSleepProvider = Provider<SleepEvent?>((ref) {
+  final sleeps = ref.watch(recentSleepsProvider).value ?? const [];
+  SleepEvent? latest;
+  for (final s in sleeps) {
+    if (s.end case final end?) {
+      if (latest == null || end.isAfter(latest.end!)) latest = s;
+    }
+  }
+  return latest;
+});
+
+final sleepsForDayProvider = StreamProvider<List<SleepEvent>>((ref) {
+  final repo = ref.watch(sleepRepositoryProvider);
   if (repo == null) return Stream.value(const []);
   return repo.watchForDay(ref.watch(selectedDayProvider));
 });

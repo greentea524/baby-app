@@ -22,6 +22,7 @@ import '../legal/privacy_link.dart';
 import '../notifications/push_service.dart';
 import '../pumping/pump_schedule.dart';
 import '../pumping/pumping_format.dart';
+import '../sleep/sleep_format.dart';
 import '../reminders/feed_prediction.dart';
 import '../reminders/reminder_providers.dart';
 import '../timeline/timeline_format.dart';
@@ -75,6 +76,7 @@ class SettingsScreen extends ConsumerWidget {
           const _BottleShortcutToggle(),
           const _PumpingActionToggle(),
           const _PumpIntervalTile(),
+          const _SleepToggle(),
           const _FridgeToggle(),
           const ChecklistSettingsTile(),
           const _SectionHeader('Reminders'),
@@ -326,6 +328,29 @@ class _PumpingActionToggle extends ConsumerWidget {
       ),
       value: enabled,
       onChanged: (v) => ref.read(showPumpingActionProvider.notifier).set(v),
+    );
+  }
+}
+
+/// Whether Home has a sleep row. On by default; the subtitle says what the
+/// row is for, and that turning it off keeps what was logged.
+class _SleepToggle extends ConsumerWidget {
+  const _SleepToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(showSleepProvider);
+    return SwitchListTile(
+      key: const ValueKey('show-sleep'),
+      secondary: const Icon(SleepFormat.icon),
+      title: const Text('Sleep'),
+      subtitle: Text(
+        enabled
+            ? 'A sleep row on Home — start and stop a sleep in one tap'
+            : 'Hidden — sleeps already logged are kept',
+      ),
+      value: enabled,
+      onChanged: (v) => ref.read(showSleepProvider.notifier).set(v),
     );
   }
 }

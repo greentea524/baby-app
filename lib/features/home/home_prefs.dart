@@ -105,6 +105,28 @@ class ShowPumpingActionNotifier extends Notifier<bool> {
   }
 }
 
+const _showSleepKey = 'show_sleep';
+
+/// Whether Home has a sleep row, with its one-tap start and stop.
+///
+/// On by default, for the same reason as pumping: the row is the way a
+/// sleep gets started at all. Off hides the row and the activity filter,
+/// and leaves every sleep already logged where it is.
+final showSleepProvider = NotifierProvider<ShowSleepNotifier, bool>(
+  ShowSleepNotifier.new,
+);
+
+class ShowSleepNotifier extends Notifier<bool> {
+  @override
+  bool build() =>
+      ref.read(sharedPreferencesProvider).getBool(_showSleepKey) ?? true;
+
+  Future<void> set(bool value) async {
+    state = value;
+    await ref.read(sharedPreferencesProvider).setBool(_showSleepKey, value);
+  }
+}
+
 const _showFridgeKey = 'show_fridge';
 
 /// Whether the app offers the fridge at all: the shelf of bottles, the way
