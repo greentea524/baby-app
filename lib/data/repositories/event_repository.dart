@@ -133,6 +133,10 @@ abstract class TimelineRepository<T extends BabyEvent>
       .snapshots()
       .map(parse);
 
+  /// Everything in [start, end), earliest first, kept up to date.
+  Stream<List<T>> watchBetween(DateTime start, DateTime end) =>
+      _between(start, end).snapshots().map(parse);
+
   /// One-shot fetch of everything in [start, end), earliest first. Used by
   /// export (KAN-137) and insights, which want an answer rather than a feed.
   Future<List<T>> fetchRange(DateTime start, DateTime end) async =>

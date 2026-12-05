@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/diaper_event.dart';
 import '../../data/models/feeding_event.dart';
 import '../../data/models/pumping_event.dart';
+import '../../data/models/sleep_event.dart';
 import '../../data/repositories/repository_providers.dart';
 import 'range_stats.dart';
 import 'weekly_summary.dart';
@@ -37,6 +38,10 @@ typedef InsightsData = ({
   List<FeedingEvent> feedings,
   List<DiaperEvent> diapers,
   List<PumpingEvent> pumps,
+
+  /// From a day before the range, so its first morning has the night that
+  /// ran into it.
+  List<SleepEvent> sleeps,
 });
 
 /// Aggregated trends for [range], ending with today. One-shot fetches rather
@@ -65,10 +70,12 @@ final rangeStatsProvider = FutureProvider.family<InsightsData?, InsightsRange>((
   ref.watch(recentFeedingsProvider);
   ref.watch(recentDiapersProvider);
   ref.watch(recentPumpingProvider);
+  ref.watch(recentSleepsProvider);
 
   final feedingRepo = ref.watch(feedingRepositoryProvider);
   final diaperRepo = ref.watch(diaperRepositoryProvider);
   final pumpingRepo = ref.watch(pumpingRepositoryProvider);
+  final sleepRepo = ref.watch(sleepRepositoryProvider);
   if (feedingRepo == null || diaperRepo == null) return null;
 
   final now = DateTime.now();
@@ -85,6 +92,9 @@ final rangeStatsProvider = FutureProvider.family<InsightsData?, InsightsRange>((
   final pumps = pumpingRepo == null
       ? const <PumpingEvent>[]
       : await pumpingRepo.fetchRange(start, end);
+  final sleeps = sleepRepo == null
+      ? const <SleepEvent>[]
+      : await sleepRepo.fetchRange(_dayBefore(start), end);
 
   return (
     stats: RangeStats.from(
@@ -93,10 +103,13 @@ final rangeStatsProvider = FutureProvider.family<InsightsData?, InsightsRange>((
       feedings: feedings,
       diapers: diapers,
       pumps: pumps,
+      sleeps: sleeps,
+      now: now,
     ),
     feedings: feedings,
     diapers: diapers,
     pumps: pumps,
+    sleeps: sleeps,
   );
 });
 
@@ -109,11 +122,13 @@ final weeklySummaryProvider = FutureProvider<WeeklySummary?>((ref) async {
   ref.watch(recentFeedingsProvider);
   ref.watch(recentDiapersProvider);
   ref.watch(recentPumpingProvider);
+  ref.watch(recentSleepsProvider);
   final stays = ref.watch(recentStaysProvider).value ?? const [];
 
   final feedingRepo = ref.watch(feedingRepositoryProvider);
   final diaperRepo = ref.watch(diaperRepositoryProvider);
   final pumpingRepo = ref.watch(pumpingRepositoryProvider);
+  final sleepRepo = ref.watch(sleepRepositoryProvider);
   if (feedingRepo == null || diaperRepo == null) return null;
 
   final now = DateTime.now();
@@ -124,11 +139,19 @@ final weeklySummaryProvider = FutureProvider<WeeklySummary?>((ref) async {
   final pumps = pumpingRepo == null
       ? const <PumpingEvent>[]
       : await pumpingRepo.fetchRange(start, end);
+  final sleeps = sleepRepo == null
+      ? const <SleepEvent>[]
+      : await sleepRepo.fetchRange(_dayBefore(start), end);
   return weeklySummary(
     today: now,
     feedings: feedings,
     diapers: diapers,
     pumps: pumps,
     stays: stays,
+    sleeps: sleeps,
   );
 });
+
+/// Midnight the day before [day]: where a sleep query starts, so a night
+/// that began the evening before the window is not missed.
+DateTime _dayBefore(DateTime day) => DateTime(day.year, day.month, day.day - 1);

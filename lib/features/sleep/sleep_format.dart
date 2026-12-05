@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/models/sleep_event.dart';
 import '../timeline/timeline_format.dart';
+import 'sleep_stats.dart';
 
 /// Display helpers for sleep.
 abstract final class SleepFormat {
@@ -51,30 +52,15 @@ abstract final class SleepFormat {
     ].join(' · ');
   }
 
-  /// "Today: 3h 10m · 2 naps", from [sleeps], counting only the part of each
-  /// that falls on [now]'s calendar day, up to [now]. Null before any.
-  ///
-  /// Clipped to the day rather than counted whole by start, so a night that
-  /// began yesterday evening gives today only its morning, and today's total
-  /// cannot run past the hours today has had.
+  /// "Today: 3h 10m · 2 naps": [sleeps] on [now]'s calendar day, up to
+  /// [now], clipped to the day as [SleepDay] counts it. Null before any.
   static ({Duration total, int naps})? today(
     List<SleepEvent> sleeps,
     DateTime now,
   ) {
-    final midnight = DateTime(now.year, now.month, now.day);
-    var total = Duration.zero;
-    var naps = 0;
-    var any = false;
-    for (final s in sleeps) {
-      final from = s.start.isBefore(midnight) ? midnight : s.start;
-      final to = s.end ?? now;
-      final until = to.isAfter(now) ? now : to;
-      if (!until.isAfter(from)) continue;
-      any = true;
-      total += until.difference(from);
-      if (!s.isNight(now) && !s.start.isBefore(midnight)) naps++;
-    }
-    return any ? (total: total, naps: naps) : null;
+    final day = SleepDay.of(sleeps, now, now: now);
+    if (day.total == Duration.zero) return null;
+    return (total: day.total, naps: day.napCount);
   }
 
   /// Whether a sleep still running has gone on long enough that someone

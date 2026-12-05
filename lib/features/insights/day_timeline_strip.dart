@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../common/chart_text.dart';
+import '../sleep/sleep_format.dart';
 import 'chart_palette.dart';
 import 'day_view_data.dart';
 import 'feed_pattern_data.dart';
@@ -42,6 +43,7 @@ class DayTimelineStrip extends StatelessWidget {
   const DayTimelineStrip({
     super.key,
     required this.marks,
+    this.sleeps = const [],
     this.height = 46,
     this.now,
   });
@@ -61,7 +63,21 @@ class DayTimelineStrip extends StatelessWidget {
   /// would overlap, which needs to happen left to right.
   final List<DayMark> marks;
 
+  /// Sleep, as bands under the marks, in time order — see [daySleepBands].
+  ///
+  /// A band rather than a mark because sleep is a stretch of time, and the
+  /// stretch is the point: the gaps between feeds that a caregiver reads off
+  /// this strip are mostly sleep, and now they can see that they are.
+  final List<SleepBand> sleeps;
+
   final double height;
+
+  /// All the sleep on the strip.
+  Duration get _slept => Duration(
+    seconds: sleeps
+        .fold<double>(0, (a, b) => a + (b.to - b.from) * 3600)
+        .round(),
+  );
 
   /// The name of one of them — what a single mark is.
   static String singularOf(DayMarkKind kind) => switch (kind) {
@@ -95,7 +111,7 @@ class DayTimelineStrip extends StatelessWidget {
       DayMarkKind.pump => colours.pump,
     };
 
-    if (marks.isEmpty) {
+    if (marks.isEmpty && sleeps.isEmpty) {
       return SizedBox(
         height: height,
         child: Center(
@@ -120,6 +136,8 @@ class DayTimelineStrip extends StatelessWidget {
             child: CustomPaint(
               painter: _StripPainter(
                 marks: marks,
+                sleeps: sleeps,
+                sleepColour: colours.sleep,
                 colourOf: colourOf,
                 nowHour: _nowHour,
                 nowColour: scheme.primary,
@@ -139,7 +157,12 @@ class DayTimelineStrip extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        _Legend(counts: _counts(), colourOf: colourOf),
+        _Legend(
+          counts: _counts(),
+          colourOf: colourOf,
+          slept: sleeps.isEmpty ? null : _slept,
+          sleepColour: colours.sleep,
+        ),
       ],
     );
   }
@@ -162,14 +185,20 @@ class DayTimelineStrip extends StatelessWidget {
     final parts = [
       for (final entry in _counts().entries) countLabel(entry.key, entry.value),
     ];
-    final first = _clock(marks.first.hour);
-    final last = _clock(marks.last.hour);
+    final span = marks.isEmpty
+        ? ''
+        : ' ${parts.join(', ')}, from ${_clock(marks.first.hour)} to '
+              '${_clock(marks.last.hour)}.';
+    final asleep = switch (sleeps.length) {
+      0 => '',
+      1 => ' Slept ${SleepFormat.length(_slept)}.',
+      final n => ' Slept ${SleepFormat.length(_slept)} in $n stretches.',
+    };
     final upTo = switch (_nowHour) {
       final h? => ' It is now ${_clock(h)}.',
       null => '',
     };
-    return 'The day as a timeline. ${parts.join(', ')}, '
-        'from $first to $last.$upTo';
+    return 'The day as a timeline.$span$asleep$upTo';
   }
 
   static String _clock(double hour) {
@@ -180,10 +209,19 @@ class DayTimelineStrip extends StatelessWidget {
 }
 
 class _Legend extends StatelessWidget {
-  const _Legend({required this.counts, required this.colourOf});
+  const _Legend({
+    required this.counts,
+    required this.colourOf,
+    required this.sleepColour,
+    this.slept,
+  });
 
   final Map<DayMarkKind, int> counts;
   final Color Function(DayMarkKind) colourOf;
+
+  /// The day's sleep, for its key, or null with none on the strip.
+  final Duration? slept;
+  final Color sleepColour;
 
   static bool _short(DayMarkKind kind) => kind == DayMarkKind.snack;
 
@@ -222,6 +260,28 @@ class _Legend extends StatelessWidget {
               ),
             ],
           ),
+        // A block rather than a bar: the key matches the drawing, and sleep
+        // is drawn as a stretch.
+        if (slept case final d?)
+          Row(
+            key: const ValueKey('strip-legend-sleep'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 14,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: sleepColour,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                '${SleepFormat.length(d)} sleep',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -231,6 +291,8 @@ class _StripPainter extends CustomPainter {
   _StripPainter({
     required this.marks,
     required this.colourOf,
+    this.sleeps = const [],
+    this.sleepColour = const Color(0x00000000),
     required this.night,
     required this.grid,
     required this.halo,
@@ -240,6 +302,8 @@ class _StripPainter extends CustomPainter {
   });
 
   final List<DayMark> marks;
+  final List<SleepBand> sleeps;
+  final Color sleepColour;
 
   /// Where "now" falls, in hours, or null on a day that is over.
   final double? nowHour;
@@ -327,6 +391,24 @@ class _StripPainter extends CustomPainter {
       nightPaint,
     );
 
+    // Sleep, over the night shading and under everything else: the hour
+    // rules still show through it, and every mark is drawn on top. To the
+    // band's own edges at midnight, as the night is, so a sleep that runs
+    // through it does not stop a hair short.
+    final sleepPaint = Paint()..color = sleepColour;
+    for (final band0 in sleeps) {
+      final from = band0.from <= 0 ? band.left : x(band0.from);
+      final to = band0.to >= 24 ? band.right : x(band0.to);
+      if (to <= from) continue;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(from, band.top, to, band.bottom),
+          const Radius.circular(3),
+        ),
+        sleepPaint,
+      );
+    }
+
     // Hour rules every six hours, which is as many as a phone can label.
     final gridPaint = Paint()
       ..color = grid
@@ -405,6 +487,8 @@ class _StripPainter extends CustomPainter {
   @override
   bool shouldRepaint(_StripPainter old) =>
       old.marks != marks ||
+      old.sleeps != sleeps ||
+      old.sleepColour != sleepColour ||
       old.nowHour != nowHour ||
       old.nowColour != nowColour ||
       old.night != night ||

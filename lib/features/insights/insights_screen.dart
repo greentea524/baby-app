@@ -9,6 +9,7 @@ import '../../data/models/feeding_event.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../checklist/checklist_insights.dart';
 import '../home/home_prefs.dart';
+import '../sleep/sleep_format.dart';
 import '../timeline/timeline_format.dart';
 import 'chart_palette.dart';
 import 'day_timeline_strip.dart';
@@ -205,25 +206,64 @@ class _Trends extends ConsumerWidget {
         if (range == InsightsRange.week) const WeeklySummaryCard(),
         _SummaryGrid(
           stats: stats,
-          bestNightMinutes: nights.isEmpty
+          bestNightMinutes: stats.hasSleep || nights.isEmpty
               ? null
               : nights.reduce((a, b) => a > b ? a : b),
         ),
         const SizedBox(height: 8),
-        if (stats.totalFeeds > 0) ...[
+        if (stats.hasSleep)
           _ChartSection(
-            title: 'Longest night stretch',
+            title: 'Sleep per day',
             subtitle:
-                'Between milk feeds, '
-                '${hourLabel(nightStartHour)}–${hourLabel(nightEndHour)}',
-            values: [for (final m in nights) m.toDouble()],
+                'Each day midnight to midnight, so a night counts on '
+                'both days it touches',
+            values: [
+              for (final d in stats.days)
+                d.stats.sleep.total.inMinutes.toDouble(),
+            ],
             labels: labels,
-            valueFormat: (v) => TimelineFormat.interval(v.round()),
-            // "13h 12m" does not fit the axis gutter; the caption still
-            // spells the tapped night out in full.
-            axisFormat: (v) => '${(v / 60).toStringAsFixed(1)}h',
+            valueFormat: (v) =>
+                SleepFormat.length(Duration(minutes: v.round())),
+            axisFormat: (v) => '${(v / 60).toStringAsFixed(0)}h',
             days: [for (final d in stats.days) d.day],
+            segments: [
+              TrendSegment(
+                label: 'Night',
+                colour: DayColours.of(context).sleepNight,
+                values: [
+                  for (final d in stats.days)
+                    d.stats.sleep.night.inMinutes.toDouble(),
+                ],
+              ),
+              TrendSegment(
+                label: 'Naps',
+                colour: DayColours.of(context).sleep,
+                values: [
+                  for (final d in stats.days)
+                    d.stats.sleep.naps.inMinutes.toDouble(),
+                ],
+              ),
+            ],
           ),
+        if (stats.totalFeeds > 0) ...[
+          // The gap between night feeds was the nearest thing to sleep the
+          // app had. Once sleep itself is logged the chart above answers the
+          // question directly, and two charts of almost the same thing is
+          // one too many.
+          if (!stats.hasSleep)
+            _ChartSection(
+              title: 'Longest night stretch',
+              subtitle:
+                  'Between milk feeds, '
+                  '${hourLabel(nightStartHour)}–${hourLabel(nightEndHour)}',
+              values: [for (final m in nights) m.toDouble()],
+              labels: labels,
+              valueFormat: (v) => TimelineFormat.interval(v.round()),
+              // "13h 12m" does not fit the axis gutter; the caption still
+              // spells the tapped night out in full.
+              axisFormat: (v) => '${(v / 60).toStringAsFixed(1)}h',
+              days: [for (final d in stats.days) d.day],
+            ),
           _ChartSection(
             title: 'Feeds by hour of day',
             subtitle: 'All ${range.days} days stacked together',
@@ -334,6 +374,7 @@ class _Today extends ConsumerWidget {
               diapers: data.diapers,
               pumps: data.pumps,
             ),
+            sleeps: daySleepBands(day: today, sleeps: data.sleeps, now: today),
           ),
         ),
         _DaySection(
@@ -356,7 +397,9 @@ class _Today extends ConsumerWidget {
               'evens this out.',
         ),
         const _ChecklistSection(days: 1),
-        if (data.stats.totalFeeds == 0 && data.diapers.isEmpty)
+        if (data.stats.totalFeeds == 0 &&
+            data.diapers.isEmpty &&
+            !data.stats.hasSleep)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
             child: Text(
@@ -503,6 +546,22 @@ class _SummaryGrid extends ConsumerWidget {
           value: TimelineFormat.interval(bestNightMinutes),
           detail: null,
         ),
+      // Sleep, once there is any: the average day of those with sleep on
+      // them, and the longest single stretch, which takes the place of the
+      // "best night" between feeds that stood in for it.
+      if (!stats.sleep.isEmpty)
+        (
+          label: stats.days.length == 1 ? 'Sleep' : 'Sleep / day',
+          value: SleepFormat.length(stats.sleep.perDay),
+          detail: switch (stats.sleep.napsPerDay) {
+            0 => null,
+            final n when stats.days.length == 1 =>
+              n == 1 ? '1 nap' : '${n.round()} naps',
+            final n => '${n.toStringAsFixed(1)} naps a day',
+          },
+        ),
+      if (stats.sleep.longest case final l? when l > Duration.zero)
+        (label: 'Longest sleep', value: SleepFormat.length(l), detail: null),
       (
         label: 'Diapers / day',
         value: stats.diapersPerDay.toStringAsFixed(1),

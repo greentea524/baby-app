@@ -9,6 +9,7 @@ import '../growth/growth_metric.dart';
 import '../growth/growth_units.dart';
 import '../timeline/timeline_format.dart';
 import '../medication/medication_format.dart';
+import '../sleep/sleep_format.dart';
 import 'export_data.dart';
 import 'report_summary.dart';
 
@@ -114,6 +115,12 @@ pw.Widget _overview(ReportSummary s, UnitSystem units) {
     if (s.totalSnacks > 0)
       ['Snacks / top-ups', '${s.totalSnacks} (not counted as feeds)'],
     ['Total diaper changes', '${s.totalDiapers}'],
+    // Only for a household that logs sleep, like pumping above.
+    if (!s.sleep.isEmpty) ...[
+      ['Sleep per day (avg)', SleepFormat.length(s.sleep.perDay)],
+      ['Naps per day (avg)', s.sleep.napsPerDay.toStringAsFixed(1)],
+    ],
+    if (s.sleep.longest case final l?) ['Longest sleep', SleepFormat.length(l)],
     ['Days with activity', '${s.daily.length}'],
   ];
   return pw.Table(
@@ -130,6 +137,7 @@ pw.Widget _dailyTable(ReportSummary s, UnitSystem units) {
   // The column is dropped entirely for families who do not pump, rather than
   // printed as a row of zeros across every day.
   final pumped = s.totalPumps > 0;
+  final slept = s.hasSleep;
   return pw.Table(
     border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
     children: [
@@ -143,6 +151,7 @@ pw.Widget _dailyTable(ReportSummary s, UnitSystem units) {
           _cell('Breast (min)', bold: true),
           if (pumped) _cell('Pumped (ml)', bold: true),
           _cell('Diapers', bold: true),
+          if (slept) _cell('Sleep', bold: true),
         ],
       ),
       for (final row in s.daily)
@@ -158,6 +167,12 @@ pw.Widget _dailyTable(ReportSummary s, UnitSystem units) {
             _cell('${row.stats.breastMinutes}'),
             if (pumped) _cell(_num(row.stats.pumpedMl)),
             _cell('${row.stats.diaperCount}'),
+            if (slept)
+              _cell(
+                row.stats.sleep.total == Duration.zero
+                    ? ''
+                    : SleepFormat.length(row.stats.sleep.total),
+              ),
           ],
         ),
     ],

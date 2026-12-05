@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format/unit_system.dart';
 import '../../data/models/medication_event.dart';
 import '../../data/models/pumping_event.dart';
+import '../../data/models/sleep_event.dart';
 import '../../data/repositories/repository_providers.dart';
 import 'csv_export.dart';
 import 'export_data.dart';
@@ -47,6 +48,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     // reason to refuse the export.
     final pumpingRepo = ref.read(pumpingRepositoryProvider);
     final medicationRepo = ref.read(medicationRepositoryProvider);
+    final sleepRepo = ref.read(sleepRepositoryProvider);
     if (baby == null ||
         feedingRepo == null ||
         diaperRepo == null ||
@@ -76,6 +78,13 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final meds = medicationRepo == null
         ? const <MedicationEvent>[]
         : await medicationRepo.fetchRange(start, end);
+    // From the day before: the night that ran into the first morning.
+    final sleeps = sleepRepo == null
+        ? const <SleepEvent>[]
+        : await sleepRepo.fetchRange(
+            DateTime(start.year, start.month, start.day - 1),
+            end,
+          );
     final allGrowth = await growthRepo.fetchAll();
     final growth = allGrowth
         .where((m) => !m.date.isBefore(start) && m.date.isBefore(end))
@@ -90,6 +99,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       growth: growth,
       pumps: pumps,
       meds: meds,
+      sleeps: sleeps,
       units: ref.read(unitSystemProvider),
     );
   }

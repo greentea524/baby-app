@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/format/unit_system.dart';
 import '../../core/format/volume_format.dart';
+import '../sleep/sleep_format.dart';
 import '../timeline/timeline_format.dart';
 import 'milk_charts.dart';
 import 'milk_mix.dart';
@@ -114,6 +115,12 @@ class _Overview extends StatelessWidget {
       if (stats.totalSnacks > 0)
         ('Snacks / top-ups', '${stats.totalSnacks} (not counted as feeds)'),
       ('Total diaper changes', '${stats.totalDiapers}'),
+      if (!stats.sleep.isEmpty) ...[
+        ('Sleep per day (avg)', SleepFormat.length(stats.sleep.perDay)),
+        ('Naps per day (avg)', stats.sleep.napsPerDay.toStringAsFixed(1)),
+      ],
+      if (stats.sleep.longest case final l?)
+        ('Longest sleep', SleepFormat.length(l)),
       ('Days with activity', '${stats.activeDays} of ${stats.days.length}'),
     ];
 
@@ -181,6 +188,8 @@ class _DailyTable extends StatelessWidget {
     // The column goes entirely for a family that does not pump, rather than
     // running a stripe of zeros down the whole table.
     final pumped = stats.totalPumps > 0;
+    // Likewise sleep, for a household that does not log it.
+    final slept = stats.hasSleep;
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -200,6 +209,7 @@ class _DailyTable extends StatelessWidget {
           if (pumped)
             const DataColumn(label: Text('Pumped (ml)'), numeric: true),
           const DataColumn(label: Text('Diapers'), numeric: true),
+          if (slept) const DataColumn(label: Text('Sleep'), numeric: true),
         ],
         rows: [
           for (final row in stats.days)
@@ -224,6 +234,14 @@ class _DailyTable extends StatelessWidget {
                 if (pumped)
                   DataCell(Text(TimelineFormat.ml(row.stats.pumpedMl))),
                 DataCell(Text('${row.stats.diaperCount}')),
+                if (slept)
+                  DataCell(
+                    Text(
+                      row.stats.sleep.total == Duration.zero
+                          ? ''
+                          : SleepFormat.length(row.stats.sleep.total),
+                    ),
+                  ),
               ],
             ),
         ],

@@ -531,6 +531,13 @@ class _TodayCharts extends ConsumerWidget {
               diapers: today.diapers,
               pumps: today.pumps,
             ),
+            // From the recent stream, not today's: last night began
+            // yesterday, and its morning belongs on this strip.
+            sleeps: daySleepBands(
+              day: now,
+              sleeps: ref.watch(recentSleepsProvider).value ?? const [],
+              now: now,
+            ),
           ),
           const SizedBox(height: 20),
           DiaperMixBar(

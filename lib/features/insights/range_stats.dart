@@ -2,6 +2,8 @@ import '../../data/models/diaper_event.dart';
 import '../../data/models/feeding_event.dart';
 import '../../data/models/milk_kind.dart';
 import '../../data/models/pumping_event.dart';
+import '../../data/models/sleep_event.dart';
+import '../sleep/sleep_stats.dart';
 import '../timeline/day_stats.dart';
 
 /// One day's aggregate within a trend range.
@@ -27,6 +29,7 @@ class RangeStats {
     required this.feedsPerDay,
     required this.diapersPerDay,
     this.totalBottleMlByMilk = const {},
+    this.sleep = const SleepSpan(days: 0, perDay: Duration.zero, napsPerDay: 0),
   });
 
   /// One row per calendar day in the window, earliest first.
@@ -58,8 +61,15 @@ class RangeStats {
   /// [totalBottleMl] split by milk — see `DayStats.bottleMlByMilk`.
   final Map<MilkKind?, double> totalBottleMlByMilk;
 
+  /// The average day's sleep across the range, and its longest sleep. Each
+  /// day's own is on its [TrendPoint]'s stats.
+  final SleepSpan sleep;
+
+  /// Whether any sleep was logged in the range.
+  bool get hasSleep => days.any((d) => d.stats.sleep.total > Duration.zero);
+
   bool get isEmpty =>
-      totalFeeds == 0 && totalDiapers == 0 && totalPumpedMl == 0;
+      totalFeeds == 0 && totalDiapers == 0 && totalPumpedMl == 0 && !hasSleep;
 
   /// How many days in the window had anything on them.
   ///
@@ -73,18 +83,26 @@ class RangeStats {
             d.stats.feedCount > 0 ||
             d.stats.snackCount > 0 ||
             d.stats.diaperCount > 0 ||
-            d.stats.pumpCount > 0,
+            d.stats.pumpCount > 0 ||
+            d.stats.sleep.total > Duration.zero,
       )
       .length;
 
   /// Builds the series for `[start, end)`, both normalised to local midnight.
+  ///
+  /// [sleeps] should reach back a day before [start], so the first morning
+  /// has the night that ran into it; each day takes only its own part. [now]
+  /// is where a sleep still running stops counting.
   factory RangeStats.from({
     required DateTime start,
     required DateTime end,
     required List<FeedingEvent> feedings,
     required List<DiaperEvent> diapers,
     List<PumpingEvent> pumps = const [],
+    List<SleepEvent> sleeps = const [],
+    DateTime? now,
   }) {
+    final clock = now ?? DateTime.now();
     DateTime dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
 
     final feedsByDay = <DateTime, List<FeedingEvent>>{};
@@ -112,6 +130,9 @@ class RangeStats {
           feedsByDay[day] ?? const [],
           diapersByDay[day] ?? const [],
           pumps: pumpsByDay[day] ?? const [],
+          sleep: sleeps.isEmpty
+              ? SleepDay.empty
+              : SleepDay.of(sleeps, day, now: clock),
         ),
       ));
     }
@@ -157,6 +178,9 @@ class RangeStats {
       feedsPerDay: days.isEmpty ? 0 : feedCount / days.length,
       diapersPerDay: days.isEmpty ? 0 : diaperCount / days.length,
       totalBottleMlByMilk: byMilk,
+      sleep: SleepSpan.of({
+        for (final d in days) d.day: d.stats.sleep,
+      }, now: clock),
     );
   }
 }

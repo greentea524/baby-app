@@ -295,10 +295,18 @@ final lastFinishedSleepProvider = Provider<SleepEvent?>((ref) {
   return latest;
 });
 
-final sleepsForDayProvider = StreamProvider<List<SleepEvent>>((ref) {
+/// Every sleep that could touch the timeline's day: those that began on it,
+/// and those that began the day before, since last night's sleep runs into
+/// this morning. The list shows only the first; the day's total counts the
+/// part of each that falls inside it.
+final sleepsAroundDayProvider = StreamProvider<List<SleepEvent>>((ref) {
   final repo = ref.watch(sleepRepositoryProvider);
   if (repo == null) return Stream.value(const []);
-  return repo.watchForDay(ref.watch(selectedDayProvider));
+  final day = ref.watch(selectedDayProvider);
+  return repo.watchBetween(
+    DateTime(day.year, day.month, day.day - 1),
+    DateTime(day.year, day.month, day.day + 1),
+  );
 });
 
 // --- The daily checklist ---------------------------------------------------
