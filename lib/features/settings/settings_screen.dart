@@ -77,6 +77,7 @@ class SettingsScreen extends ConsumerWidget {
           const _PumpingActionToggle(),
           const _PumpIntervalTile(),
           const _SleepToggle(),
+          const _WakeWindowToggle(),
           const _FridgeToggle(),
           const ChecklistSettingsTile(),
           const _SectionHeader('Reminders'),
@@ -355,6 +356,30 @@ class _SleepToggle extends ConsumerWidget {
   }
 }
 
+/// Under the sleep switch, and only while it is on: with no sleep row there
+/// is nowhere for the window to show.
+class _WakeWindowToggle extends ConsumerWidget {
+  const _WakeWindowToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(showSleepProvider)) return const SizedBox.shrink();
+    final enabled = ref.watch(showWakeWindowProvider);
+    return SwitchListTile(
+      key: const ValueKey('show-wake-window'),
+      secondary: _indent,
+      title: const Text('Wake windows'),
+      subtitle: Text(
+        enabled
+            ? 'After a sleep, when the next one is usually due at their age'
+            : 'Off — the sleep row only says when they woke',
+      ),
+      value: enabled,
+      onChanged: (v) => ref.read(showWakeWindowProvider.notifier).set(v),
+    );
+  }
+}
+
 class _FridgeToggle extends ConsumerWidget {
   const _FridgeToggle();
 
@@ -505,6 +530,23 @@ class _ReminderSection extends ConsumerWidget {
                 if (m != null) notifier.setHeadsUpMinutes(m);
               },
             ),
+          ),
+        // Only with sleep switched on: without a sleep row nothing can be
+        // running for a feed to wait on.
+        if (enabled && ref.watch(showSleepProvider))
+          SwitchListTile(
+            key: const ValueKey('hold-feed-asleep'),
+            secondary: _indent,
+            title: const Text('Wait while asleep'),
+            subtitle: Text(
+              ref.watch(holdFeedWhileAsleepProvider)
+                  ? 'A feed due during a sleep stays amber, '
+                        '"when they wake", rather than turning red'
+                  : 'A feed due during a sleep turns red as usual',
+            ),
+            value: ref.watch(holdFeedWhileAsleepProvider),
+            onChanged: (v) =>
+                ref.read(holdFeedWhileAsleepProvider.notifier).set(v),
           ),
         // Both of these only govern pushes sent by the reminder Cloud
         // Function. Until that is deployed and the build carries a VAPID key,

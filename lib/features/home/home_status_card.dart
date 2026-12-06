@@ -22,8 +22,10 @@ import '../reminders/reminder_providers.dart';
 import '../diaper/diaper_quick_log.dart';
 import '../feeding/feeding_quick_log.dart';
 import '../pumping/pumping_quick_log.dart';
+import '../sleep/feed_hold.dart';
 import '../sleep/sleep_format.dart';
 import '../sleep/sleep_quick_log.dart';
+import '../sleep/wake_window.dart';
 import '../fridge/bottle_gauge.dart';
 import '../insights/day_view_data.dart';
 import '../insights/chart_palette.dart';
@@ -177,13 +179,22 @@ class HomeStatusCard extends ConsumerWidget {
     final due = ref.watch(nextFeedDueProvider);
 
     DueState? state;
+    var held = false;
     Widget? next;
     if (due != null) {
       final at = _keep(TimeOfDay.fromDateTime(due).format(context));
       final settings = ref.watch(reminderSettingsProvider);
       final away = ref.watch(activeStayProvider);
+      final raw = feedDueState(due, now: now, within: settings.headsUp);
+      // Held for a sleep only where the household asked for it: see
+      // [holdFeedWhileAsleepProvider].
+      final asleep = ref.watch(showSleepProvider)
+          ? ref.watch(activeSleepProvider)
+          : null;
+      final hold = ref.watch(holdFeedWhileAsleepProvider);
+      held = feedHeldForSleep(raw, asleep, hold: hold, now: now);
       state = feedStateWhileAway(
-        feedDueState(due, now: now, within: settings.headsUp),
+        feedStateWhileAsleep(raw, asleep, hold: hold, now: now),
         away,
       );
       next = DueChip(
@@ -207,7 +218,9 @@ class HomeStatusCard extends ConsumerWidget {
         ),
         // "Next feed 2h overdue" reads badly, so the wording flips once it
         // has slipped past.
-        text: state.isPast
+        text: held
+            ? dueLine('Feed', 'when they wake', 'due $at')
+            : state.isPast
             ? dueLine('Feed', countdownLabel(due, now: now), 'due $at')
             : away != null && away.autoFeed
             ? autoFeedLine(due, now, at)
@@ -512,6 +525,18 @@ class HomeStatusCard extends ConsumerWidget {
       );
     }
 
+    // When the next sleep is likely due, once the baby has woken from one.
+    final baby = ref.watch(currentBabyProvider);
+    final wake = active != null || last?.end == null || baby == null
+        ? null
+        : ref.watch(showWakeWindowProvider)
+        ? WakeState.of(
+            awakeSince: last!.end!,
+            window: WakeWindow.forAge(baby.birthDate, now),
+            now: now,
+          )
+        : null;
+
     return _StatusRow(
       alert: forgotten ? DueState.overdue : null,
       alertLabel: forgotten ? 'Still asleep? Started a long time ago' : null,
@@ -541,7 +566,45 @@ class HomeStatusCard extends ConsumerWidget {
                   today.naps == 1 ? '1\u00a0nap' : '${today.naps}\u00a0naps',
               ],
             ),
-      chips: [button],
+      chips: [?_wakeChip(context, wake), button],
+    );
+  }
+
+  /// "Next sleep in 25m · 2:15–3:00 PM": the usual window for the baby's
+  /// age, measured from when they woke.
+  ///
+  /// Amber once the window opens, and no further: a baby up past their
+  /// window is tired, not in danger, and red would say otherwise. Nor does
+  /// it colour the row, which stays the sleep row's own to mark.
+  Widget? _wakeChip(BuildContext context, WakeState? wake) {
+    if (wake == null) return null;
+    String clock(DateTime t) =>
+        _keep(TimeOfDay.fromDateTime(t).format(context));
+    final span = '${clock(wake.opens)}–${clock(wake.closes)}';
+    return DueChip(
+      key: const ValueKey('wake-window'),
+      // A line, as the feed row's countdown is, without the bar: there is
+      // nothing running out.
+      barBelow: true,
+      icon: SleepFormat.icon,
+      state: wake.phase == WakePhase.early ? DueState.upcoming : DueState.soon,
+      text: switch (wake.phase) {
+        WakePhase.early => dueLine(
+          'Next sleep',
+          countdownLabel(wake.opens, now: now),
+          span,
+        ),
+        WakePhase.open => dueLine(
+          'Sleep window',
+          'open now',
+          'until ${clock(wake.closes)}',
+        ),
+        WakePhase.past => dueLine(
+          'Sleep window',
+          'passed',
+          'ended ${clock(wake.closes)}',
+        ),
+      },
     );
   }
 

@@ -401,12 +401,15 @@ void main() {
       expect(find.text('Sleep / day'), findsOneWidget);
       expect(find.text('Longest sleep'), findsOneWidget);
       expect(find.text('Best night'), findsNothing);
+      // And under it, when in the day they slept (phase 3).
+      expect(find.byKey(const ValueKey('sleep-pattern')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('without sleep: just as it was', (tester) async {
       await pumpInsights(tester, const []);
       expect(find.text('Sleep per day'), findsNothing);
+      expect(find.byKey(const ValueKey('sleep-pattern')), findsNothing);
       expect(find.text('Longest night stretch'), findsOneWidget);
       expect(find.text('Sleep / day'), findsNothing);
     });

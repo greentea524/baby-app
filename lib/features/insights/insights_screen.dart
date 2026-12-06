@@ -6,6 +6,7 @@ import '../../core/format/unit_system.dart';
 import '../../core/router/app_router.dart';
 import '../../core/format/volume_format.dart';
 import '../../data/models/feeding_event.dart';
+import '../../data/models/sleep_event.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../checklist/checklist_insights.dart';
 import '../home/home_prefs.dart';
@@ -20,6 +21,7 @@ import 'insights_providers.dart';
 import 'milk_charts.dart';
 import 'milk_mix.dart';
 import 'range_stats.dart';
+import 'sleep_pattern_chart.dart';
 import 'weekly_summary_card.dart';
 import 'report_tables.dart';
 import 'trend_chart.dart';
@@ -148,6 +150,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                                 : _Trends(
                                     stats: data.stats,
                                     feedings: data.feedings,
+                                    sleeps: data.sleeps,
                                     range: _range,
                                   ),
                           ),
@@ -164,10 +167,12 @@ class _Trends extends ConsumerWidget {
     required this.stats,
     required this.feedings,
     required this.range,
+    this.sleeps = const [],
   });
 
   final RangeStats stats;
   final List<FeedingEvent> feedings;
+  final List<SleepEvent> sleeps;
   final InsightsRange range;
 
   @override
@@ -244,6 +249,36 @@ class _Trends extends ConsumerWidget {
                 ],
               ),
             ],
+          ),
+        if (stats.hasSleep)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'When they slept',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Text(
+                  'One row a day, midnight to midnight. Tap a day to open it',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SleepPatternChart(
+                  key: const ValueKey('sleep-pattern'),
+                  days: [for (final d in stats.days) d.day],
+                  sleeps: sleeps,
+                  now: DateTime.now(),
+                  onOpenDay: (day) {
+                    ref.read(selectedDayProvider.notifier).setDay(day);
+                    context.push(AppRoutes.timeline);
+                  },
+                ),
+              ],
+            ),
           ),
         if (stats.totalFeeds > 0) ...[
           // The gap between night feeds was the nearest thing to sleep the
