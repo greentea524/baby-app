@@ -64,13 +64,36 @@ class ActivityFilterNotifier extends Notifier<ActivityFilter> {
   void select(ActivityFilter filter) => state = filter;
 }
 
-/// The chip row above the recent list.
+/// The filters a household is offered, in order, and always the one in use.
+///
+/// The checklist only for a household that keeps one: for everyone else it
+/// would be a filter that always comes up empty. Pumping and Medicine follow
+/// the same rule as Home's rows and buttons (#45): a household that has
+/// turned pumping off, or is not giving medicine, is not offered a filter for
+/// it. The filter in use stays whatever, so there is a way back out.
+List<ActivityFilter> watchOfferedFilters(WidgetRef ref) {
+  final selected = ref.watch(activityFilterProvider);
+  final hasChecklist =
+      ref.watch(currentBabyProvider)?.checklist.isNotEmpty ?? false;
+  final offered = <ActivityFilter, bool>{
+    ActivityFilter.checklist: hasChecklist,
+    ActivityFilter.pumps: ref.watch(showPumpingActionProvider),
+    ActivityFilter.meds: watchMedicineButtonShown(ref, DateTime.now()),
+    ActivityFilter.sleep: ref.watch(showSleepProvider),
+  };
+  return [
+    for (final filter in ActivityFilter.values)
+      if ((offered[filter] ?? true) || selected == filter) filter,
+  ];
+}
+
+/// The chip row above the timeline's list.
 class ActivityFilterBar extends ConsumerWidget {
   const ActivityFilterBar({super.key});
 
   /// How tall the bar is at [context]'s text size.
   ///
-  /// Public because Home pins this bar, and a `SliverPersistentHeader` has to
+  /// Public because the timeline pins this bar, and a pinned header has to
   /// be given its extent before it lays anything out.
   static double barHeight(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(44).clamp(44, 72);
@@ -78,19 +101,7 @@ class ActivityFilterBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(activityFilterProvider);
-    // The checklist chip only for a household that keeps one: for everyone
-    // else it would be a filter that always comes up empty.
-    final hasChecklist =
-        ref.watch(currentBabyProvider)?.checklist.isNotEmpty ?? false;
-    // Pumping and Medicine follow the same rule as Home's rows and buttons
-    // (#45): a household that has turned pumping off, or is not giving
-    // medicine, is not offered a filter for it.
-    final offered = <ActivityFilter, bool>{
-      ActivityFilter.checklist: hasChecklist,
-      ActivityFilter.pumps: ref.watch(showPumpingActionProvider),
-      ActivityFilter.meds: watchMedicineButtonShown(ref, DateTime.now()),
-      ActivityFilter.sleep: ref.watch(showSleepProvider),
-    };
+    final shown = watchOfferedFilters(ref);
 
     // Grows with the reader's text size. It was a flat 44, which clipped the
     // chips once the labels scaled up — and it is now also the height a
@@ -102,23 +113,21 @@ class ActivityFilterBar extends ConsumerWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
-          for (final filter in ActivityFilter.values)
-            // The chip in use always stays, so there is a way back out.
-            if ((offered[filter] ?? true) || selected == filter)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  selected: selected == filter,
-                  label: Text(filter.label),
-                  avatar: Icon(filter.icon, size: 18),
-                  showCheckmark: false,
-                  // Re-tapping the active chip clears back to All, so there's
-                  // always a way out without hunting for the All chip.
-                  onSelected: (isOn) => ref
-                      .read(activityFilterProvider.notifier)
-                      .select(isOn ? filter : ActivityFilter.all),
-                ),
+          for (final filter in shown)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                selected: selected == filter,
+                label: Text(filter.label),
+                avatar: Icon(filter.icon, size: 18),
+                showCheckmark: false,
+                // Re-tapping the active chip clears back to All, so there's
+                // always a way out without hunting for the All chip.
+                onSelected: (isOn) => ref
+                    .read(activityFilterProvider.notifier)
+                    .select(isOn ? filter : ActivityFilter.all),
               ),
+            ),
         ],
       ),
     );

@@ -32,7 +32,7 @@ import '../away/drop_off.dart';
 import 'recent_activity_list.dart';
 import 'today_summary.dart';
 
-enum _HomeMenuAction { dropOff, logMedicine }
+enum _HomeMenuAction { logMedicine }
 
 /// Home dashboard: last-fed / last-changed indicators, quick-log entry
 /// points for feeds (KAN-130) and diapers (KAN-131), and recent activity.
@@ -114,10 +114,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // rather than a row of the status card, so a course that has ended
     // leaves nothing behind once the button goes.
     final medicine = baby != null && watchMedicineButtonShown(ref, now);
-    // The drop-off is in the ⋮ menu, and only while the baby is at home —
-    // away, the banner over the status card has the pick-up. It used to be
-    // a button in a row of its own under the bar, which cost every visit a
-    // strip of the screen for something done once or twice a week.
+    // The drop-off is an icon in the bar, and only while the baby is at
+    // home — away, the banner over the status card has the pick-up. It used
+    // to be a button in a row of its own under the bar, which cost every
+    // visit a strip of the screen, and then an item in the ⋮ menu, which hid
+    // it.
     final dropOff = baby != null && ref.watch(activeStayProvider) == null;
     final appointment =
         baby != null &&
@@ -125,9 +126,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ref.watch(appointmentsProvider).value ?? const [],
           now,
         ).upcoming.isNotEmpty;
-    // Measured as if the appointment were still in the bar, so the clock
-    // keeps to the same screens it did: a tablet, not a phone, which shows
-    // the time just above anyway.
+    // Measured with room for the appointment as it was when it was a pill
+    // in the bar, wider than the icon it is now, so the clock keeps to the
+    // same screens it did: a tablet, not a phone, which shows the time just
+    // above anyway.
     final room = AppBarRoom.of(context, medicine: medicine);
     final showClock = baby != null && room.showsClock;
     final double corner =
@@ -180,9 +182,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ],
               ),
         title: baby == null ? const Text('Home') : const BabySwitcher(),
+        // Left, not centred as the theme has every other screen's title.
+        // Those are a single word; this is a block — avatar, name, age,
+        // chevron — and centred it floated in the bar with a gap on its left
+        // and lined up with nothing under it. At 8, plus the switcher's own
+        // 8 of padding, the avatar starts on the same line as the status card
+        // below.
+        centerTitle: false,
+        titleSpacing: 8,
         // Settings, now it is no longer a tab: a gear in the corner, where
         // it is seen without taking room from the things used every day.
+        //
+        // Before it, the drop-off (see above) and the next visit, as icons.
+        // The visit was a pill with the date and time in a row of its own
+        // under the bar, which cost every visit to Home a strip of the screen
+        // for something weeks away; the date is in the icon's tooltip, and a
+        // dot on it when the visit is today or tomorrow. No appointment, no
+        // icon.
         actions: [
+          if (dropOff)
+            IconButton(
+              key: const ValueKey('drop-off'),
+              icon: const Icon(awayIcon),
+              tooltip: 'Drop off',
+              onPressed: () => showDropOffSheet(context),
+            ),
+          if (appointment) NextAppointmentButton(now: now),
           IconButton(
             key: const ValueKey('open-settings'),
             icon: const Icon(Icons.settings_outlined),
@@ -195,25 +220,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               tooltip: 'More',
               onSelected: (action) {
                 switch (action) {
-                  case _HomeMenuAction.dropOff:
-                    showDropOffSheet(context);
                   case _HomeMenuAction.logMedicine:
                     showMedicationQuickLog(context);
                 }
               },
               itemBuilder: (_) => [
-                if (dropOff)
-                  const PopupMenuItem(
-                    key: ValueKey('drop-off'),
-                    value: _HomeMenuAction.dropOff,
-                    child: Row(
-                      children: [
-                        Icon(awayIcon, size: 20),
-                        SizedBox(width: 12),
-                        Text('Drop off'),
-                      ],
-                    ),
-                  ),
                 const PopupMenuItem(
                   value: _HomeMenuAction.logMedicine,
                   child: Row(
@@ -227,16 +238,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               ],
             ),
         ],
-        // The next visit lives in a row under the bar rather than in the
-        // status card: it is the one thing on Home you cannot act on today,
-        // so it wants to be visible without taking a row from the things you
-        // can. No appointment, no row.
-        bottom: appointment
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(_HomeActions.height),
-                child: _HomeActions(now: now),
-              )
-            : null,
       ),
       body: babiesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -270,15 +271,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   SliverToBoxAdapter(child: DailyChecklistCard(now: now)),
                   // Today is the same day the Insights day view draws, shown
                   // here so the glance does not cost a tab change. Recent is
-                  // the running log, which needs its kind filter; the charts
-                  // do not, so the bar is only there for the list.
+                  // the running log, which has a kind filter in the header;
+                  // the charts do not.
                   SliverPersistentHeader(
                     pinned: true,
                     delegate: _PinnedActivityControls(
-                      extent:
-                          _RecentHeader.headerHeight(context) +
-                          (showList ? ActivityFilterBar.barHeight(context) : 0),
-                      showFilters: showList,
+                      extent: _RecentHeader.headerHeight(context),
                       background: Theme.of(context).colorScheme.surface,
                     ),
                   ),
@@ -288,33 +286,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     SliverToBoxAdapter(child: _TodayCharts(now: now)),
                 ],
               ),
-      ),
-    );
-  }
-}
-
-/// The row under Home's bar: the next appointment.
-class _HomeActions extends StatelessWidget {
-  const _HomeActions({required this.now});
-
-  final DateTime now;
-
-  static const double height = 48;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-        child: LayoutBuilder(
-          builder: (context, c) => Row(
-            children: [
-              NextAppointmentButton(now: now, maxWidth: c.maxWidth),
-              const Spacer(),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -350,8 +321,12 @@ class _RecentHeader extends ConsumerWidget {
           // Replaces a plain "Recent" heading: the word was already there
           // saying what the list held, so making it the control costs no
           // room and one tap now changes what the list holds.
+          //
+          // Shrunk to fit if the row is short of room, as at a large text
+          // size on a phone, rather than pushing the links off the edge.
           Expanded(
-            child: Align(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: SegmentedButton<HomeActivityScope>(
                 style: const ButtonStyle(
@@ -369,6 +344,12 @@ class _RecentHeader extends ConsumerWidget {
               ),
             ),
           ),
+          // The list's kind filter, folded into one link that opens a menu.
+          // It was a row of chips of its own under this header, scrolling
+          // sideways: a strip of the screen, pinned, on every visit, for
+          // something reached for now and then. Only for the list; the
+          // day charts have nothing to filter by kind.
+          if (scope == HomeActivityScope.recent) const _FilterLink(),
           _HeaderLink(
             // Today, not wherever the day was left. selectedDayProvider is
             // global and sticky, and Insights can now push it to a day weeks
@@ -414,10 +395,12 @@ class _RecentHeader extends ConsumerWidget {
 /// (see [_RecentHeader.headerHeight]), and the caption scales inside it.
 class _HeaderLink extends StatelessWidget {
   const _HeaderLink({
+    super.key,
     required this.icon,
     required this.label,
     required this.tooltip,
     required this.onPressed,
+    this.active = false,
   });
 
   final IconData icon;
@@ -425,17 +408,29 @@ class _HeaderLink extends StatelessWidget {
   final String tooltip;
   final VoidCallback onPressed;
 
+  /// In the primary colour, for a link whose setting is in force: the
+  /// filter, while one is applied.
+  final bool active;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colour = theme.colorScheme.onSurfaceVariant;
+    final colour = active
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant;
     return Tooltip(
       message: tooltip,
       child: InkWell(
         onTap: onPressed,
         borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 56, minHeight: 48),
+          // No wider than 76, so three fit beside the toggle on a small
+          // phone; a caption longer than that shrinks to fit it.
+          constraints: const BoxConstraints(
+            minWidth: 56,
+            maxWidth: 76,
+            minHeight: 48,
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             child: Column(
@@ -444,10 +439,20 @@ class _HeaderLink extends StatelessWidget {
               children: [
                 Icon(icon, size: 22, color: colour),
                 const SizedBox(height: 2),
-                Text(
-                  label,
-                  style: theme.textTheme.labelSmall?.copyWith(color: colour),
-                  maxLines: 1,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    style: theme.textTheme.labelSmall?.copyWith(color: colour),
+                    maxLines: 1,
+                    // Growing with the reader's text size, but not past
+                    // 130%: three captions at 200% took most of a phone's
+                    // width and left the Recent / Today toggle none. The
+                    // icon and its tooltip say it at any size.
+                    textScaler: MediaQuery.textScalerOf(
+                      context,
+                    ).clamp(maxScaleFactor: 1.3),
+                  ),
                 ),
               ],
             ),
@@ -458,7 +463,50 @@ class _HeaderLink extends StatelessWidget {
   }
 }
 
-/// Keeps the scope toggle and the kind filters on screen while the rows
+/// The list's kind filter: a link like its neighbours, opening a menu of
+/// the kinds.
+///
+/// While a kind is applied the link says which, "Feeds" in place of
+/// "Filter", in the primary colour: the list is showing less than it
+/// usually does, and that has to be seen without opening anything. All, at
+/// the top of the menu, puts it back.
+class _FilterLink extends ConsumerWidget {
+  const _FilterLink();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(activityFilterProvider);
+    final filtering = selected != ActivityFilter.all;
+    return MenuAnchor(
+      builder: (context, controller, _) => _HeaderLink(
+        key: const ValueKey('activity-filter'),
+        icon: filtering ? selected.icon : Icons.filter_list,
+        label: filtering ? selected.label : 'Filter',
+        tooltip: filtering
+            ? 'Showing ${selected.label.toLowerCase()} only'
+            : 'Filter the list',
+        active: filtering,
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+      ),
+      menuChildren: [
+        for (final filter in watchOfferedFilters(ref))
+          MenuItemButton(
+            key: ValueKey('activity-filter-${filter.name}'),
+            leadingIcon: Icon(filter.icon, size: 20),
+            trailingIcon: filter == selected
+                ? const Icon(Icons.check, size: 20)
+                : null,
+            onPressed: () =>
+                ref.read(activityFilterProvider.notifier).select(filter),
+            child: Text(filter.label),
+          ),
+      ],
+    );
+  }
+}
+
+/// Keeps the scope toggle and the kind filter on screen while the rows
 /// scroll under them.
 ///
 /// Home is one scroll view, so without this the controls for the list
@@ -467,12 +515,10 @@ class _HeaderLink extends StatelessWidget {
 class _PinnedActivityControls extends SliverPersistentHeaderDelegate {
   const _PinnedActivityControls({
     required this.extent,
-    required this.showFilters,
     required this.background,
   });
 
   final double extent;
-  final bool showFilters;
   final Color background;
 
   @override
@@ -486,27 +532,16 @@ class _PinnedActivityControls extends SliverPersistentHeaderDelegate {
       // Sized to exactly [extent], not merely no taller than it. A pinned
       // header whose child comes out shorter than its declared extent fails
       // the sliver's own geometry check — "layoutExtent exceeds
-      // paintExtent" — so the header takes the height it claimed and the
-      // toggle row absorbs whatever the filter bar does not.
+      // paintExtent" — so the header takes the height it claimed.
       SizedBox(
         height: extent,
         // Opaque, or the rows would scroll visibly behind the controls.
-        child: ColoredBox(
-          color: background,
-          child: Column(
-            children: [
-              const Expanded(child: _RecentHeader()),
-              if (showFilters) const ActivityFilterBar(),
-            ],
-          ),
-        ),
+        child: ColoredBox(color: background, child: const _RecentHeader()),
       );
 
   @override
   bool shouldRebuild(_PinnedActivityControls old) =>
-      old.extent != extent ||
-      old.showFilters != showFilters ||
-      old.background != background;
+      old.extent != extent || old.background != background;
 }
 
 /// Today at a glance: the same two charts the Insights day view draws.
