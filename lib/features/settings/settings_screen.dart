@@ -13,6 +13,7 @@ import '../caregivers/caregivers_screen.dart';
 import '../checklist/checklist_settings_screen.dart';
 import '../export/export_screen.dart';
 import 'delete_account_screen.dart';
+import 'home_row_order_screen.dart';
 import 'delete_baby_screen.dart';
 import '../../data/models/feeding_event.dart';
 import '../feeding/feeding_format.dart';
@@ -79,6 +80,22 @@ class SettingsScreen extends ConsumerWidget {
           const _SleepToggle(),
           const _WakeWindowToggle(),
           const _FridgeToggle(),
+          ListTile(
+            key: const ValueKey('home-row-order'),
+            leading: const Icon(Icons.swap_vert),
+            title: const Text('Home rows'),
+            subtitle: Consumer(
+              builder: (context, ref, _) => Text(
+                ref.watch(homeRowOrderProvider).map((r) => r.label).join(' · '),
+              ),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const HomeRowOrderScreen(),
+              ),
+            ),
+          ),
           const ChecklistSettingsTile(),
           const _SectionHeader('Reminders'),
           const _ReminderSection(),

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/theme_mode_provider.dart';
@@ -232,5 +233,90 @@ class DisplayModeNotifier extends Notifier<DisplayMode> {
     await ref
         .read(sharedPreferencesProvider)
         .setString(_displayModeKey, mode.name);
+  }
+}
+
+/// The rows of Home's status card, each one that can be moved.
+///
+/// Solids is not here: when it shows, it follows the feed row wherever that
+/// goes, since the two are one question (what did they eat).
+enum HomeRow {
+  feed('Feed', Icons.local_drink_outlined),
+  diaper('Diaper', Icons.baby_changing_station),
+  pump('Pump', Icons.opacity),
+  fridge('Fridge', Icons.kitchen_outlined),
+  sleep('Sleep', Icons.bedtime_outlined);
+
+  const HomeRow(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+}
+
+const _homeRowOrderKey = 'home_row_order';
+
+/// The order of the rows on Home's status card, top to bottom.
+///
+/// Every row is always in the list, shown or not: hiding pumping and later
+/// bringing it back puts it where it was, not at the bottom.
+///
+/// Sleep comes last by default. It is the newest row, and it is the one row
+/// that is often fine to leave alone for hours, where the feed and diaper
+/// rows above it are the ones checked at every visit.
+final homeRowOrderProvider =
+    NotifierProvider<HomeRowOrderNotifier, List<HomeRow>>(
+      HomeRowOrderNotifier.new,
+    );
+
+class HomeRowOrderNotifier extends Notifier<List<HomeRow>> {
+  static const defaultOrder = HomeRow.values;
+
+  @override
+  List<HomeRow> build() {
+    final stored = ref
+        .read(sharedPreferencesProvider)
+        .getStringList(_homeRowOrderKey);
+    return normalize(stored);
+  }
+
+  /// [names] as an order of rows: names it does not know are dropped, and any
+  /// row missing from it — one added in a later version — goes where the
+  /// default order has it, after the row it follows there.
+  static List<HomeRow> normalize(List<String>? names) {
+    if (names == null) return List.unmodifiable(defaultOrder);
+    final byName = HomeRow.values.asNameMap();
+    final order = <HomeRow>[];
+    for (final n in names) {
+      final row = byName[n];
+      if (row != null && !order.contains(row)) order.add(row);
+    }
+    for (final row in defaultOrder) {
+      if (order.contains(row)) continue;
+      final i = defaultOrder.indexOf(row);
+      final before = i == 0 ? null : defaultOrder[i - 1];
+      order.insert(before == null ? 0 : order.indexOf(before) + 1, row);
+    }
+    return List.unmodifiable(order);
+  }
+
+  Future<void> set(List<HomeRow> order) async {
+    state = normalize([for (final r in order) r.name]);
+    await ref.read(sharedPreferencesProvider).setStringList(_homeRowOrderKey, [
+      for (final r in state) r.name,
+    ]);
+  }
+
+  /// Moves the row at [from] to [to], [to] counted with it already lifted
+  /// out, as [ReorderableListView.onReorderItem] reports it.
+  Future<void> move(int from, int to) async {
+    final order = [...state];
+    final row = order.removeAt(from);
+    order.insert(to.clamp(0, order.length), row);
+    await set(order);
+  }
+
+  Future<void> reset() async {
+    state = List.unmodifiable(defaultOrder);
+    await ref.read(sharedPreferencesProvider).remove(_homeRowOrderKey);
   }
 }
