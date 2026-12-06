@@ -271,15 +271,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   SliverToBoxAdapter(child: DailyChecklistCard(now: now)),
                   // Today is the same day the Insights day view draws, shown
                   // here so the glance does not cost a tab change. Recent is
-                  // the running log, which needs its kind filter; the charts
-                  // do not, so the bar is only there for the list.
+                  // the running log, which has a kind filter in the header;
+                  // the charts do not.
                   SliverPersistentHeader(
                     pinned: true,
                     delegate: _PinnedActivityControls(
-                      extent:
-                          _RecentHeader.headerHeight(context) +
-                          (showList ? ActivityFilterBar.barHeight(context) : 0),
-                      showFilters: showList,
+                      extent: _RecentHeader.headerHeight(context),
                       background: Theme.of(context).colorScheme.surface,
                     ),
                   ),
@@ -324,8 +321,12 @@ class _RecentHeader extends ConsumerWidget {
           // Replaces a plain "Recent" heading: the word was already there
           // saying what the list held, so making it the control costs no
           // room and one tap now changes what the list holds.
+          //
+          // Shrunk to fit if the row is short of room, as at a large text
+          // size on a phone, rather than pushing the links off the edge.
           Expanded(
-            child: Align(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: SegmentedButton<HomeActivityScope>(
                 style: const ButtonStyle(
@@ -343,6 +344,12 @@ class _RecentHeader extends ConsumerWidget {
               ),
             ),
           ),
+          // The list's kind filter, folded into one link that opens a menu.
+          // It was a row of chips of its own under this header, scrolling
+          // sideways: a strip of the screen, pinned, on every visit, for
+          // something reached for now and then. Only for the list; the
+          // day charts have nothing to filter by kind.
+          if (scope == HomeActivityScope.recent) const _FilterLink(),
           _HeaderLink(
             // Today, not wherever the day was left. selectedDayProvider is
             // global and sticky, and Insights can now push it to a day weeks
@@ -388,10 +395,12 @@ class _RecentHeader extends ConsumerWidget {
 /// (see [_RecentHeader.headerHeight]), and the caption scales inside it.
 class _HeaderLink extends StatelessWidget {
   const _HeaderLink({
+    super.key,
     required this.icon,
     required this.label,
     required this.tooltip,
     required this.onPressed,
+    this.active = false,
   });
 
   final IconData icon;
@@ -399,17 +408,29 @@ class _HeaderLink extends StatelessWidget {
   final String tooltip;
   final VoidCallback onPressed;
 
+  /// In the primary colour, for a link whose setting is in force: the
+  /// filter, while one is applied.
+  final bool active;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colour = theme.colorScheme.onSurfaceVariant;
+    final colour = active
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant;
     return Tooltip(
       message: tooltip,
       child: InkWell(
         onTap: onPressed,
         borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 56, minHeight: 48),
+          // No wider than 76, so three fit beside the toggle on a small
+          // phone; a caption longer than that shrinks to fit it.
+          constraints: const BoxConstraints(
+            minWidth: 56,
+            maxWidth: 76,
+            minHeight: 48,
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             child: Column(
@@ -418,10 +439,20 @@ class _HeaderLink extends StatelessWidget {
               children: [
                 Icon(icon, size: 22, color: colour),
                 const SizedBox(height: 2),
-                Text(
-                  label,
-                  style: theme.textTheme.labelSmall?.copyWith(color: colour),
-                  maxLines: 1,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    style: theme.textTheme.labelSmall?.copyWith(color: colour),
+                    maxLines: 1,
+                    // Growing with the reader's text size, but not past
+                    // 130%: three captions at 200% took most of a phone's
+                    // width and left the Recent / Today toggle none. The
+                    // icon and its tooltip say it at any size.
+                    textScaler: MediaQuery.textScalerOf(
+                      context,
+                    ).clamp(maxScaleFactor: 1.3),
+                  ),
                 ),
               ],
             ),
@@ -432,7 +463,50 @@ class _HeaderLink extends StatelessWidget {
   }
 }
 
-/// Keeps the scope toggle and the kind filters on screen while the rows
+/// The list's kind filter: a link like its neighbours, opening a menu of
+/// the kinds.
+///
+/// While a kind is applied the link says which, "Feeds" in place of
+/// "Filter", in the primary colour: the list is showing less than it
+/// usually does, and that has to be seen without opening anything. All, at
+/// the top of the menu, puts it back.
+class _FilterLink extends ConsumerWidget {
+  const _FilterLink();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(activityFilterProvider);
+    final filtering = selected != ActivityFilter.all;
+    return MenuAnchor(
+      builder: (context, controller, _) => _HeaderLink(
+        key: const ValueKey('activity-filter'),
+        icon: filtering ? selected.icon : Icons.filter_list,
+        label: filtering ? selected.label : 'Filter',
+        tooltip: filtering
+            ? 'Showing ${selected.label.toLowerCase()} only'
+            : 'Filter the list',
+        active: filtering,
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+      ),
+      menuChildren: [
+        for (final filter in watchOfferedFilters(ref))
+          MenuItemButton(
+            key: ValueKey('activity-filter-${filter.name}'),
+            leadingIcon: Icon(filter.icon, size: 20),
+            trailingIcon: filter == selected
+                ? const Icon(Icons.check, size: 20)
+                : null,
+            onPressed: () =>
+                ref.read(activityFilterProvider.notifier).select(filter),
+            child: Text(filter.label),
+          ),
+      ],
+    );
+  }
+}
+
+/// Keeps the scope toggle and the kind filter on screen while the rows
 /// scroll under them.
 ///
 /// Home is one scroll view, so without this the controls for the list
@@ -441,12 +515,10 @@ class _HeaderLink extends StatelessWidget {
 class _PinnedActivityControls extends SliverPersistentHeaderDelegate {
   const _PinnedActivityControls({
     required this.extent,
-    required this.showFilters,
     required this.background,
   });
 
   final double extent;
-  final bool showFilters;
   final Color background;
 
   @override
@@ -460,27 +532,16 @@ class _PinnedActivityControls extends SliverPersistentHeaderDelegate {
       // Sized to exactly [extent], not merely no taller than it. A pinned
       // header whose child comes out shorter than its declared extent fails
       // the sliver's own geometry check — "layoutExtent exceeds
-      // paintExtent" — so the header takes the height it claimed and the
-      // toggle row absorbs whatever the filter bar does not.
+      // paintExtent" — so the header takes the height it claimed.
       SizedBox(
         height: extent,
         // Opaque, or the rows would scroll visibly behind the controls.
-        child: ColoredBox(
-          color: background,
-          child: Column(
-            children: [
-              const Expanded(child: _RecentHeader()),
-              if (showFilters) const ActivityFilterBar(),
-            ],
-          ),
-        ),
+        child: ColoredBox(color: background, child: const _RecentHeader()),
       );
 
   @override
   bool shouldRebuild(_PinnedActivityControls old) =>
-      old.extent != extent ||
-      old.showFilters != showFilters ||
-      old.background != background;
+      old.extent != extent || old.background != background;
 }
 
 /// Today at a glance: the same two charts the Insights day view draws.

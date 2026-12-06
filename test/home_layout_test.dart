@@ -11,7 +11,6 @@ import 'package:baby_app/data/models/feeding_event.dart';
 import 'package:baby_app/data/models/pumping_event.dart';
 import 'package:baby_app/features/reminders/feed_prediction.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
-import 'package:baby_app/features/activity/activity_filter.dart';
 import 'package:baby_app/features/home/home_prefs.dart';
 import 'package:baby_app/features/home/recent_activity_list.dart';
 import 'package:baby_app/features/insights/day_timeline_strip.dart';
@@ -618,7 +617,7 @@ void main() {
     ) async {
       await pumpHome(tester, size: tall);
       expect(find.byType(RecentActivityList), findsOneWidget);
-      expect(find.byType(ActivityFilterBar), findsOneWidget);
+      expect(find.byKey(const ValueKey('activity-filter')), findsOneWidget);
       expect(find.byType(DayTimelineStrip), findsNothing);
     });
 
@@ -634,7 +633,7 @@ void main() {
       expect(find.byType(DiaperMixBar), findsOneWidget);
       expect(find.byType(RecentActivityList), findsNothing);
       // The charts have nothing to filter by kind.
-      expect(find.byType(ActivityFilterBar), findsNothing);
+      expect(find.byKey(const ValueKey('activity-filter')), findsNothing);
     });
 
     testWidgets('the toggle swaps one for the other', (tester) async {
@@ -744,7 +743,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(toggle, findsOneWidget, reason: 'the toggle scrolled away');
-      expect(find.byType(ActivityFilterBar), findsOneWidget);
+      expect(find.byKey(const ValueKey('activity-filter')), findsOneWidget);
       expect(
         tester.getTopLeft(toggle).dy,
         lessThanOrEqualTo(before),
@@ -800,7 +799,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.byType(SegmentedButton<HomeActivityScope>), findsOneWidget);
-      expect(find.byType(ActivityFilterBar), findsNothing);
+      expect(find.byKey(const ValueKey('activity-filter')), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

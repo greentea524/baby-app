@@ -266,7 +266,7 @@ class HomeStatusCard extends ConsumerWidget {
               last.type == FeedingType.bottle && last.milk != null
                   ? [last.milk!.label, if (last.isSnack) 'Snack'].join(' · ')
                   : FeedingFormat.eventLabel(last),
-              _keep(FeedingFormat.measure(last, units) ?? ''),
+              _keep(FeedingFormat.measure(last, _headlineUnits) ?? ''),
             ),
       when: last?.startTime,
       now: now,
@@ -466,7 +466,8 @@ class HomeStatusCard extends ConsumerWidget {
           ? 'No sessions yet'
           : switch ([
               if (last.side != null) FeedingFormat.sideLabel(last.side!),
-              if (PumpingFormat.measure(last, units) case final m?) _keep(m),
+              if (PumpingFormat.measure(last, _headlineUnits) case final m?)
+                _keep(m),
               // How long it took, beside how much: the line under it is
               // today's total now.
               if (last.amountMl != null && last.durationMinutes != null)
@@ -576,7 +577,11 @@ class HomeStatusCard extends ConsumerWidget {
                   today.naps == 1 ? '1\u00a0nap' : '${today.naps}\u00a0naps',
               ],
             ),
-      chips: [?_wakeChip(context, wake), button],
+      // At the end of the label's line, where the fridge row has its way
+      // in, rather than a full-size button on a line of its own under the
+      // reading: that line made sleep the tallest row on the card.
+      badge: button,
+      chips: [?_wakeChip(context, wake)],
     );
   }
 
@@ -631,7 +636,6 @@ class HomeStatusCard extends ConsumerWidget {
   Widget? _fridgeRow(BuildContext context, WidgetRef ref) {
     if (!ref.watch(showFridgeProvider)) return null;
     final shelf = ref.watch(fridgeShelfProvider);
-    final units = ref.watch(unitSystemProvider);
 
     int count(bool Function(FridgeBottle b) test) => shelf.where(test).length;
     final past = count((b) => isPastDrinkBy(b.filledAt, now));
@@ -685,7 +689,7 @@ class HomeStatusCard extends ConsumerWidget {
         0 => 'Empty',
         final n => _join(
           n == 1 ? '1 bottle' : '$n bottles',
-          _keep(formatVolume(totalMl(shelf), units)),
+          _keep(formatVolume(totalMl(shelf), _headlineUnits)),
         ),
       },
       // Beside the headline while it fits there; four or more stand on a
@@ -779,6 +783,17 @@ class HomeStatusCard extends ConsumerWidget {
       ),
     );
   }
+
+  /// The units a feed, pump or fridge row's headline gives its amount in:
+  /// millilitres alone, whatever the caregiver's setting.
+  ///
+  /// With US units it read "Bottle · 150 ml (5.1 fl oz)", which took two
+  /// lines on a phone, and "Breast milk · 150 ml (5.1 fl oz)" more. One
+  /// unit is enough to glance at, and millilitres are the one that was
+  /// typed and is printed on the bottle (see `VolumeUnit.initial`). The
+  /// ounces are still on Home, in today's total on the line under it, and
+  /// beside the millilitres everywhere else.
+  static const _headlineUnits = UnitSystem.metric;
 
   /// The most bottles drawn on the row before only the count is given.
   static const _maxDrawn = 6;
@@ -1306,41 +1321,46 @@ class _StatusRow extends StatelessWidget {
 
   Widget _buildEmpty(BuildContext context, ThemeData theme) {
     final muted = theme.colorScheme.onSurfaceVariant;
-    final line = Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            label: '$label. $headline',
-            excludeSemantics: true,
-            // Side by side where they fit; the headline under the label
-            // where they do not, at a large text size on a small phone.
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  label.toUpperCase(),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: muted,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.1,
+    final line = LayoutBuilder(
+      builder: (context, c) => Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              label: '$label. $headline',
+              excludeSemantics: true,
+              // Side by side where they fit; the headline under the label
+              // where they do not, at a large text size on a small phone.
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    label.toUpperCase(),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: muted,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.1,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  headline,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+                  Text(
+                    headline,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        if (badge case final b?) ...[const SizedBox(width: 8), b],
-      ],
+          if (badge case final b?) ...[
+            const SizedBox(width: 8),
+            _LineEnd(width: c.maxWidth, child: b),
+          ],
+        ],
+      ),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -1409,30 +1429,35 @@ class _Eyebrow extends StatelessWidget {
       _ => null,
     };
 
-    return Row(
-      children: [
-        // Taking the rest of the line, so a badge after it sits at the
-        // row's right edge, over the times.
-        Expanded(
-          child: Semantics(
-            label: warning == null ? label : '$label. $warning',
-            excludeSemantics: true,
-            child: Text(
-              // Spelt out in capitals rather than by a text transform, so
-              // the label is the same everywhere it is measured.
-              label.toUpperCase(),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1.1,
+    return LayoutBuilder(
+      builder: (context, c) => Row(
+        children: [
+          // Taking the rest of the line, so a badge after it sits at the
+          // row's right edge, over the times.
+          Expanded(
+            child: Semantics(
+              label: warning == null ? label : '$label. $warning',
+              excludeSemantics: true,
+              child: Text(
+                // Spelt out in capitals rather than by a text transform, so
+                // the label is the same everywhere it is measured.
+                label.toUpperCase(),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.1,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ),
-        ),
-        if (trailing case final t?) ...[const SizedBox(width: 8), t],
-      ],
+          if (trailing case final t?) ...[
+            const SizedBox(width: 8),
+            _LineEnd(width: c.maxWidth, child: t),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -1736,21 +1761,41 @@ class _SleepButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: FilledButton.tonalIcon(
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-          ),
-          onPressed: onPressed,
-          icon: Icon(icon, size: 18),
-          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
+    // Pill-sized, to sit on the label's line: 32 high, as tall as that line
+    // can take without pushing the reading far down. Not the padded 48 of a
+    // full button, which is what the line under the reading cost.
+    return FilledButton.tonalIcon(
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        minimumSize: const Size(0, 32),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        textStyle: Theme.of(
+          context,
+        ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
+      onPressed: onPressed,
+      icon: Icon(icon, size: 16),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
   }
+}
+
+/// [child] at the end of a line, allowed most of it but not all: a pill
+/// on a row's label line, which at a large text size on a small phone
+/// would otherwise run past the edge rather than shorten its words.
+class _LineEnd extends StatelessWidget {
+  const _LineEnd({required this.width, required this.child});
+
+  /// The whole line's width.
+  final double width;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: width * 0.7),
+    child: child,
+  );
 }
 
 /// A row's icon as its log button: the same picture, filled and pressable,
