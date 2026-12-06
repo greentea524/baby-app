@@ -83,13 +83,19 @@ class HomeStatusCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // The same rows either way — only the grouping differs, so there is one
     // set of rows to maintain rather than two layouts.
+    // In the household's order: see [homeRowOrderProvider].
     final rows = <Widget>[
-      _feedingRow(context, ref),
-      ?_solidsRow(context, ref),
-      _diaperRow(context, ref),
-      ?_sleepRow(context, ref),
-      ?_pumpRow(context, ref),
-      ?_fridgeRow(context, ref),
+      for (final row in ref.watch(homeRowOrderProvider))
+        ...switch (row) {
+          HomeRow.feed => [
+            _feedingRow(context, ref),
+            ?_solidsRow(context, ref),
+          ],
+          HomeRow.diaper => [_diaperRow(context, ref)],
+          HomeRow.sleep => [?_sleepRow(context, ref)],
+          HomeRow.pump => [?_pumpRow(context, ref)],
+          HomeRow.fridge => [?_fridgeRow(context, ref)],
+        },
     ];
 
     // A row that is coming due or overdue is coloured behind it, not only
