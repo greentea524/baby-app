@@ -102,23 +102,17 @@ void main() {
     find.textContaining(RegExp('^$label([ \u00a0]#\\d+)?\$')),
   );
 
-  Future<void> openMore(WidgetTester tester) async {
-    await tester.tap(find.byKey(const ValueKey('home-more-menu')));
-    await tester.pumpAndSettle();
-  }
-
   group('at home', () {
     testWidgets('the header has a drop-off, and there is no banner', (
       tester,
     ) async {
       await pumpHome(tester);
       expect(find.byKey(const ValueKey('away-banner')), findsNothing);
-      // In the ⋮ menu, not a button of its own: a row under the bar cost
-      // every visit a strip of the screen for something done weekly.
+      // An icon in the bar, not a labelled button in a row under it: that
+      // row cost every visit a strip of the screen.
       expect(find.text('Drop off'), findsNothing);
-      await openMore(tester);
       expect(find.byKey(const ValueKey('drop-off')), findsOneWidget);
-      expect(find.text('Drop off'), findsOneWidget);
+      expect(find.byTooltip('Drop off'), findsOneWidget);
     });
 
     testWidgets('with no appointment, there is no row under the bar', (
@@ -133,7 +127,6 @@ void main() {
       tester,
     ) async {
       await pumpHome(tester);
-      await openMore(tester);
       await tester.tap(find.byKey(const ValueKey('drop-off')));
       await tester.pumpAndSettle();
 
@@ -154,7 +147,6 @@ void main() {
       tester,
     ) async {
       await pumpHome(tester);
-      await openMore(tester);
       await tester.tap(find.byKey(const ValueKey('drop-off')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Log feeds automatically'));
@@ -186,7 +178,6 @@ void main() {
       );
       expect(find.byKey(const ValueKey('picked-up')), findsOneWidget);
       // The drop-off has done its job.
-      await openMore(tester);
       expect(find.byKey(const ValueKey('drop-off')), findsNothing);
     });
 
@@ -258,7 +249,6 @@ void main() {
       expect(find.textContaining('away 5h'), findsOneWidget);
       // Picked up: no banner, and the drop-off is back.
       expect(find.byKey(const ValueKey('away-banner')), findsNothing);
-      await openMore(tester);
       expect(find.byKey(const ValueKey('drop-off')), findsOneWidget);
     });
 

@@ -32,7 +32,7 @@ import '../away/drop_off.dart';
 import 'recent_activity_list.dart';
 import 'today_summary.dart';
 
-enum _HomeMenuAction { dropOff, logMedicine }
+enum _HomeMenuAction { logMedicine }
 
 /// Home dashboard: last-fed / last-changed indicators, quick-log entry
 /// points for feeds (KAN-130) and diapers (KAN-131), and recent activity.
@@ -114,10 +114,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // rather than a row of the status card, so a course that has ended
     // leaves nothing behind once the button goes.
     final medicine = baby != null && watchMedicineButtonShown(ref, now);
-    // The drop-off is in the ⋮ menu, and only while the baby is at home —
-    // away, the banner over the status card has the pick-up. It used to be
-    // a button in a row of its own under the bar, which cost every visit a
-    // strip of the screen for something done once or twice a week.
+    // The drop-off is an icon in the bar, and only while the baby is at
+    // home — away, the banner over the status card has the pick-up. It used
+    // to be a button in a row of its own under the bar, which cost every
+    // visit a strip of the screen, and then an item in the ⋮ menu, which hid
+    // it.
     final dropOff = baby != null && ref.watch(activeStayProvider) == null;
     final appointment =
         baby != null &&
@@ -192,12 +193,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         // Settings, now it is no longer a tab: a gear in the corner, where
         // it is seen without taking room from the things used every day.
         //
-        // Before it, the next visit, as an icon. It was a pill with the date
-        // and time in a row of its own under the bar, which cost every visit
-        // to Home a strip of the screen for something weeks away; the date is
-        // in the icon's tooltip, and a dot on it when the visit is today or
-        // tomorrow. No appointment, no icon.
+        // Before it, the drop-off (see above) and the next visit, as icons.
+        // The visit was a pill with the date and time in a row of its own
+        // under the bar, which cost every visit to Home a strip of the screen
+        // for something weeks away; the date is in the icon's tooltip, and a
+        // dot on it when the visit is today or tomorrow. No appointment, no
+        // icon.
         actions: [
+          if (dropOff)
+            IconButton(
+              key: const ValueKey('drop-off'),
+              icon: const Icon(awayIcon),
+              tooltip: 'Drop off',
+              onPressed: () => showDropOffSheet(context),
+            ),
           if (appointment) NextAppointmentButton(now: now),
           IconButton(
             key: const ValueKey('open-settings'),
@@ -211,25 +220,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               tooltip: 'More',
               onSelected: (action) {
                 switch (action) {
-                  case _HomeMenuAction.dropOff:
-                    showDropOffSheet(context);
                   case _HomeMenuAction.logMedicine:
                     showMedicationQuickLog(context);
                 }
               },
               itemBuilder: (_) => [
-                if (dropOff)
-                  const PopupMenuItem(
-                    key: ValueKey('drop-off'),
-                    value: _HomeMenuAction.dropOff,
-                    child: Row(
-                      children: [
-                        Icon(awayIcon, size: 20),
-                        SizedBox(width: 12),
-                        Text('Drop off'),
-                      ],
-                    ),
-                  ),
                 const PopupMenuItem(
                   value: _HomeMenuAction.logMedicine,
                   child: Row(

@@ -16,7 +16,7 @@ import 'package:baby_app/features/home/home_screen.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
 
 /// Home, made quieter: empty rows as one line, no alert dot beside a row
-/// that is already tinted, and the drop-off in the ⋮ menu.
+/// that is already tinted, and the drop-off an icon in the bar.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -141,16 +141,24 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('the drop-off is in the ⋮ menu, not a row under the bar', (
+  testWidgets('the drop-off is an icon in the bar, not a row under it', (
     tester,
   ) async {
     await pump(tester);
     expect(find.text('Drop off'), findsNothing);
     expect(tester.widget<AppBar>(find.byType(AppBar)).bottom, isNull);
+    final icon = find.byKey(const ValueKey('drop-off'));
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: icon),
+      findsOneWidget,
+    );
+    // Out of the ⋮ menu, now it is in sight.
     await tester.tap(find.byKey(const ValueKey('home-more-menu')));
     await tester.pumpAndSettle();
-    expect(find.text('Drop off'), findsOneWidget);
-    await tester.tap(find.text('Drop off'));
+    expect(find.text('Drop off'), findsNothing);
+    await tester.tapAt(const Offset(5, 700));
+    await tester.pumpAndSettle();
+    await tester.tap(icon);
     await tester.pumpAndSettle();
     expect(find.text('Who has the baby'), findsOneWidget);
   });
