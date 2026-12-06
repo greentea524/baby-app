@@ -125,9 +125,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ref.watch(appointmentsProvider).value ?? const [],
           now,
         ).upcoming.isNotEmpty;
-    // Measured as if the appointment were still in the bar, so the clock
-    // keeps to the same screens it did: a tablet, not a phone, which shows
-    // the time just above anyway.
+    // Measured with room for the appointment as it was when it was a pill
+    // in the bar, wider than the icon it is now, so the clock keeps to the
+    // same screens it did: a tablet, not a phone, which shows the time just
+    // above anyway.
     final room = AppBarRoom.of(context, medicine: medicine);
     final showClock = baby != null && room.showsClock;
     final double corner =
@@ -180,9 +181,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ],
               ),
         title: baby == null ? const Text('Home') : const BabySwitcher(),
+        // Left, not centred as the theme has every other screen's title.
+        // Those are a single word; this is a block — avatar, name, age,
+        // chevron — and centred it floated in the bar with a gap on its left
+        // and lined up with nothing under it. At 8, plus the switcher's own
+        // 8 of padding, the avatar starts on the same line as the status card
+        // below.
+        centerTitle: false,
+        titleSpacing: 8,
         // Settings, now it is no longer a tab: a gear in the corner, where
         // it is seen without taking room from the things used every day.
+        //
+        // Before it, the next visit, as an icon. It was a pill with the date
+        // and time in a row of its own under the bar, which cost every visit
+        // to Home a strip of the screen for something weeks away; the date is
+        // in the icon's tooltip, and a dot on it when the visit is today or
+        // tomorrow. No appointment, no icon.
         actions: [
+          if (appointment) NextAppointmentButton(now: now),
           IconButton(
             key: const ValueKey('open-settings'),
             icon: const Icon(Icons.settings_outlined),
@@ -227,16 +243,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               ],
             ),
         ],
-        // The next visit lives in a row under the bar rather than in the
-        // status card: it is the one thing on Home you cannot act on today,
-        // so it wants to be visible without taking a row from the things you
-        // can. No appointment, no row.
-        bottom: appointment
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(_HomeActions.height),
-                child: _HomeActions(now: now),
-              )
-            : null,
       ),
       body: babiesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -288,33 +294,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     SliverToBoxAdapter(child: _TodayCharts(now: now)),
                 ],
               ),
-      ),
-    );
-  }
-}
-
-/// The row under Home's bar: the next appointment.
-class _HomeActions extends StatelessWidget {
-  const _HomeActions({required this.now});
-
-  final DateTime now;
-
-  static const double height = 48;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-        child: LayoutBuilder(
-          builder: (context, c) => Row(
-            children: [
-              NextAppointmentButton(now: now, maxWidth: c.maxWidth),
-              const Spacer(),
-            ],
-          ),
-        ),
       ),
     );
   }

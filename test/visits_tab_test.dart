@@ -68,7 +68,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(NextAppointmentLabel));
+    await tester.tap(find.byKey(const ValueKey('next-appointment')));
     await tester.pumpAndSettle();
 
     expect(find.text('visits tab'), findsOneWidget);

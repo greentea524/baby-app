@@ -5,10 +5,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:baby_app/core/auth/auth_providers.dart';
 import 'package:baby_app/core/theme/theme_mode_provider.dart';
+import 'package:baby_app/data/models/appointment.dart';
 import 'package:baby_app/data/models/baby.dart';
 import 'package:baby_app/data/models/feeding_event.dart';
 import 'package:baby_app/data/models/pumping_event.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
+import 'package:baby_app/features/appointments/next_appointment_button.dart';
+import 'package:baby_app/features/home/baby_switcher.dart';
 import 'package:baby_app/features/home/home_screen.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
 
@@ -30,6 +33,7 @@ void main() {
     WidgetTester tester, {
     List<FeedingEvent> feeds = const [],
     List<PumpingEvent> pumps = const [],
+    List<Appointment> appointments = const [],
     double textScale = 1,
     Size size = const Size(390, 1400),
   }) async {
@@ -49,6 +53,9 @@ void main() {
           babiesStreamProvider.overrideWith((ref) => Stream.value([baby])),
           recentFeedingsProvider.overrideWith((ref) => Stream.value(feeds)),
           recentPumpingProvider.overrideWith((ref) => Stream.value(pumps)),
+          appointmentsProvider.overrideWith(
+            (ref) => Stream.value(appointments),
+          ),
         ],
         child: MaterialApp(
           home: Builder(
@@ -146,5 +153,73 @@ void main() {
     await tester.tap(find.text('Drop off'));
     await tester.pumpAndSettle();
     expect(find.text('Who has the baby'), findsOneWidget);
+  });
+
+  group('the header', () {
+    final visit = [
+      Appointment(id: 'a', at: DateTime(2027, 1, 25, 9, 15), title: '6 month'),
+    ];
+
+    testWidgets('starts the name on the line the card starts on', (
+      tester,
+    ) async {
+      await pump(tester, appointments: visit, size: const Size(440, 900));
+      final switcher = tester.getRect(find.byType(BabySwitcher));
+      final card = tester.getRect(find.byType(HomeStatusCard));
+      // The switcher's content sits 8 inside its own edge; the card's, 16.
+      expect(switcher.left + 8, moreOrLessEquals(card.left + 16, epsilon: 1));
+    });
+
+    testWidgets('puts the next visit in the bar, with no row under it', (
+      tester,
+    ) async {
+      await pump(tester, appointments: visit, size: const Size(440, 900));
+      expect(tester.widget<AppBar>(find.byType(AppBar)).bottom, isNull);
+      final icon = find.byKey(const ValueKey('next-appointment'));
+      expect(icon, findsOneWidget);
+      // Before the gear.
+      expect(
+        tester.getCenter(icon).dx,
+        lessThan(
+          tester.getCenter(find.byKey(const ValueKey('open-settings'))).dx,
+        ),
+      );
+      expect(find.textContaining('6 month'), findsNothing);
+    });
+
+    testWidgets('no visit, no icon', (tester) async {
+      await pump(tester);
+      expect(find.byType(NextAppointmentIcon), findsNothing);
+    });
+
+    testWidgets('fits the bar at every text size', (tester) async {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        await pump(
+          tester,
+          appointments: visit,
+          textScale: scale,
+          size: const Size(440, 1400),
+        );
+        expect(tester.takeException(), isNull, reason: 'at $scale');
+      }
+    });
+
+    testWidgets('leaves the name room on a small phone', (tester) async {
+      // 130%, not 200%: at 200% the test font's wide letters overflow the
+      // activity header on a 320 screen, with or without a visit.
+      await pump(
+        tester,
+        appointments: visit,
+        textScale: 1.3,
+        size: const Size(320, 1400),
+      );
+      expect(tester.takeException(), isNull);
+      final switcher = tester.getRect(find.byType(BabySwitcher));
+      final icon = tester.getRect(
+        find.byKey(const ValueKey('next-appointment')),
+      );
+      expect(switcher.right, lessThanOrEqualTo(icon.left + 0.5));
+      expect(find.text('Ada'), findsOneWidget);
+    });
   });
 }

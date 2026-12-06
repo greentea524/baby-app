@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:baby_app/data/models/appointment.dart';
 import 'package:baby_app/features/appointments/next_appointment_button.dart';
 
-/// The next visit sits in the app bar's top-right corner as a two-line pill —
-/// when it is above what it is — and switches to the Visits tab when
-/// tapped.
+/// The next visit is an icon among the app bar's actions: the kind's icon,
+/// the date and time in its tooltip, a dot when the visit is today or
+/// tomorrow, and the Visits tab when tapped.
 void main() {
   final now = DateTime(2026, 7, 30, 9);
 
@@ -22,79 +22,60 @@ void main() {
     WidgetTester tester,
     Appointment appt, {
     VoidCallback? onTap,
-    double viewportWidth = 800,
   }) => tester.pumpWidget(
-    MediaQuery(
-      data: MediaQueryData(size: Size(viewportWidth, 600)),
-      child: MaterialApp(
-        home: Scaffold(
-          appBar: AppBar(
-            title: const Text('Home'),
-            actions: [
-              NextAppointmentLabel(appt: appt, now: now, onTap: onTap ?? () {}),
-            ],
-          ),
+    MaterialApp(
+      home: Scaffold(
+        appBar: AppBar(
+          title: const Text('Home'),
+          actions: [
+            NextAppointmentIcon(appt: appt, now: now, onTap: onTap ?? () {}),
+          ],
         ),
       ),
     ),
   );
 
-  /// The pill's lines, in order, ignoring the app bar title.
-  List<String> lines(WidgetTester tester) => tester
-      .widgetList<Text>(find.byType(Text))
-      .map((t) => t.data)
-      .whereType<String>()
-      .where((s) => s != 'Home')
-      .toList();
+  String tooltip(WidgetTester tester) => tester
+      .widget<IconButton>(find.byKey(const ValueKey('next-appointment')))
+      .tooltip!;
+
+  bool dotShown(WidgetTester tester) => tester
+      .widget<Badge>(find.byKey(const ValueKey('next-appointment-soon')))
+      .isLabelVisible;
 
   group('dayLabel', () {
     test('collapses today and tomorrow, dates the rest', () {
       expect(
-        NextAppointmentLabel.dayLabel(DateTime(2026, 7, 30, 14), now: now),
+        NextAppointmentIcon.dayLabel(DateTime(2026, 7, 30, 14), now: now),
         'Today',
       );
       expect(
-        NextAppointmentLabel.dayLabel(DateTime(2026, 7, 31, 14), now: now),
+        NextAppointmentIcon.dayLabel(DateTime(2026, 7, 31, 14), now: now),
         'Tomorrow',
       );
       expect(
-        NextAppointmentLabel.dayLabel(DateTime(2026, 8, 6, 14), now: now),
+        NextAppointmentIcon.dayLabel(DateTime(2026, 8, 6, 14), now: now),
         'Aug 6',
-      );
-    });
-
-    test('stays shorter than the full weekday form', () {
-      // The corner cannot afford "Mon, Aug 6".
-      expect(
-        NextAppointmentLabel.dayLabel(DateTime(2026, 8, 6), now: now),
-        isNot(contains(',')),
       );
     });
   });
 
-  testWidgets('when it is on top, what it is underneath', (tester) async {
+  testWidgets('is an icon, with no date or name on the bar', (tester) async {
     await pumpButton(
       tester,
       at(DateTime(2026, 8, 6, 14), title: '4-month jabs'),
     );
-    final text = lines(tester);
-    expect(text, hasLength(2));
-    expect(text.first, 'Aug 6, 2:00 PM');
-    expect(text.last, '4-month jabs');
+    expect(find.byType(IconButton), findsOneWidget);
+    expect(find.textContaining('Aug 6'), findsNothing);
+    expect(find.textContaining('jabs'), findsNothing);
   });
 
-  testWidgets('reads as tappable, not as a heading', (tester) async {
-    await pumpButton(tester, at(DateTime(2026, 8, 6, 14)));
-    // A filled pill with a chevron: an app bar full of bare text gives no
-    // sign that this one responds to a tap.
-    expect(find.byType(InkWell), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right), findsOneWidget);
-    final material = tester.widget<Material>(
-      find
-          .ancestor(of: find.byType(InkWell), matching: find.byType(Material))
-          .first,
+  testWidgets('says when and what in its tooltip', (tester) async {
+    await pumpButton(
+      tester,
+      at(DateTime(2026, 8, 6, 14), title: '4-month jabs'),
     );
-    expect(material.color, isNotNull, reason: 'filled, not transparent');
+    expect(tooltip(tester), 'Next visit: Aug 6, 2:00 PM · 4-month jabs');
   });
 
   testWidgets('falls back to the kind when untitled', (tester) async {
@@ -102,7 +83,7 @@ void main() {
       tester,
       at(DateTime(2026, 8, 6, 14), kind: AppointmentKind.dental),
     );
-    expect(lines(tester).last, 'Dental');
+    expect(tooltip(tester), endsWith('· Dental'));
   });
 
   testWidgets('carries the kind icon', (tester) async {
@@ -113,6 +94,24 @@ void main() {
     expect(find.byIcon(Icons.vaccines_outlined), findsOneWidget);
   });
 
+  group('the dot', () {
+    testWidgets('shows for a visit today', (tester) async {
+      await pumpButton(tester, at(DateTime(2026, 7, 30, 16)));
+      expect(dotShown(tester), isTrue);
+      expect(tooltip(tester), startsWith('Next visit: Today'));
+    });
+
+    testWidgets('shows for a visit tomorrow', (tester) async {
+      await pumpButton(tester, at(DateTime(2026, 7, 31, 8)));
+      expect(dotShown(tester), isTrue);
+    });
+
+    testWidgets('stays off for one further out', (tester) async {
+      await pumpButton(tester, at(DateTime(2026, 8, 1, 8)));
+      expect(dotShown(tester), isFalse);
+    });
+  });
+
   testWidgets('tapping opens the appointments screen', (tester) async {
     var tapped = false;
     await pumpButton(
@@ -120,41 +119,7 @@ void main() {
       at(DateTime(2026, 8, 6, 14)),
       onTap: () => tapped = true,
     );
-    await tester.tap(find.byType(InkWell));
+    await tester.tap(find.byKey(const ValueKey('next-appointment')));
     expect(tapped, isTrue);
-  });
-
-  testWidgets('a visit today reads as Today, not a date', (tester) async {
-    await pumpButton(tester, at(DateTime(2026, 7, 30, 16), title: 'Checkup'));
-    expect(lines(tester).first, startsWith('Today'));
-  });
-
-  testWidgets('keeps both lines on a phone', (tester) async {
-    // Stacking is what buys this: on one line, day + time + name crowded the
-    // baby switcher out of the bar.
-    await pumpButton(
-      tester,
-      at(DateTime(2026, 8, 6, 14), title: '4-month jabs'),
-      viewportWidth: 360,
-    );
-    expect(tester.takeException(), isNull);
-    expect(lines(tester), ['Aug 6, 2:00 PM', '4-month jabs']);
-  });
-
-  testWidgets('a long name truncates rather than widening the pill', (
-    tester,
-  ) async {
-    await pumpButton(
-      tester,
-      at(
-        DateTime(2026, 8, 6, 14),
-        title: 'Paediatric cardiology follow-up appointment',
-      ),
-      viewportWidth: 360,
-    );
-    expect(tester.takeException(), isNull);
-    final name = tester.widget<Text>(find.textContaining('Paediatric'));
-    expect(name.maxLines, 1);
-    expect(name.overflow, TextOverflow.ellipsis);
   });
 }
