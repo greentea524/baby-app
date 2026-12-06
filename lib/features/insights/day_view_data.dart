@@ -8,6 +8,7 @@ library;
 import '../../data/models/diaper_event.dart';
 import '../../data/models/feeding_event.dart';
 import '../../data/models/pumping_event.dart';
+import '../../data/models/sleep_event.dart';
 
 /// What kind of event a mark on the 24-hour strip is.
 enum DayMarkKind { feed, snack, diaper, pump }
@@ -45,6 +46,34 @@ List<DayMark> dayMarks({
       if (at(p.time) case final h?) (hour: h, kind: DayMarkKind.pump),
   ];
   return marks..sort((a, b) => a.hour.compareTo(b.hour));
+}
+
+/// A stretch of sleep on the strip, in fractional hours from midnight.
+typedef SleepBand = ({double from, double to});
+
+/// The sleep on [day], as bands clipped to it: last night's tail from
+/// midnight, tonight's start up to midnight, and a sleep still running up
+/// to [now]. In time order; anything that does not touch the day is left
+/// out.
+List<SleepBand> daySleepBands({
+  required DateTime day,
+  required List<SleepEvent> sleeps,
+  required DateTime now,
+}) {
+  final start = DateTime(day.year, day.month, day.day);
+  final end = start.add(const Duration(days: 1));
+  double hours(DateTime t) => t.difference(start).inSeconds / 3600;
+
+  final bands = <SleepBand>[];
+  for (final s in sleeps) {
+    var to = s.end ?? now;
+    if (to.isAfter(end)) to = end;
+    if (to.isAfter(now)) to = now;
+    final from = s.start.isBefore(start) ? start : s.start;
+    if (!to.isAfter(from)) continue;
+    bands.add((from: hours(from), to: hours(to)));
+  }
+  return bands..sort((a, b) => a.from.compareTo(b.from));
 }
 
 /// The day's diapers, split by what was in them.

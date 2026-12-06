@@ -22,6 +22,9 @@ import '../pumping/pump_schedule.dart';
 import '../pumping/pumping_format.dart';
 import '../pumping/pumping_quick_log.dart';
 import '../reminders/feed_prediction.dart';
+import '../sleep/feed_hold.dart';
+import '../sleep/sleep_format.dart';
+import '../sleep/sleep_quick_log.dart';
 import '../reminders/reminder_providers.dart';
 import '../timeline/timeline_format.dart';
 import 'baby_age.dart';
@@ -164,15 +167,37 @@ class _NurseryScreenState extends ConsumerState<NurseryScreen> {
                       final lastFed = ref.watch(lastMilkFeedProvider);
                       final due = ref.watch(nextFeedDueProvider);
                       final away = ref.watch(activeStayProvider);
-                      final dueState = due == null
+                      final rawDue = due == null
+                          ? null
+                          : feedDueState(
+                              due,
+                              now: clock,
+                              within: ref
+                                  .watch(reminderSettingsProvider)
+                                  .headsUp,
+                            );
+                      // Waiting for the baby to wake, where the household
+                      // asked for that: as on Home.
+                      final asleep = ref.watch(showSleepProvider)
+                          ? ref.watch(activeSleepProvider)
+                          : null;
+                      final hold = ref.watch(holdFeedWhileAsleepProvider);
+                      final held =
+                          rawDue != null &&
+                          feedHeldForSleep(
+                            rawDue,
+                            asleep,
+                            hold: hold,
+                            now: clock,
+                          );
+                      final dueState = rawDue == null
                           ? null
                           : feedStateWhileAway(
-                              feedDueState(
-                                due,
+                              feedStateWhileAsleep(
+                                rawDue,
+                                asleep,
+                                hold: hold,
                                 now: clock,
-                                within: ref
-                                    .watch(reminderSettingsProvider)
-                                    .headsUp,
                               ),
                               away,
                             );
@@ -260,6 +285,7 @@ class _NurseryScreenState extends ConsumerState<NurseryScreen> {
                                   ),
                                 ),
                                 ref,
+                                held: held,
                               ),
                         // The same escalation the chip carries, on the whole
                         // card. From a doorway the colour arrives before any
@@ -601,8 +627,9 @@ class _NurseryScreenState extends ConsumerState<NurseryScreen> {
     DueState? state,
     double? remaining,
     double? soonFrom,
-    WidgetRef ref,
-  ) {
+    WidgetRef ref, {
+    bool held = false,
+  }) {
     if (due == null || state == null) return null;
     final at = TimeOfDay.fromDateTime(due).format(context);
     final interval = Duration(
@@ -614,7 +641,9 @@ class _NurseryScreenState extends ConsumerState<NurseryScreen> {
       soonFrom: soonFrom,
       overdueFrom: dueOverdueShare(interval: interval),
       lateFrom: dueLateShare(interval: interval),
-      text: state.isPast
+      text: held
+          ? dueLine('Feed', 'when they wake', 'due $at')
+          : state.isPast
           ? dueLine('Feed', countdownLabel(due, now: clock), 'due $at')
           : ref.watch(activeStayProvider)?.autoFeed ?? false
           ? autoFeedLine(due, clock, at)
@@ -1257,7 +1286,8 @@ class _LogButtons extends ConsumerWidget {
   final bool slim;
 
   /// The bottle up next on a row of its own over the others: a phone
-  /// upright, where four across cut its label to "Up ne…".
+  /// upright, where four across cut its label to "Up ne…". The rest then go
+  /// two rows of two when there are more than three, for the same reason.
   final bool upNextAbove;
 
   @override
@@ -1300,21 +1330,76 @@ class _LogButtons extends ConsumerWidget {
           label: 'Pump',
           onPressed: () => showPumpingQuickLog(context),
         ),
+      if (ref.watch(showSleepProvider)) _sleepButton(context, ref),
     ];
 
-    final row = Row(
+    Widget rowOf(List<Widget> these) => Row(
       children: [
-        for (var i = 0; i < buttons.length; i++) ...[
+        for (var i = 0; i < these.length; i++) ...[
           if (i > 0) SizedBox(width: slim ? 8 : 12),
-          Expanded(child: buttons[i]),
+          Expanded(child: these[i]),
         ],
       ],
     );
+    // A phone upright fits three across and no more: four cut every label
+    // to its first letter. Past three they go two rows, two to a row.
+    final Widget row;
+    if (upNextAbove && buttons.length > 3) {
+      final half = (buttons.length + 1) ~/ 2;
+      row = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          rowOf(buttons.sublist(0, half)),
+          const SizedBox(height: 8),
+          rowOf(buttons.sublist(half)),
+        ],
+      );
+    } else {
+      row = rowOf(buttons);
+    }
     if (upNextButton == null || !upNextAbove) return row;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [upNextButton, const SizedBox(height: 8), row],
+    );
+  }
+
+  /// Home's one-tap start and stop, at this screen's size: "Asleep" puts the
+  /// baby down, "Woke up" ends it. The word on the button is the state the
+  /// tap moves to, so from across the room it also says which one they are
+  /// in now.
+  ///
+  /// A timer left running past the point it looks forgotten opens the sheet
+  /// instead, as Home's does, so a stray tap cannot save a twenty-hour nap.
+  Widget _sleepButton(BuildContext context, WidgetRef ref) {
+    final active = ref.watch(activeSleepProvider);
+    final clock = now ?? DateTime.now();
+    if (active == null) {
+      return _BigButton(
+        key: const ValueKey('nursery-sleep-start'),
+        slim: slim,
+        icon: SleepFormat.icon,
+        label: 'Asleep',
+        onPressed: () => startSleep(context, ref),
+      );
+    }
+    if (SleepFormat.looksForgotten(active, clock)) {
+      return _BigButton(
+        key: const ValueKey('nursery-sleep-set-wake'),
+        slim: slim,
+        icon: Icons.edit_calendar_outlined,
+        label: 'Woke up?',
+        onPressed: () => showSleepSheet(context, existing: active),
+      );
+    }
+    return _BigButton(
+      key: const ValueKey('nursery-sleep-end'),
+      slim: slim,
+      icon: Icons.wb_sunny_outlined,
+      label: 'Woke up',
+      onPressed: () => endSleep(context, ref, active),
     );
   }
 }

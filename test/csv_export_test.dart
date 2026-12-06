@@ -537,10 +537,11 @@ void main() {
         ),
       );
       final lines = csv.trim().split('\n');
-      expect(lines.first, endsWith(',Notes,Dose'));
+      // Dose follows Notes; Until, for sleep, came after both.
+      expect(lines.first, endsWith(',Notes,Dose,Until'));
       final row = lines.firstWhere((l) => l.startsWith('Medicine'));
       expect(row, contains('Tylenol'));
-      expect(row, endsWith(',2.5 ml'));
+      expect(row, endsWith(',2.5 ml,'));
     });
 
     test('and every row still has a cell for every column', () {

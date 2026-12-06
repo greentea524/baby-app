@@ -7,7 +7,8 @@ import 'export_data.dart';
 /// across feeding, diaper, and growth, sorted by time. A single sheet with a
 /// Type column is the most useful thing to hand a pediatrician or open in
 /// a spreadsheet.
-String buildCsv(ExportData data) {
+String buildCsv(ExportData data, {DateTime? now}) {
+  final clock = now ?? DateTime.now();
   final units = data.units;
   final metric = units.isMetric;
   final headers = [
@@ -28,6 +29,9 @@ String buildCsv(ExportData data) {
     'Notes',
     // Last, so a spreadsheet built on the columns before it still lines up.
     'Dose',
+    // When a sleep ended. Its own column rather than a second row, so one
+    // sleep is one line, with its length under Duration like a feed's.
+    'Until',
   ];
 
   final rows = <({DateTime at, List<String> cells})>[
@@ -54,6 +58,7 @@ String buildCsv(ExportData data) {
           '',
           f.notes ?? '',
           '',
+          '',
         ],
       ),
     // Pumping fits the existing columns exactly — duration, amount, side —
@@ -79,6 +84,7 @@ String buildCsv(ExportData data) {
           '',
           p.notes ?? '',
           '',
+          '',
         ],
       ),
     for (final d in data.diapers)
@@ -101,6 +107,7 @@ String buildCsv(ExportData data) {
           '',
           d.notes ?? '',
           '',
+          '',
         ],
       ),
     for (final g in data.growth)
@@ -121,6 +128,7 @@ String buildCsv(ExportData data) {
           g.weightKg == null ? '' : formatWeight(g.weightKg!, units),
           g.heightCm == null ? '' : formatLength(g.heightCm!, units),
           g.headCm == null ? '' : formatLength(g.headCm!, units),
+          '',
           '',
           '',
         ],
@@ -147,6 +155,35 @@ String buildCsv(ExportData data) {
           '',
           m.notes ?? '',
           MedicationFormat.dose(m) ?? '',
+          '',
+        ],
+      ),
+    // A sleep at the time the baby fell asleep, its length in minutes, and
+    // when they woke. Still running, it has no length yet and says so.
+    for (final s in data.sleepsInWindow)
+      (
+        at: s.start,
+        cells: [
+          'Sleep',
+          _date(s.start),
+          _time(s.start),
+          s.isNight(clock) ? 'night' : 'nap',
+          '',
+          '',
+          s.end == null ? '' : s.duration(clock).inMinutes.toString(),
+          '',
+          if (!metric) '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          s.notes ?? '',
+          '',
+          switch (s.end) {
+            final end? => '${_date(end)} ${_time(end)}',
+            null => 'still asleep',
+          },
         ],
       ),
   ]..sort((a, b) => a.at.compareTo(b.at));

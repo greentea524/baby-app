@@ -34,6 +34,7 @@ class BabyData {
     'appointments',
     'checks',
     'stays',
+    'sleeps',
     'diaperStock',
     'invites',
   ];
@@ -51,6 +52,7 @@ class BabyData {
     'appointments': ('visit', 'visits'),
     'checks': ('daily check', 'daily checks'),
     'stays': ('drop-off', 'drop-offs'),
+    'sleeps': ('sleep', 'sleeps'),
     'diaperStock': ('diaper stock entry', 'diaper stock entries'),
   };
 

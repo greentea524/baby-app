@@ -5,6 +5,7 @@ import '../../core/format/unit_system.dart';
 import '../../core/format/volume_format.dart';
 import '../../data/models/milk_kind.dart';
 import '../home/home_prefs.dart';
+import '../sleep/sleep_format.dart';
 import '../timeline/timeline_format.dart';
 import 'insights_providers.dart';
 
@@ -94,7 +95,48 @@ class WeeklySummaryCard extends ConsumerWidget {
               change: compare ? now.dirtyPerDay - before.dirtyPerDay : null,
               changeText: (d) => d.abs().toStringAsFixed(1),
             ),
-            if (now.longestNightMinutes case final night?)
+            // Sleep, once any is logged this week. The comparison only when
+            // last week had some too: a first week of logging is not a rise
+            // from nothing.
+            if (!now.sleep.isEmpty)
+              _Row(
+                label: 'Sleep a day',
+                value: SleepFormat.length(now.sleep.perDay),
+                detail: switch ([
+                  if (now.sleep.napsPerDay > 0)
+                    '${perDay(now.sleep.napsPerDay)} naps a day',
+                  // Said when it is not the whole week, since the average
+                  // is of the days that have sleep on them.
+                  if (now.sleep.days < 7)
+                    'from the ${now.sleep.days} '
+                        '${now.sleep.days == 1 ? 'day' : 'days'} logged',
+                ].join(' · ')) {
+                  '' => null,
+                  final text => text,
+                },
+                change: compare && !before.sleep.isEmpty
+                    ? (now.sleep.perDay - before.sleep.perDay).inMinutes
+                          .toDouble()
+                    : null,
+                changeText: (d) =>
+                    SleepFormat.length(Duration(minutes: d.abs().round())),
+                // A quarter of an hour either way is the same week.
+                steady: 15,
+              ),
+            if (now.sleep.longest case final longest?)
+              _Row(
+                label: 'Longest sleep',
+                value: SleepFormat.length(longest),
+                change: compare && before.sleep.longest != null
+                    ? (longest - before.sleep.longest!).inMinutes.toDouble()
+                    : null,
+                changeText: (d) =>
+                    SleepFormat.length(Duration(minutes: d.abs().round())),
+                steady: 10,
+              ),
+            // The stand-in, only while there is nothing better to show.
+            if (now.longestNightMinutes case final night?
+                when now.sleep.longest == null)
               _Row(
                 label: 'Longest night stretch',
                 value: TimelineFormat.interval(night),

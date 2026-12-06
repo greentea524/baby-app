@@ -10,6 +10,8 @@ import '../activity/activity_filter.dart';
 import '../activity/activity_tile.dart';
 import '../insights/milk_mix.dart';
 import '../medication/medication_format.dart';
+import '../sleep/sleep_format.dart';
+import '../sleep/sleep_stats.dart';
 import 'day_stats.dart';
 import 'timeline_format.dart';
 
@@ -38,6 +40,7 @@ class TimelineScreen extends ConsumerWidget {
     final feeds = feedsAsync.value ?? const [];
     final diapers = diapersAsync.value ?? const [];
     final pumps = pumpsAsync.value ?? const [];
+    final sleeps = ref.watch(sleepsAroundDayProvider).value ?? const [];
     final entries = mergeActivities(
       feeds,
       diapers,
@@ -46,6 +49,12 @@ class TimelineScreen extends ConsumerWidget {
       checks: checksAsync.value ?? const [],
       // Drop-offs and pick-ups, the ones on this day.
       stays: ref.watch(recentStaysProvider).value ?? const [],
+      // Only those that began on this day: last night's sleep is a row on
+      // the evening it started, though its morning counts in the chip.
+      sleeps: [
+        for (final s in sleeps)
+          if (_onDay(s.start, day)) s,
+      ],
       descending: false,
     ).where((e) => e is! StayEntry || _onDay(e.time, day)).toList();
     final filter = ref.watch(activityFilterProvider);
@@ -53,7 +62,12 @@ class TimelineScreen extends ConsumerWidget {
     // Stats stay on the whole day on purpose: the card summarises what
     // happened, while the filter is about what you are reading through. A
     // filtered summary would quietly under-report the day.
-    final stats = DayStats.from(feeds, diapers, pumps: pumps);
+    final stats = DayStats.from(
+      feeds,
+      diapers,
+      pumps: pumps,
+      sleep: SleepDay.of(sleeps, day, now: DateTime.now()),
+    );
 
     return Scaffold(
       // The day navigation lives in the app bar rather than in a row of its
@@ -275,6 +289,15 @@ class _StatsCard extends ConsumerWidget {
       if (stats.dirtyCount > 0) '${stats.dirtyCount} dirty',
       if (stats.bothCount > 0) '${stats.bothCount} both',
     ].join(', ');
+    final sleep = stats.sleep;
+    final sleepDetail = [
+      switch (sleep.napCount) {
+        0 => null,
+        1 => '1 nap',
+        final n => '$n naps',
+      },
+      if (sleep.longest case final l?) 'longest ${SleepFormat.length(l)}',
+    ].nonNulls.join(' · ');
 
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -327,6 +350,13 @@ class _StatsCard extends ConsumerWidget {
             value: '${stats.diaperCount}',
             detail: diaperDetail.isEmpty ? null : diaperDetail,
           ),
+          if (stats.sleep.total > Duration.zero)
+            _StatChip(
+              icon: SleepFormat.icon,
+              label: 'Sleep',
+              value: SleepFormat.length(stats.sleep.total),
+              detail: sleepDetail.isEmpty ? null : sleepDetail,
+            ),
           if (meds.isNotEmpty)
             _StatChip(
               icon: MedicationFormat.icon,

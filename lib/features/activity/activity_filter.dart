@@ -21,6 +21,7 @@ enum ActivityFilter {
   diapers('Diapers', Icons.baby_changing_station),
   pumps('Pumping', Icons.opacity),
   meds('Medicine', Icons.medication_outlined),
+  sleep('Sleep', Icons.bedtime_outlined),
   checklist('Checklist', Icons.checklist);
 
   const ActivityFilter(this.label, this.icon);
@@ -34,6 +35,7 @@ enum ActivityFilter {
     ActivityFilter.diapers => entry is DiaperEntry,
     ActivityFilter.pumps => entry is PumpingEntry,
     ActivityFilter.meds => entry is MedicationEntry,
+    ActivityFilter.sleep => entry is SleepEntry,
     ActivityFilter.checklist => entry is CheckEntry,
   };
 }
@@ -87,6 +89,7 @@ class ActivityFilterBar extends ConsumerWidget {
       ActivityFilter.checklist: hasChecklist,
       ActivityFilter.pumps: ref.watch(showPumpingActionProvider),
       ActivityFilter.meds: watchMedicineButtonShown(ref, DateTime.now()),
+      ActivityFilter.sleep: ref.watch(showSleepProvider),
     };
 
     // Grows with the reader's text size. It was a flat 44, which clipped the

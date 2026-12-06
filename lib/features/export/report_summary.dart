@@ -1,6 +1,7 @@
 import '../../data/models/diaper_event.dart';
 import '../../data/models/feeding_event.dart';
 import '../../data/models/pumping_event.dart';
+import '../sleep/sleep_stats.dart';
 import '../timeline/day_stats.dart';
 import 'export_data.dart';
 
@@ -21,6 +22,7 @@ class ReportSummary {
     required this.feedsPerDay,
     this.totalPumps = 0,
     this.totalPumpedMl = 0,
+    this.sleep = const SleepSpan(days: 0, perDay: Duration.zero, napsPerDay: 0),
   });
 
   final List<DailyRow> daily;
@@ -50,7 +52,15 @@ class ReportSummary {
   /// on a report a pediatrician reads.
   final double totalPumpedMl;
 
-  factory ReportSummary.from(ExportData data) {
+  /// The average day's sleep, over the days with any, and the longest sleep.
+  final SleepSpan sleep;
+
+  /// Whether the report has any sleep to show.
+  bool get hasSleep => daily.any((d) => d.stats.sleep.total > Duration.zero);
+
+  /// [now] is where a sleep still running stops counting.
+  factory ReportSummary.from(ExportData data, {DateTime? now}) {
+    final clock = now ?? DateTime.now();
     DateTime dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
 
     final feedsByDay = <DateTime, List<FeedingEvent>>{};
@@ -66,6 +76,19 @@ class ReportSummary {
       pumpsByDay.putIfAbsent(dayOf(p.time), () => []).add(p);
     }
 
+    // Every day a sleep in the window touches, clipped to the window: a
+    // night that began the evening before it has a morning in it, and one
+    // still running may have reached today.
+    final sleepDays = <DateTime, SleepDay>{};
+    for (
+      var day = dayOf(data.start);
+      day.isBefore(data.end) && data.sleeps.isNotEmpty;
+      day = DateTime(day.year, day.month, day.day + 1)
+    ) {
+      final sleep = SleepDay.of(data.sleeps, day, now: clock);
+      if (sleep.total > Duration.zero) sleepDays[day] = sleep;
+    }
+
     // A day that holds only pump sessions still counts. Leaving it out would
     // drop its volume from the totals while the CSV, which exports every
     // session, still shows it — and two exports of the same window
@@ -74,6 +97,7 @@ class ReportSummary {
       ...feedsByDay.keys,
       ...diapersByDay.keys,
       ...pumpsByDay.keys,
+      ...sleepDays.keys,
     }.toList()..sort();
     final daily = [
       for (final day in days)
@@ -83,6 +107,7 @@ class ReportSummary {
             feedsByDay[day] ?? const [],
             diapersByDay[day] ?? const [],
             pumps: pumpsByDay[day] ?? const [],
+            sleep: sleepDays[day] ?? SleepDay.empty,
           ),
         ),
     ];
@@ -116,6 +141,7 @@ class ReportSummary {
       feedsPerDay: daily.isEmpty ? 0 : fullFeeds / daily.length,
       totalPumps: data.pumps.length,
       totalPumpedMl: pumpedMl,
+      sleep: SleepSpan.of(sleepDays, now: clock),
     );
   }
 }

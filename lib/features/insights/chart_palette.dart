@@ -26,6 +26,8 @@ class DayColours {
     required this.wet,
     required this.formula,
     required this.wholeMilk,
+    required this.sleep,
+    required this.sleepNight,
   });
 
   factory DayColours.of(BuildContext context) =>
@@ -54,6 +56,17 @@ class DayColours {
   /// Blue. Whole milk, in the milk charts.
   final Color wholeMilk;
 
+  /// Periwinkle, pale in the light and deep in the dark. Sleep on the day
+  /// strip, where it is a stretch of time rather than a moment: a band laid
+  /// under the marks, quiet enough that the feeds and changes on top of it
+  /// still read first. Naps, in the sleep chart.
+  final Color sleep;
+
+  /// The same hue, strong: night sleep in the sleep chart, stacked under
+  /// the naps in [sleep]. Told apart from them by how dark it is, and named
+  /// in the chart's legend and caption.
+  final Color sleepNight;
+
   /// The colour for bottles of [kind] — breast milk in the pump's own
   /// magenta, because it is the same milk, so the pumped and the fed read
   /// as one thing across the two charts that show them. Unrecorded milk
@@ -78,6 +91,8 @@ class DayColours {
     wet: Color(0xFF0F7F73),
     formula: Color(0xFF3B7F1F),
     wholeMilk: Color(0xFF0B6FA8),
+    sleep: Color(0xFFB9C3E8),
+    sleepNight: Color(0xFF4C5A9E),
   );
 
   // Lifted and desaturated for a dark surface: the light values are legible
@@ -89,6 +104,8 @@ class DayColours {
     wet: Color(0xFF1FB09A),
     formula: Color(0xFF6E9E1E),
     wholeMilk: Color(0xFF3C8FD6),
+    sleep: Color(0xFF3A4370),
+    sleepNight: Color(0xFF8D9AE6),
   );
 
   /// A diaper that was both: literally both colours, split down the middle.
@@ -108,8 +125,19 @@ class DayColours {
       other.pump == pump &&
       other.wet == wet &&
       other.formula == formula &&
-      other.wholeMilk == wholeMilk;
+      other.wholeMilk == wholeMilk &&
+      other.sleep == sleep &&
+      other.sleepNight == sleepNight;
 
   @override
-  int get hashCode => Object.hash(feed, diaper, pump, wet, formula, wholeMilk);
+  int get hashCode => Object.hash(
+    feed,
+    diaper,
+    pump,
+    wet,
+    formula,
+    wholeMilk,
+    sleep,
+    sleepNight,
+  );
 }

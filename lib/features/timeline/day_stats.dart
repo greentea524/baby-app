@@ -2,6 +2,7 @@ import '../../data/models/diaper_event.dart';
 import '../../data/models/feeding_event.dart';
 import '../../data/models/milk_kind.dart';
 import '../../data/models/pumping_event.dart';
+import '../sleep/sleep_stats.dart';
 
 /// Summary statistics for one day's events (KAN-153). Pure/derivable so it
 /// can be unit-tested and reused by export/reporting later.
@@ -19,6 +20,7 @@ class DayStats {
     this.pumpCount = 0,
     this.pumpedMl = 0,
     this.bottleMlByMilk = const {},
+    this.sleep = SleepDay.empty,
   });
 
   /// Full feeds — top-ups are counted separately in [snackCount], so a day
@@ -48,10 +50,16 @@ class DayStats {
   /// before feeds recorded it. Only kinds that were fed appear.
   final Map<MilkKind?, double> bottleMlByMilk;
 
+  /// The day's sleep, worked out by [SleepDay.of] — which needs the sleeps
+  /// either side of the day as well, so it is handed in finished rather than
+  /// derived here from the day's own events.
+  final SleepDay sleep;
+
   factory DayStats.from(
     List<FeedingEvent> feedings,
     List<DiaperEvent> diapers, {
     List<PumpingEvent> pumps = const [],
+    SleepDay sleep = SleepDay.empty,
   }) {
     final feeds = [...feedings]
       ..sort((a, b) => a.startTime.compareTo(b.startTime));
@@ -115,6 +123,7 @@ class DayStats {
       pumpCount: pumps.length,
       pumpedMl: pumpedMl,
       bottleMlByMilk: byMilk,
+      sleep: sleep,
     );
   }
 }

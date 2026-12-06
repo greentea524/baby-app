@@ -3,7 +3,9 @@ import '../../data/models/diaper_event.dart';
 import '../../data/models/feeding_event.dart';
 import '../../data/models/milk_kind.dart';
 import '../../data/models/pumping_event.dart';
+import '../../data/models/sleep_event.dart';
 import '../away/auto_feed.dart' show isAutoFeed;
+import '../sleep/sleep_stats.dart';
 import 'feed_pattern_data.dart';
 
 /// One week's figures for the weekly summary (#49), all per day where it
@@ -25,6 +27,7 @@ class WeekFigures {
     required this.pumpedMlPerDay,
     required this.daysAway,
     required this.autoFeeds,
+    this.sleep = const SleepSpan(days: 0, perDay: Duration.zero, napsPerDay: 0),
   });
 
   /// Midnight on the first of the seven days.
@@ -54,7 +57,8 @@ class WeekFigures {
   final int daysWithoutDirty;
 
   /// The longest stretch between milk feeds on any night of the week, as a
-  /// stand-in for the longest sleep. Null with nothing to measure.
+  /// stand-in for the longest sleep where none is logged. Null with nothing
+  /// to measure.
   final int? longestNightMinutes;
 
   final double pumpsPerDay;
@@ -67,7 +71,12 @@ class WeekFigures {
   /// counted in the figures above all the same.
   final int autoFeeds;
 
-  bool get isEmpty => feedsPerDay == 0 && wetPerDay == 0 && dirtyPerDay == 0;
+  /// The week's sleep: the average day of those with any logged, and the
+  /// longest single sleep. Empty for a week with none.
+  final SleepSpan sleep;
+
+  bool get isEmpty =>
+      feedsPerDay == 0 && wetPerDay == 0 && dirtyPerDay == 0 && sleep.isEmpty;
 }
 
 /// The last seven whole days, and the seven before them.
@@ -81,6 +90,7 @@ WeeklySummary weeklySummary({
   required List<DiaperEvent> diapers,
   required List<PumpingEvent> pumps,
   required List<CareStay> stays,
+  List<SleepEvent> sleeps = const [],
 }) {
   final midnight = DateTime(today.year, today.month, today.day);
   final thisStart = DateTime(
@@ -99,6 +109,8 @@ WeeklySummary weeklySummary({
     diapers: diapers,
     pumps: pumps,
     stays: stays,
+    sleeps: sleeps,
+    now: today,
   );
   return (thisWeek: week(thisStart), lastWeek: week(lastStart));
 }
@@ -111,6 +123,8 @@ WeekFigures weekFigures({
   required List<DiaperEvent> diapers,
   required List<PumpingEvent> pumps,
   required List<CareStay> stays,
+  List<SleepEvent> sleeps = const [],
+  DateTime? now,
 }) {
   const n = WeekFigures.days;
   final days = [
@@ -187,5 +201,11 @@ WeekFigures weekFigures({
     pumpedMlPerDay: pumped / n,
     daysAway: away,
     autoFeeds: auto,
+    // Whole days, each clipped: a night that began the evening before the
+    // week gives the week its morning, and the last night gives it only its
+    // evening. The longest sleep is whichever began inside the week.
+    sleep: SleepSpan.of({
+      for (final d in days) d: SleepDay.of(sleeps, d, now: now ?? end),
+    }, now: now ?? end),
   );
 }

@@ -105,6 +105,65 @@ class ShowPumpingActionNotifier extends Notifier<bool> {
   }
 }
 
+const _showSleepKey = 'show_sleep';
+
+/// Whether Home has a sleep row, with its one-tap start and stop.
+///
+/// On by default, for the same reason as pumping: the row is the way a
+/// sleep gets started at all. Off hides the row and the activity filter,
+/// and leaves every sleep already logged where it is.
+final showSleepProvider = NotifierProvider<ShowSleepNotifier, bool>(
+  ShowSleepNotifier.new,
+);
+
+class ShowSleepNotifier extends Notifier<bool> {
+  @override
+  bool build() =>
+      ref.read(sharedPreferencesProvider).getBool(_showSleepKey) ?? true;
+
+  Future<void> set(bool value) async {
+    state = value;
+    await ref.read(sharedPreferencesProvider).setBool(_showSleepKey, value);
+  }
+}
+
+/// A switch kept in this device's preferences, defaulting to [initial].
+class _PrefSwitch extends Notifier<bool> {
+  _PrefSwitch(this._key, this._initial);
+
+  final String _key;
+  final bool _initial;
+
+  @override
+  bool build() => ref.read(sharedPreferencesProvider).getBool(_key) ?? _initial;
+
+  Future<void> set(bool value) async {
+    state = value;
+    await ref.read(sharedPreferencesProvider).setBool(_key, value);
+  }
+}
+
+/// Whether the sleep row says when the next sleep is likely due, from the
+/// usual wake window for the baby's age.
+///
+/// On by default: it is a line on a row that is already there, and it says
+/// nothing until the baby has woken from a logged sleep.
+final showWakeWindowProvider = NotifierProvider<_PrefSwitch, bool>(
+  () => _PrefSwitch('show_wake_window', true),
+);
+
+/// Whether a feed that comes due while the baby is asleep waits for them to
+/// wake: amber on Home and in nursery mode rather than red, worded as
+/// "when they wake".
+///
+/// Off by default. Whether to wake a baby for a feed is a question for the
+/// family and whoever advises them, and for a newborn the answer is often
+/// yes, so nothing quietens a reminder until someone asks it to. A timer
+/// that looks forgotten is never held (`SleepFormat.looksForgotten`).
+final holdFeedWhileAsleepProvider = NotifierProvider<_PrefSwitch, bool>(
+  () => _PrefSwitch('hold_feed_while_asleep', false),
+);
+
 const _showFridgeKey = 'show_fridge';
 
 /// Whether the app offers the fridge at all: the shelf of bottles, the way

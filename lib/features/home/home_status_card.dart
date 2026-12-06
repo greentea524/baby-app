@@ -22,6 +22,10 @@ import '../reminders/reminder_providers.dart';
 import '../diaper/diaper_quick_log.dart';
 import '../feeding/feeding_quick_log.dart';
 import '../pumping/pumping_quick_log.dart';
+import '../sleep/feed_hold.dart';
+import '../sleep/sleep_format.dart';
+import '../sleep/sleep_quick_log.dart';
+import '../sleep/wake_window.dart';
 import '../fridge/bottle_gauge.dart';
 import '../insights/day_view_data.dart';
 import '../insights/chart_palette.dart';
@@ -83,6 +87,7 @@ class HomeStatusCard extends ConsumerWidget {
       _feedingRow(context, ref),
       ?_solidsRow(context, ref),
       _diaperRow(context, ref),
+      ?_sleepRow(context, ref),
       ?_pumpRow(context, ref),
       ?_fridgeRow(context, ref),
     ];
@@ -174,13 +179,22 @@ class HomeStatusCard extends ConsumerWidget {
     final due = ref.watch(nextFeedDueProvider);
 
     DueState? state;
+    var held = false;
     Widget? next;
     if (due != null) {
       final at = _keep(TimeOfDay.fromDateTime(due).format(context));
       final settings = ref.watch(reminderSettingsProvider);
       final away = ref.watch(activeStayProvider);
+      final raw = feedDueState(due, now: now, within: settings.headsUp);
+      // Held for a sleep only where the household asked for it: see
+      // [holdFeedWhileAsleepProvider].
+      final asleep = ref.watch(showSleepProvider)
+          ? ref.watch(activeSleepProvider)
+          : null;
+      final hold = ref.watch(holdFeedWhileAsleepProvider);
+      held = feedHeldForSleep(raw, asleep, hold: hold, now: now);
       state = feedStateWhileAway(
-        feedDueState(due, now: now, within: settings.headsUp),
+        feedStateWhileAsleep(raw, asleep, hold: hold, now: now),
         away,
       );
       next = DueChip(
@@ -204,7 +218,9 @@ class HomeStatusCard extends ConsumerWidget {
         ),
         // "Next feed 2h overdue" reads badly, so the wording flips once it
         // has slipped past.
-        text: state.isPast
+        text: held
+            ? dueLine('Feed', 'when they wake', 'due $at')
+            : state.isPast
             ? dueLine('Feed', countdownLabel(due, now: now), 'due $at')
             : away != null && away.autoFeed
             ? autoFeedLine(due, now, at)
@@ -464,6 +480,134 @@ class HomeStatusCard extends ConsumerWidget {
     );
   }
 
+  /// Asleep or awake, and since when, with the one-tap way to say the baby
+  /// has just gone down or just woken.
+  ///
+  /// Either way the row reads as a state and how long it has lasted —
+  /// "Asleep · 42m ago", "Awake · 1h 50m ago" — because how long they have
+  /// been awake is what decides the next nap, and how long they have been
+  /// asleep is what the other caregiver walks in wanting to know.
+  ///
+  /// A sleep left running past [SleepFormat.forgottenAfter] is marked, and
+  /// its button asks for the wake time instead of stamping now: ending it
+  /// with one tap would save a fifteen-hour sleep nobody had.
+  Widget? _sleepRow(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(showSleepProvider)) return null;
+    final active = ref.watch(activeSleepProvider);
+    final last = ref.watch(lastFinishedSleepProvider);
+    final today = SleepFormat.today(
+      ref.watch(recentSleepsProvider).value ?? const [],
+      now,
+    );
+    final forgotten = active != null && SleepFormat.looksForgotten(active, now);
+
+    final Widget button;
+    if (active == null) {
+      button = _SleepButton(
+        key: const ValueKey('sleep-start-now'),
+        icon: SleepFormat.icon,
+        label: 'Asleep now',
+        onPressed: () => startSleep(context, ref),
+      );
+    } else if (forgotten) {
+      button = _SleepButton(
+        key: const ValueKey('sleep-set-wake'),
+        icon: Icons.edit_calendar_outlined,
+        label: 'Set wake time',
+        onPressed: () => showSleepSheet(context, existing: active),
+      );
+    } else {
+      button = _SleepButton(
+        key: const ValueKey('sleep-woke-now'),
+        icon: Icons.wb_sunny_outlined,
+        label: 'Woke up',
+        onPressed: () => endSleep(context, ref, active),
+      );
+    }
+
+    // When the next sleep is likely due, once the baby has woken from one.
+    final baby = ref.watch(currentBabyProvider);
+    final wake = active != null || last?.end == null || baby == null
+        ? null
+        : ref.watch(showWakeWindowProvider)
+        ? WakeState.of(
+            awakeSince: last!.end!,
+            window: WakeWindow.forAge(baby.birthDate, now),
+            now: now,
+          )
+        : null;
+
+    return _StatusRow(
+      alert: forgotten ? DueState.overdue : null,
+      alertLabel: forgotten ? 'Still asleep? Started a long time ago' : null,
+      icon: SleepFormat.icon,
+      onLog: () => showSleepSheet(context),
+      logLabel: 'Log a past sleep',
+      label: 'Sleep',
+      headline: active != null
+          ? (forgotten ? 'Still asleep?' : 'Asleep')
+          : last != null
+          ? 'Awake'
+          : 'No sleeps yet',
+      when: active?.start ?? last?.end,
+      now: now,
+      detail: active != null
+          ? SleepFormat.kind(active, now)
+          : last != null
+          ? 'After a ${_whole(SleepFormat.length(last.duration(now)))} '
+                '${SleepFormat.kind(last, now).toLowerCase()}'
+          : null,
+      tally: today == null
+          ? null
+          : TodayTotal(
+              parts: [
+                _whole(SleepFormat.length(today.total)),
+                if (today.naps > 0)
+                  today.naps == 1 ? '1\u00a0nap' : '${today.naps}\u00a0naps',
+              ],
+            ),
+      chips: [?_wakeChip(context, wake), button],
+    );
+  }
+
+  /// "Next sleep in 25m · 2:15–3:00 PM": the usual window for the baby's
+  /// age, measured from when they woke.
+  ///
+  /// Amber once the window opens, and no further: a baby up past their
+  /// window is tired, not in danger, and red would say otherwise. Nor does
+  /// it colour the row, which stays the sleep row's own to mark.
+  Widget? _wakeChip(BuildContext context, WakeState? wake) {
+    if (wake == null) return null;
+    String clock(DateTime t) =>
+        _keep(TimeOfDay.fromDateTime(t).format(context));
+    final span = '${clock(wake.opens)}–${clock(wake.closes)}';
+    return DueChip(
+      key: const ValueKey('wake-window'),
+      // A line, as the feed row's countdown is, without the bar: there is
+      // nothing running out.
+      barBelow: true,
+      icon: SleepFormat.icon,
+      state: wake.phase == WakePhase.early ? DueState.upcoming : DueState.soon,
+      text: switch (wake.phase) {
+        WakePhase.early => dueLine(
+          'Next sleep',
+          countdownLabel(wake.opens, now: now),
+          span,
+        ),
+        WakePhase.open => dueLine(
+          'Sleep window',
+          'open now',
+          'until ${clock(wake.closes)}',
+        ),
+        WakePhase.past => dueLine(
+          'Sleep window',
+          'passed',
+          'ended ${clock(wake.closes)}',
+        ),
+      },
+    );
+  }
+
   /// What is in the fridge, and the way in to it.
   ///
   /// A row of its own rather than a button on the pump row, where it used to
@@ -636,6 +780,10 @@ class HomeStatusCard extends ConsumerWidget {
   /// (4.1 fl oz)" can still break between the two.
   static String _keep(String text) =>
       text.replaceAll(RegExp(r'(?<=\d) '), '\u00a0');
+
+  /// [text] held together on one line: "1h 25m", which [_keep] would let
+  /// break, since its space follows a letter rather than a number.
+  static String _whole(String text) => text.replaceAll(' ', '\u00a0');
 
   static String _join(String label, String details) =>
       details.isEmpty ? label : '$label · $details';
@@ -1483,6 +1631,39 @@ void logFeed(BuildContext context, WidgetRef ref) {
     context,
     type: ref.read(bottleShortcutProvider) ? FeedingType.bottle : null,
   );
+}
+
+/// The sleep row's one-tap start or stop, only as wide as its words, as the
+/// fridge row's up-next button is.
+class _SleepButton extends StatelessWidget {
+  const _SleepButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton.tonalIcon(
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+          ),
+          onPressed: onPressed,
+          icon: Icon(icon, size: 18),
+          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ),
+    );
+  }
 }
 
 /// A row's icon as its log button: the same picture, filled and pressable,

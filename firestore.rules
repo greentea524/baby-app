@@ -13,6 +13,7 @@ rules_version = '2';
 //   babies/{babyId}/pumps/{eventId}
 //   babies/{babyId}/bottles/{eventId}   (bottles in the fridge)
 //   babies/{babyId}/appointments/{eventId}
+//   babies/{babyId}/sleeps/{eventId}
 //   babies/{babyId}/invites/{email}       (pending caregiver invitations)
 //
 // A caregiver may touch a baby (and its subcollections) only if their uid is
@@ -459,6 +460,24 @@ service cloud.firestore {
             && d.intervalMinutes is int
             && d.intervalMinutes >= 30 && d.intervalMinutes <= 720
             && moment(d.get('autoUntil', null));
+        }
+      }
+
+      // Sleeps: when the baby fell asleep, and when they woke — `end` null
+      // while they are still asleep, which is how every caregiver's device
+      // shows the same running timer. Waking has to come after falling
+      // asleep; a stop is an update that sets only `end`.
+      match /sleeps/{docId} {
+        allow read, delete: if isMember(babyId);
+        allow create: if isMember(babyId) && authored() && sleepShape();
+        allow update: if isMember(babyId) && reauthored() && sleepShape();
+
+        function sleepShape() {
+          let d = request.resource.data;
+          return d.start is timestamp
+            && (d.get('end', null) == null
+                || (d.end is timestamp && d.end > d.start))
+            && text(d.get('notes', null));
         }
       }
 

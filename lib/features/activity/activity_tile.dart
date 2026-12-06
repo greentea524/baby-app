@@ -18,6 +18,8 @@ import '../medication/medication_format.dart';
 import '../medication/medication_quick_log.dart';
 import '../pumping/pumping_format.dart';
 import '../pumping/pumping_quick_log.dart';
+import '../sleep/sleep_format.dart';
+import '../sleep/sleep_quick_log.dart';
 
 /// How an [ActivityTile] labels when something happened.
 enum ActivityTimeDisplay {
@@ -128,6 +130,23 @@ class ActivityTile extends ConsumerWidget {
         onTap: () => showMedicationQuickLog(context, existing: event),
         onDelete: () async =>
             ref.read(medicationRepositoryProvider)?.delete(event.id),
+      ),
+      SleepEntry(:final event) => EventTile(
+        key: ValueKey('sleep_${event.id}'),
+        icon: SleepFormat.icon,
+        title: SleepFormat.title(event, now ?? DateTime.now()),
+        subtitle: SleepFormat.details(
+          event,
+          now ?? DateTime.now(),
+          clock: (t) => TimeOfDay.fromDateTime(t).format(context),
+        ),
+        trailing: trailing,
+        trailingDetail: trailingDetail,
+        confirmTitle: 'Delete sleep?',
+        deletedMessage: 'Sleep deleted',
+        onTap: () => showSleepSheet(context, existing: event),
+        onDelete: () async =>
+            ref.read(sleepRepositoryProvider)?.delete(event.id),
       ),
       StayEntry(:final stay, :final pickUp) => _stayTile(
         context,

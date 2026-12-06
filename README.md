@@ -49,6 +49,7 @@ babies/{babyId}/growth/{id}
 babies/{babyId}/bottles/{id}     what is in the fridge now
 babies/{babyId}/appointments/{id}
 babies/{babyId}/checks/{id}      daily checklist ticks
+babies/{babyId}/sleeps/{id}      sleeps; `end` null while still asleep
 babies/{babyId}/invites/{email}
 ```
 

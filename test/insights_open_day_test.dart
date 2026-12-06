@@ -48,6 +48,7 @@ void main() {
     feedings: feeds,
     diapers: const [],
     pumps: const [],
+    sleeps: const [],
   );
 
   Future<ProviderContainer> pumpInsights(WidgetTester tester) async {
