@@ -13,6 +13,8 @@ import 'package:baby_app/features/fridge/bottle_gauge.dart';
 import 'package:baby_app/features/fridge/fridge_button.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
 
+import 'support/row_alert.dart';
+
 /// The fridge row on the Home status card: what is in it, and the
 /// way in. Its own row rather than a button on the pump row, where it was.
 void main() {
@@ -61,14 +63,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The colour of the dot beside the row's label, or null for none. The
+  /// The warning colour of the row (its tint), or null for none. The
   /// only row in these fixtures that can have one.
-  Color? dot(WidgetTester tester) {
-    final found = find.byKey(const ValueKey('alert-dot'));
-    if (found.evaluate().isEmpty) return null;
-    final box = tester.widget<Container>(found).decoration! as BoxDecoration;
-    return box.color;
-  }
+  Color? dot(WidgetTester tester) => rowAlertInk(tester, find.text('FRIDGE'));
 
   testWidgets('says how many and how much, with the way in', (tester) async {
     await pumpCard(tester, bottles: [bottle('a', 5, 90), bottle('b', 2, 60)]);

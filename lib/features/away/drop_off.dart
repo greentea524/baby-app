@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format/volume_entry.dart';
-import '../../core/layout/app_bar_room.dart';
 import '../../core/format/volume_format.dart';
 import '../../core/format/unit_system.dart';
 import '../../core/theme/theme_mode_provider.dart';
@@ -261,38 +260,6 @@ class _FirstAutoFeed extends ConsumerWidget {
         const SizedBox(width: 8),
         Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
       ],
-    );
-  }
-}
-
-/// The way into [showDropOffSheet], for Home's header. Nothing while the
-/// baby is already away: the banner has the pick-up then.
-class DropOffButton extends ConsumerWidget {
-  const DropOffButton({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(activeStayProvider) != null) return const SizedBox.shrink();
-    // Exactly what the header set aside for it, scaled down to fit at a
-    // large text size rather than taking room from the baby's name.
-    return SizedBox(
-      width: AppBarRoom.dropOffWidth,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: FilledButton.tonalIcon(
-            key: const ValueKey('drop-off'),
-            style: FilledButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-            ),
-            onPressed: () => showDropOffSheet(context),
-            icon: const Icon(awayIcon, size: 16),
-            label: const Text('Drop off'),
-          ),
-        ),
-      ),
     );
   }
 }
