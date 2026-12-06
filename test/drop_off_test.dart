@@ -12,10 +12,11 @@ import 'package:baby_app/data/models/feeding_event.dart';
 import 'package:baby_app/data/models/milk_kind.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
 import 'package:baby_app/features/common/banded_track.dart';
-import 'package:baby_app/features/home/baby_switcher.dart';
 import 'package:baby_app/features/home/home_screen.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
 import 'package:baby_app/features/home/nursery_screen.dart';
+
+import 'support/row_alert.dart';
 
 /// Dropping the baby off with someone else, and picking them up.
 void main() {
@@ -95,19 +96,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The colour of the dot beside a Home row's label, or null.
-  Color? dot(WidgetTester tester, String label) {
-    final found = find.descendant(
-      of: find
-          .ancestor(
-            of: find.textContaining(RegExp('^$label( #\\d+)?\$')),
-            matching: find.byType(Row),
-          )
-          .first,
-      matching: find.byKey(const ValueKey('alert-dot')),
-    );
-    if (found.evaluate().isEmpty) return null;
-    return (tester.widget<Container>(found).decoration! as BoxDecoration).color;
+  /// The warning colour of a Home row (its tint), or null.
+  Color? dot(WidgetTester tester, String label) => rowAlertInk(
+    tester,
+    find.textContaining(RegExp('^$label([ \u00a0]#\\d+)?\$')),
+  );
+
+  Future<void> openMore(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('home-more-menu')));
+    await tester.pumpAndSettle();
   }
 
   group('at home', () {
@@ -115,21 +112,28 @@ void main() {
       tester,
     ) async {
       await pumpHome(tester);
+      expect(find.byKey(const ValueKey('away-banner')), findsNothing);
+      // In the ⋮ menu, not a button of its own: a row under the bar cost
+      // every visit a strip of the screen for something done weekly.
+      expect(find.text('Drop off'), findsNothing);
+      await openMore(tester);
       expect(find.byKey(const ValueKey('drop-off')), findsOneWidget);
       expect(find.text('Drop off'), findsOneWidget);
-      expect(find.byKey(const ValueKey('away-banner')), findsNothing);
-      // In the row under the bar, not beside the name: the bar was too
-      // crowded for it.
-      expect(
-        tester.getRect(find.byKey(const ValueKey('drop-off'))).top,
-        greaterThanOrEqualTo(tester.getRect(find.byType(BabySwitcher)).bottom),
-      );
+    });
+
+    testWidgets('with no appointment, there is no row under the bar', (
+      tester,
+    ) async {
+      await pumpHome(tester);
+      final bar = tester.widget<AppBar>(find.byType(AppBar));
+      expect(bar.bottom, isNull);
     });
 
     testWidgets('the drop-off form starts from the usual bottle', (
       tester,
     ) async {
       await pumpHome(tester);
+      await openMore(tester);
       await tester.tap(find.byKey(const ValueKey('drop-off')));
       await tester.pumpAndSettle();
 
@@ -150,6 +154,7 @@ void main() {
       tester,
     ) async {
       await pumpHome(tester);
+      await openMore(tester);
       await tester.tap(find.byKey(const ValueKey('drop-off')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Log feeds automatically'));
@@ -181,6 +186,7 @@ void main() {
       );
       expect(find.byKey(const ValueKey('picked-up')), findsOneWidget);
       // The drop-off has done its job.
+      await openMore(tester);
       expect(find.byKey(const ValueKey('drop-off')), findsNothing);
     });
 
@@ -252,6 +258,7 @@ void main() {
       expect(find.textContaining('away 5h'), findsOneWidget);
       // Picked up: no banner, and the drop-off is back.
       expect(find.byKey(const ValueKey('away-banner')), findsNothing);
+      await openMore(tester);
       expect(find.byKey(const ValueKey('drop-off')), findsOneWidget);
     });
 

@@ -98,8 +98,8 @@ class HomeStatusCard extends ConsumerWidget {
         },
     ];
 
-    // A row that is coming due or overdue is coloured behind it, not only
-    // in the dot by its label: amber as a feed or pump nears its time, a
+    // A row that is coming due or overdue is coloured behind it: amber as
+    // a feed or pump nears its time, a
     // change reaches two hours or a bottle two days; red once it is past.
     // Seen from across the room rather than read.
     final surface =
@@ -235,8 +235,8 @@ class HomeStatusCard extends ConsumerWidget {
     }
 
     return _StatusRow(
-      // The chip says it in words; the dot says it beside the label, where
-      // a glance down the card finds it before reading anything.
+      // The chip says it in words; the row's tint says it before anything
+      // is read.
       alert: state,
       icon: last == null ? Icons.child_care : FeedingFormat.typeIcon(last.type),
       onLog: () => logFeed(context, ref),
@@ -259,6 +259,7 @@ class HomeStatusCard extends ConsumerWidget {
       // "Breast milk · 120 ml" — rather than on a line of its own under
       // it: the volume already says it was a bottle, and the line was
       // most of the row's height.
+      empty: last == null,
       headline: last == null
           ? 'No feeds yet'
           : _join(
@@ -346,7 +347,7 @@ class HomeStatusCard extends ConsumerWidget {
     final notes = last?.notes?.trim() ?? '';
     return _StatusRow(
       // Its own clock, escalating like the feed row above it: amber at two
-      // hours since the last change, red at three. The dot is all that says
+      // hours since the last change, red at three. The tint is all that says
       // so on this row, so it is said to a screen reader too.
       alert: state,
       alertLabel: switch (state) {
@@ -371,6 +372,7 @@ class HomeStatusCard extends ConsumerWidget {
                 now,
               ),
             ),
+      empty: last == null,
       headline: last == null ? 'No changes yet' : DiaperFormat.summary(last),
       when: last?.time,
       now: now,
@@ -398,7 +400,7 @@ class HomeStatusCard extends ConsumerWidget {
   /// is off until it is). Without one the row is what it was before — when
   /// the last session was, and no colour — because there is nothing to be
   /// late for. With one it escalates exactly like the feeding row, chip and
-  /// dot together, since a caregiver who set a cadence did so to be told
+  /// tint together, since a caregiver who set a cadence did so to be told
   /// when it has slipped.
   Widget? _pumpRow(BuildContext context, WidgetRef ref) {
     if (!ref.watch(showPumpingActionProvider)) return null;
@@ -459,6 +461,7 @@ class HomeStatusCard extends ConsumerWidget {
                 now,
               ),
             ),
+      empty: last == null,
       headline: last == null
           ? 'No sessions yet'
           : switch ([
@@ -550,6 +553,7 @@ class HomeStatusCard extends ConsumerWidget {
       onLog: () => showSleepSheet(context),
       logLabel: 'Log a past sleep',
       label: 'Sleep',
+      empty: active == null && last == null,
       headline: active != null
           ? (forgotten ? 'Still asleep?' : 'Asleep')
           : last != null
@@ -676,6 +680,7 @@ class HomeStatusCard extends ConsumerWidget {
       ),
       logLabel: 'Add a bottle to the fridge',
       label: 'Fridge',
+      empty: shelf.isEmpty,
       headline: switch (shelf.length) {
         0 => 'Empty',
         final n => _join(
@@ -1160,6 +1165,7 @@ class _StatusRow extends StatelessWidget {
     this.onLog,
     this.logLabel,
     this.badge,
+    this.empty = false,
   });
 
   /// Where the text starts: the padding, the icon, and the gap after it.
@@ -1191,13 +1197,11 @@ class _StatusRow extends StatelessWidget {
   /// What happens next, each across the row's full width under the text.
   final List<Widget> chips;
 
-  /// Whether this row is asking for something: a dot beside its label,
-  /// amber when it soon will be and red once it is.
+  /// Whether this row is asking for something: the card tints the row
+  /// amber when it soon will be, red once it is, purple well past it.
   ///
-  /// A dot rather than colouring the whole row, as it used to. A tinted band
-  /// said the same thing, but it also put every word on the row onto a
-  /// coloured ground, and two or three tinted rows on one card made it hard
-  /// to see where one stopped. The dot sits where the eye lands first.
+  /// It once carried a dot beside the label as well; see [_Eyebrow] for why
+  /// that went.
   final DueState? alert;
 
   /// What [alert] means, for a screen reader — given only where nothing
@@ -1222,9 +1226,20 @@ class _StatusRow extends StatelessWidget {
   /// like it would.
   final Widget? badge;
 
+  /// Nothing logged yet: "No sessions yet". Drawn as one quiet line, the
+  /// label and [headline] side by side in muted type, with its log icon and
+  /// anything it offers (a button, the fridge's way in) kept.
+  ///
+  /// A row with nothing in it used to stand as tall and as bold as one with
+  /// a reading, so a new household's card was mostly the words "yet" and
+  /// "Empty" in a large face, and the rows that did say something had to be
+  /// found among them.
+  final bool empty;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (empty) return _buildEmpty(context, theme);
     final at = when;
     final trailing = [?picture];
 
@@ -1288,9 +1303,91 @@ class _StatusRow extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildEmpty(BuildContext context, ThemeData theme) {
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final line = Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            label: '$label. $headline',
+            excludeSemantics: true,
+            // Side by side where they fit; the headline under the label
+            // where they do not, at a large text size on a small phone.
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  label.toUpperCase(),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: muted,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.1,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  headline,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (badge case final b?) ...[const SizedBox(width: 8), b],
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          switch (onLog) {
+            final log? => _LogIcon(
+              icon: icon,
+              label: logLabel ?? 'Log',
+              onPressed: log,
+            ),
+            null => CircleAvatar(
+              radius: 24,
+              backgroundColor: theme.colorScheme.primaryContainer,
+              child: Icon(icon, color: theme.colorScheme.onPrimaryContainer),
+            ),
+          },
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Level with the icon's middle, and free to grow past it at
+                // a large text size rather than overflow.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: line,
+                ),
+                ...chips,
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-/// A row's label, small and in capitals, with its [alert] dot in front.
+/// A row's label, small and in capitals.
+///
+/// It used to carry a coloured dot in front whenever the row was warning.
+/// The row is tinted in exactly those states, though, so the dot said again
+/// what the whole row already said, and on an overdue feed it was one of
+/// four signals at once (tint, dot, chip text, bar). The tint and the words
+/// stay; the dot went. What it told a screen reader, [alertLabel], is now
+/// spoken with the label.
 class _Eyebrow extends StatelessWidget {
   const _Eyebrow({
     required this.label,
@@ -1307,34 +1404,18 @@ class _Eyebrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final inks = warningInks(context);
-    final dot = switch (alert) {
-      DueState.late => inks.late,
-      DueState.overdue => inks.overdue,
-      DueState.soon => inks.soon,
+    final warning = switch (alert) {
+      DueState.soon || DueState.overdue || DueState.late => alertLabel,
       _ => null,
     };
 
     return Row(
       children: [
-        if (dot != null) ...[
-          Semantics(
-            label: alertLabel,
-            excludeSemantics: true,
-            child: Container(
-              key: const ValueKey('alert-dot'),
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-            ),
-          ),
-          const SizedBox(width: 6),
-        ],
         // Taking the rest of the line, so a badge after it sits at the
         // row's right edge, over the times.
         Expanded(
           child: Semantics(
-            label: label,
+            label: warning == null ? label : '$label. $warning',
             excludeSemantics: true,
             child: Text(
               // Spelt out in capitals rather than by a text transform, so

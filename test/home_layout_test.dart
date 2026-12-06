@@ -23,22 +23,17 @@ import 'package:baby_app/features/home/baby_switcher.dart';
 import 'package:baby_app/features/home/home_screen.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
 
+import 'support/row_alert.dart';
+
 /// Home has to survive a small screen at a large text size (#—).
 ///
 /// Everything above the recent list used to be fixed height, with the list
 /// taking whatever remained. Nothing scrolled at the page level, so once the
 /// fixed part grew past the viewport there was nowhere for it to go.
-/// The colour of the dot beside a status row's [label], or null when there
+/// The warning colour of a status row's [label] (its tint), or null when there
 /// is none.
-Color? alertDot(WidgetTester tester, String label) {
-  final found = find.descendant(
-    of: find.ancestor(of: rowLabel(label), matching: find.byType(Row)).first,
-    matching: find.byKey(const ValueKey('alert-dot')),
-  );
-  if (found.evaluate().isEmpty) return null;
-  final box = tester.widget<Container>(found).decoration! as BoxDecoration;
-  return box.color;
-}
+Color? alertDot(WidgetTester tester, String label) =>
+    rowAlertInk(tester, rowLabel(label));
 
 /// A Home row coloured for [state].
 Finder markedRow(DueState state) =>

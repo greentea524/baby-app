@@ -14,6 +14,8 @@ import 'package:baby_app/features/common/detail_pill.dart';
 import 'package:baby_app/features/fridge/fridge_button.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
 
+import 'support/row_alert.dart';
+
 /// The pump row on the Home status card, and its countdown.
 ///
 /// Opt-in, like the solids row above it, and that is the part worth pinning:
@@ -162,18 +164,9 @@ void main() {
       ),
     ];
 
-    /// The colour of the dot beside [label], or null when there is none.
-    Color? dot(WidgetTester tester, String label) {
-      final found = find.descendant(
-        of: find
-            .ancestor(of: rowLabel(label), matching: find.byType(Row))
-            .first,
-        matching: find.byKey(const ValueKey('alert-dot')),
-      );
-      if (found.evaluate().isEmpty) return null;
-      final box = tester.widget<Container>(found).decoration! as BoxDecoration;
-      return box.color;
-    }
+    /// The warning colour of [label]'s row (its tint), or null.
+    Color? dot(WidgetTester tester, String label) =>
+        rowAlertInk(tester, rowLabel(label));
 
     testWidgets('says when the next one is due', (tester) async {
       await pumpCard(

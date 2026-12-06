@@ -32,7 +32,7 @@ import '../away/drop_off.dart';
 import 'recent_activity_list.dart';
 import 'today_summary.dart';
 
-enum _HomeMenuAction { logMedicine }
+enum _HomeMenuAction { dropOff, logMedicine }
 
 /// Home dashboard: last-fed / last-changed indicators, quick-log entry
 /// points for feeds (KAN-130) and diapers (KAN-131), and recent activity.
@@ -114,10 +114,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // rather than a row of the status card, so a course that has ended
     // leaves nothing behind once the button goes.
     final medicine = baby != null && watchMedicineButtonShown(ref, now);
-    // The drop-off and the next appointment go in a row of their own under
-    // the bar: with the name, the medicine button and the clock, the bar
-    // was too crowded for them as well. The drop-off only while the baby is
-    // at home — away, the banner over the status card has the pick-up.
+    // The drop-off is in the ⋮ menu, and only while the baby is at home —
+    // away, the banner over the status card has the pick-up. It used to be
+    // a button in a row of its own under the bar, which cost every visit a
+    // strip of the screen for something done once or twice a week.
     final dropOff = baby != null && ref.watch(activeStayProvider) == null;
     final appointment =
         baby != null &&
@@ -195,12 +195,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               tooltip: 'More',
               onSelected: (action) {
                 switch (action) {
+                  case _HomeMenuAction.dropOff:
+                    showDropOffSheet(context);
                   case _HomeMenuAction.logMedicine:
                     showMedicationQuickLog(context);
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
+              itemBuilder: (_) => [
+                if (dropOff)
+                  const PopupMenuItem(
+                    key: ValueKey('drop-off'),
+                    value: _HomeMenuAction.dropOff,
+                    child: Row(
+                      children: [
+                        Icon(awayIcon, size: 20),
+                        SizedBox(width: 12),
+                        Text('Drop off'),
+                      ],
+                    ),
+                  ),
+                const PopupMenuItem(
                   value: _HomeMenuAction.logMedicine,
                   child: Row(
                     children: [
@@ -213,13 +227,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               ],
             ),
         ],
-        // The next visit lives in the corner rather than in the status card:
-        // it is the one thing on Home you cannot act on today, so it wants to
-        // be visible without taking a row from the things you can.
-        bottom: dropOff || appointment
+        // The next visit lives in a row under the bar rather than in the
+        // status card: it is the one thing on Home you cannot act on today,
+        // so it wants to be visible without taking a row from the things you
+        // can. No appointment, no row.
+        bottom: appointment
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(_HomeActions.height),
-                child: _HomeActions(now: now, dropOff: dropOff),
+                child: _HomeActions(now: now),
               )
             : null,
       ),
@@ -278,12 +293,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 }
 
-/// The row under Home's bar: the next appointment, and the drop-off.
+/// The row under Home's bar: the next appointment.
 class _HomeActions extends StatelessWidget {
-  const _HomeActions({required this.now, required this.dropOff});
+  const _HomeActions({required this.now});
 
   final DateTime now;
-  final bool dropOff;
 
   static const double height = 48;
 
@@ -296,12 +310,8 @@ class _HomeActions extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, c) => Row(
             children: [
-              NextAppointmentButton(
-                now: now,
-                maxWidth: c.maxWidth - (dropOff ? AppBarRoom.dropOffWidth : 0),
-              ),
+              NextAppointmentButton(now: now, maxWidth: c.maxWidth),
               const Spacer(),
-              if (dropOff) const DropOffButton(),
             ],
           ),
         ),
