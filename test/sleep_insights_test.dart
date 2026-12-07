@@ -396,22 +396,37 @@ void main() {
       tester,
     ) async {
       await pumpInsights(tester, weekOfSleep);
-      expect(find.text('Sleep per day'), findsOneWidget);
-      expect(find.text('Longest night stretch'), findsNothing);
+      // The overview's figures.
       expect(find.text('Sleep / day'), findsOneWidget);
       expect(find.text('Longest sleep'), findsOneWidget);
       expect(find.text('Best night'), findsNothing);
+      // The sleep tab's charts.
+      await tester.tap(find.byKey(const ValueKey('topic-sleep')));
+      await tester.pumpAndSettle();
+      expect(find.text('Sleep per day'), findsOneWidget);
       // And under it, when in the day they slept (phase 3).
       expect(find.byKey(const ValueKey('sleep-pattern')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('topic-feeds')));
+      await tester.pumpAndSettle();
+      expect(find.text('Longest night stretch'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('without sleep: just as it was', (tester) async {
       await pumpInsights(tester, const []);
+      expect(find.text('Sleep / day'), findsNothing);
+      // No sleep tab; the stand-in is with the feeds it is measured from.
+      expect(find.byKey(const ValueKey('topic-sleep')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('topic-feeds')));
+      await tester.pumpAndSettle();
       expect(find.text('Sleep per day'), findsNothing);
       expect(find.byKey(const ValueKey('sleep-pattern')), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('Longest night stretch'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('Longest night stretch'), findsOneWidget);
-      expect(find.text('Sleep / day'), findsNothing);
     });
 
     testWidgets('the table has a sleep column, and the overview its rows', (

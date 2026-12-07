@@ -24,9 +24,16 @@ class DiaperMixBar extends StatelessWidget {
     required this.mix,
     required this.lastWithPoop,
     required this.now,
+    this.days = 1,
   });
 
   final DiaperMix mix;
+
+  /// How many days [mix] covers: today alone, or a week or a month on
+  /// Insights' Diapers tab, where "today" would be the wrong word.
+  final int days;
+
+  String get _when => days == 1 ? 'today' : 'over these $days days';
 
   /// The most recent diaper with something in it, from any day — null if
   /// there has never been one.
@@ -127,17 +134,19 @@ class DiaperMixBar extends StatelessWidget {
   String _pooLine() {
     if (mix.withPoop > 0) {
       final n = mix.withPoop;
-      return '$n dirty diaper${n == 1 ? '' : 's'} today.';
+      final line = '$n dirty diaper${n == 1 ? '' : 's'} $_when';
+      if (days == 1) return '$line.';
+      return '$line, ${(n / days).toStringAsFixed(1)} a day.';
     }
     final last = lastWithPoop;
     if (last == null) return 'No dirty diaper logged yet.';
-    return 'None yet today — the last was '
+    return '${days == 1 ? 'None yet today' : 'None $_when'} — the last was '
         '${TimelineFormat.interval(now.difference(last.time).inMinutes)} ago.';
   }
 
   String _summary() {
-    if (mix.total == 0) return 'Diapers today. None logged.';
-    return 'Diapers today. ${mix.total} in total, '
+    if (mix.total == 0) return 'Diapers $_when. None logged.';
+    return 'Diapers $_when. ${mix.total} in total, '
         '${mix.wet} wet, ${mix.dirty} dirty, ${mix.both} both.';
   }
 }

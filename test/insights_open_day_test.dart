@@ -79,6 +79,16 @@ void main() {
     return container;
   }
 
+  /// Opens a topic's tab: the charts are under their topic now.
+  Future<void> openTopic(WidgetTester tester, String name) async {
+    final tab = find.byKey(ValueKey('topic-$name'));
+    // Large text scrolls the tabs; the ones past the edge are scrolled to.
+    await tester.ensureVisible(tab);
+    await tester.pumpAndSettle();
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+  }
+
   /// Taps a bar of [chart] — which one does not matter, only that the day
   /// opened is the day captioned.
   Future<void> tapABar(WidgetTester tester, Finder chart) async {
@@ -108,6 +118,7 @@ void main() {
   testWidgets('a per-day bar opens the day it captions', (tester) async {
     final container = await pumpInsights(tester);
     expect(container.read(selectedDayProvider), today);
+    await openTopic(tester, 'feeds');
 
     await tapABar(tester, find.byType(TrendChart).first);
     expect(find.text('Open this day'), findsOneWidget);
@@ -129,6 +140,7 @@ void main() {
     // "Feeds by hour of day" stacks the whole range into 24 columns. No
     // single day sits behind a bar, so there is nothing to open.
     await pumpInsights(tester);
+    await openTopic(tester, 'feeds');
 
     final byHour = find.ancestor(
       of: find.text('All 7 days stacked together'),
@@ -154,7 +166,7 @@ void main() {
     await pumpInsights(tester);
     Rect tileOf(String label) => tester.getRect(
       find
-          .ancestor(of: find.text(label), matching: find.byType(Container))
+          .ancestor(of: find.text(label), matching: find.byType(Material))
           .first,
     );
     final a = tileOf('Feeds / day');

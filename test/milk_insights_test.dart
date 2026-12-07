@@ -284,6 +284,15 @@ void main() {
           scrollable: find.byType(Scrollable).last,
         );
 
+    Future<void> openTopic(WidgetTester tester, String name) async {
+      final tab = find.byKey(ValueKey('topic-$name'));
+      // Large text scrolls the tabs; the ones past the edge are scrolled to.
+      await tester.ensureVisible(tab);
+      await tester.pumpAndSettle();
+      await tester.tap(tab);
+      await tester.pumpAndSettle();
+    }
+
     final mixed = [
       bottle(120, MilkKind.expressed, daysAgo: 2),
       bottle(120, MilkKind.expressed, daysAgo: 1),
@@ -299,12 +308,14 @@ void main() {
     testWidgets('the week shows both, over the week', (tester) async {
       await pumpInsights(tester, feeds: mixed, pumps: pumpedWeek);
 
+      await openTopic(tester, 'feeds');
       await scrollTo(tester, find.text('Bottles by milk'));
       expect(find.text('Bottle feeds over these 7 days, by volume'), findsOne);
       expect(find.text('Breast milk 390 ml · 81%'), findsOneWidget);
       expect(find.text('Formula 90 ml · 19%'), findsOneWidget);
       expect(find.text('Breast milk was 81% of bottles.'), findsOneWidget);
 
+      await openTopic(tester, 'pumping');
       await scrollTo(tester, find.text('Pumped vs fed'));
       expect(find.text('Pumped · 430 ml'), findsOneWidget);
       expect(find.text('Fed as breast milk · 390 ml'), findsOneWidget);
@@ -313,6 +324,10 @@ void main() {
 
     testWidgets('the bottle chart is split by milk', (tester) async {
       await pumpInsights(tester, feeds: mixed, pumps: pumpedWeek);
+      await openTopic(tester, 'feeds');
+      // The feeds chart counts by default; its switch has the volume.
+      await tester.tap(find.text('Bottle'));
+      await tester.pumpAndSettle();
       await scrollTo(tester, find.text('Bottle per day (ml)'));
       final chart = tester.widget<TrendChart>(
         find.byWidgetPredicate(
@@ -347,7 +362,12 @@ void main() {
         pumps: pumpedWeek,
         pumpingShown: false,
       );
+      await openTopic(tester, 'feeds');
       await scrollTo(tester, find.text('Bottles by milk'));
+      expect(find.text('Pumped vs fed'), findsNothing);
+      // The pumping it has logged is still charted.
+      await openTopic(tester, 'pumping');
+      expect(find.text('Pumped per day (ml)'), findsOneWidget);
       expect(find.text('Pumped vs fed'), findsNothing);
     });
 
@@ -381,6 +401,7 @@ void main() {
           size: size,
           textScale: scale,
         );
+        await openTopic(tester, 'pumping');
         await scrollTo(tester, find.text('Pumped vs fed'));
         expect(tester.takeException(), isNull);
         await tester.tap(find.text('Day'), warnIfMissed: false);

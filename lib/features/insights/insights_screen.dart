@@ -5,8 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/format/unit_system.dart';
 import '../../core/router/app_router.dart';
 import '../../core/format/volume_format.dart';
-import '../../data/models/feeding_event.dart';
-import '../../data/models/sleep_event.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../checklist/checklist_insights.dart';
 import '../home/home_prefs.dart';
@@ -18,6 +16,7 @@ import 'day_view_data.dart';
 import 'diaper_mix_bar.dart';
 import 'feed_pattern_data.dart';
 import 'insights_providers.dart';
+import 'insights_topic.dart';
 import 'milk_charts.dart';
 import 'milk_mix.dart';
 import 'range_stats.dart';
@@ -42,6 +41,13 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   /// Charts or the report tables. Two ways of reading the same window, so
   /// this sits beside the range picker rather than replacing it (#30).
   bool _asTable = false;
+
+  /// The topic in view. Kept across a change of range, and put back to the
+  /// overview only when the new range has nothing for it.
+  InsightsTopic _topic = InsightsTopic.overview;
+
+  /// What the feeds chart counts, kept across a change of topic or range.
+  FeedMeasure _measure = FeedMeasure.count;
 
   @override
   Widget build(BuildContext context) {
@@ -148,10 +154,13 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                                     ],
                                   )
                                 : _Trends(
-                                    stats: data.stats,
-                                    feedings: data.feedings,
-                                    sleeps: data.sleeps,
+                                    data: data,
                                     range: _range,
+                                    topic: _topic,
+                                    onTopic: (t) => setState(() => _topic = t),
+                                    measure: _measure,
+                                    onMeasure: (m) =>
+                                        setState(() => _measure = m),
                                   ),
                           ),
                   ),
@@ -164,20 +173,25 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
 
 class _Trends extends ConsumerWidget {
   const _Trends({
-    required this.stats,
-    required this.feedings,
+    required this.data,
     required this.range,
-    this.sleeps = const [],
+    required this.topic,
+    required this.onTopic,
+    required this.measure,
+    required this.onMeasure,
   });
 
-  final RangeStats stats;
-  final List<FeedingEvent> feedings;
-  final List<SleepEvent> sleeps;
+  final InsightsData data;
   final InsightsRange range;
+  final InsightsTopic topic;
+  final ValueChanged<InsightsTopic> onTopic;
+  final FeedMeasure measure;
+  final ValueChanged<FeedMeasure> onMeasure;
+
+  RangeStats get stats => data.stats;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final units = ref.watch(unitSystemProvider);
     if (stats.isEmpty) {
       return ListView(
         children: [
@@ -196,179 +210,314 @@ class _Trends extends ConsumerWidget {
       );
     }
 
-    final labels = [for (final d in stats.days) '${d.day.month}/${d.day.day}'];
-    final nights = nightStretchMinutes(
-      days: [for (final d in stats.days) d.day],
-      feedings: feedings,
+    final topics = InsightsTopic.available(
+      stats,
+      pumpingShown: ref.watch(showPumpingActionProvider),
     );
-    final byHour = feedsByHour(feedings);
+    // The topic chosen last, if this range has anything for it.
+    final shown = topics.contains(topic) ? topic : InsightsTopic.overview;
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+    final labels = [for (final d in stats.days) '${d.day.month}/${d.day.day}'];
+    final days = [for (final d in stats.days) d.day];
+    final nights = nightStretchMinutes(days: days, feedings: data.feedings);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The week against the one before, ahead of the week's own charts
-        // (#49).
-        if (range == InsightsRange.week) const WeeklySummaryCard(),
-        _SummaryGrid(
-          stats: stats,
-          bestNightMinutes: stats.hasSleep || nights.isEmpty
-              ? null
-              : nights.reduce((a, b) => a > b ? a : b),
-        ),
-        const SizedBox(height: 8),
-        if (stats.hasSleep)
-          _ChartSection(
-            title: 'Sleep per day',
-            subtitle:
-                'Each day midnight to midnight, so a night counts on '
-                'both days it touches',
-            values: [
-              for (final d in stats.days)
-                d.stats.sleep.total.inMinutes.toDouble(),
-            ],
-            labels: labels,
-            valueFormat: (v) =>
-                SleepFormat.length(Duration(minutes: v.round())),
-            axisFormat: (v) => '${(v / 60).toStringAsFixed(0)}h',
-            days: [for (final d in stats.days) d.day],
-            segments: [
-              TrendSegment(
-                label: 'Night',
-                colour: DayColours.of(context).sleepNight,
-                values: [
-                  for (final d in stats.days)
-                    d.stats.sleep.night.inMinutes.toDouble(),
-                ],
-              ),
-              TrendSegment(
-                label: 'Naps',
-                colour: DayColours.of(context).sleep,
-                values: [
-                  for (final d in stats.days)
-                    d.stats.sleep.naps.inMinutes.toDouble(),
-                ],
-              ),
-            ],
-          ),
-        if (stats.hasSleep)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'When they slept',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                Text(
-                  'One row a day, midnight to midnight. Tap a day to open it',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SleepPatternChart(
-                  key: const ValueKey('sleep-pattern'),
-                  days: [for (final d in stats.days) d.day],
-                  sleeps: sleeps,
-                  now: DateTime.now(),
-                  onOpenDay: (day) {
-                    ref.read(selectedDayProvider.notifier).setDay(day);
-                    context.push(AppRoutes.timeline);
+        _TopicTabs(topics: topics, selected: shown, onSelected: onTopic),
+        Expanded(
+          child: ListView(
+            // Each topic keeps its own place: carried over, a tab would open
+            // partway down a list it is not.
+            key: PageStorageKey('insights-${shown.name}'),
+            padding: const EdgeInsets.only(bottom: 24),
+            children: switch (shown) {
+              InsightsTopic.overview => [
+                const SizedBox(height: 12),
+                // The week against the one before, ahead of the week's
+                // figures (#49).
+                if (range == InsightsRange.week) const WeeklySummaryCard(),
+                _SummaryGrid(
+                  stats: stats,
+                  bestNightMinutes: stats.hasSleep || nights.isEmpty
+                      ? null
+                      : nights.reduce((a, b) => a > b ? a : b),
+                  onOpen: (t) {
+                    if (topics.contains(t)) onTopic(t);
                   },
                 ),
+                _ChecklistSection(days: range.days),
+              ],
+              InsightsTopic.sleep => _sleep(context, ref, labels, days),
+              InsightsTopic.feeds => _feeds(context, ref, labels, days, nights),
+              InsightsTopic.diapers => _diapers(ref, labels, days),
+              InsightsTopic.pumping => _pumping(ref, labels, days),
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _sleep(
+    BuildContext context,
+    WidgetRef ref,
+    List<String> labels,
+    List<DateTime> days,
+  ) => [
+    _ChartSection(
+      title: 'Sleep per day',
+      subtitle:
+          'Each day midnight to midnight, so a night counts on '
+          'both days it touches',
+      values: [
+        for (final d in stats.days) d.stats.sleep.total.inMinutes.toDouble(),
+      ],
+      labels: labels,
+      valueFormat: (v) => SleepFormat.length(Duration(minutes: v.round())),
+      axisFormat: (v) => '${(v / 60).toStringAsFixed(0)}h',
+      days: days,
+      segments: [
+        TrendSegment(
+          label: 'Night',
+          colour: DayColours.of(context).sleepNight,
+          values: [
+            for (final d in stats.days)
+              d.stats.sleep.night.inMinutes.toDouble(),
+          ],
+        ),
+        TrendSegment(
+          label: 'Naps',
+          colour: DayColours.of(context).sleep,
+          values: [
+            for (final d in stats.days) d.stats.sleep.naps.inMinutes.toDouble(),
+          ],
+        ),
+      ],
+    ),
+    _DaySection(
+      title: 'When they slept',
+      subtitle: 'One row a day, midnight to midnight. Tap a day to open it',
+      child: SleepPatternChart(
+        key: const ValueKey('sleep-pattern'),
+        days: days,
+        sleeps: data.sleeps,
+        now: DateTime.now(),
+        onOpenDay: (day) {
+          ref.read(selectedDayProvider.notifier).setDay(day);
+          context.push(AppRoutes.timeline);
+        },
+      ),
+    ),
+  ];
+
+  List<Widget> _feeds(
+    BuildContext context,
+    WidgetRef ref,
+    List<String> labels,
+    List<DateTime> days,
+    List<int> nights,
+  ) {
+    final units = ref.watch(unitSystemProvider);
+    final measures = FeedMeasure.available(stats);
+    final shown = measures.contains(measure) ? measure : FeedMeasure.count;
+    final byHour = feedsByHour(data.feedings);
+
+    final chart = switch (shown) {
+      FeedMeasure.count => _ChartSection(
+        title: 'Feeds per day',
+        values: [for (final d in stats.days) d.stats.feedCount.toDouble()],
+        labels: labels,
+        days: days,
+      ),
+      FeedMeasure.bottle => _ChartSection(
+        title: units.isMetric
+            ? 'Bottle per day (ml)'
+            : 'Bottle per day (ml · fl oz)',
+        values: [for (final d in stats.days) d.stats.bottleMl],
+        labels: labels,
+        secondaryFormat: units.isMetric ? null : formatFlOz,
+        days: days,
+        // Split by milk, so a move from breast milk to formula, or on to
+        // whole milk, shows as the colours changing up the bars.
+        segments: [
+          for (final k in milkOrder)
+            TrendSegment(
+              label: milkLabel(k),
+              colour: DayColours.of(
+                context,
+              ).milk(k, Theme.of(context).colorScheme),
+              values: [
+                for (final d in stats.days) d.stats.bottleMlByMilk[k] ?? 0,
               ],
             ),
-          ),
-        if (stats.totalFeeds > 0) ...[
-          // The gap between night feeds was the nearest thing to sleep the
-          // app had. Once sleep itself is logged the chart above answers the
-          // question directly, and two charts of almost the same thing is
-          // one too many.
-          if (!stats.hasSleep)
-            _ChartSection(
-              title: 'Longest night stretch',
-              subtitle:
-                  'Between milk feeds, '
-                  '${hourLabel(nightStartHour)}–${hourLabel(nightEndHour)}',
-              values: [for (final m in nights) m.toDouble()],
-              labels: labels,
-              valueFormat: (v) => TimelineFormat.interval(v.round()),
-              // "13h 12m" does not fit the axis gutter; the caption still
-              // spells the tapped night out in full.
-              axisFormat: (v) => '${(v / 60).toStringAsFixed(1)}h',
-              days: [for (final d in stats.days) d.day],
+        ],
+      ),
+      FeedMeasure.breast => _ChartSection(
+        title: 'Breastfeeding per day (min)',
+        values: [for (final d in stats.days) d.stats.breastMinutes.toDouble()],
+        labels: labels,
+        days: days,
+      ),
+    };
+
+    return [
+      // Count, bottle volume or minutes at the breast: the same days three
+      // ways, which were three charts one under another.
+      if (measures.length > 1)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SegmentedButton<FeedMeasure>(
+              key: const ValueKey('feed-measure'),
+              style: const ButtonStyle(
+                visualDensity: VisualDensity(horizontal: -2, vertical: -2),
+              ),
+              showSelectedIcon: false,
+              segments: [
+                for (final m in measures)
+                  ButtonSegment(value: m, label: Text(m.label)),
+              ],
+              selected: {shown},
+              onSelectionChanged: (s) => onMeasure(s.first),
             ),
-          _ChartSection(
-            title: 'Feeds by hour of day',
-            subtitle: 'All ${range.days} days stacked together',
-            values: [for (final c in byHour) c.toDouble()],
-            labels: [for (var h = 0; h < 24; h++) hourLabel(h)],
           ),
-        ],
-        _ChartSection(
-          title: 'Feeds per day',
-          values: [for (final d in stats.days) d.stats.feedCount.toDouble()],
-          labels: labels,
-          days: [for (final d in stats.days) d.day],
         ),
-        _ChartSection(
-          title: 'Diapers per day',
-          values: [for (final d in stats.days) d.stats.diaperCount.toDouble()],
-          labels: labels,
-          days: [for (final d in stats.days) d.day],
+      chart,
+      if (stats.totalBottleMl > 0)
+        _MilkSections(
+          mix: MilkMix.of(stats.totalBottleMlByMilk),
+          pumpedMl: stats.totalPumpedMl,
+          scope: 'over these ${range.days} days',
+          pumped: false,
         ),
-        if (stats.totalBottleMl > 0) ...[
-          _ChartSection(
-            title: units.isMetric
-                ? 'Bottle per day (ml)'
-                : 'Bottle per day (ml · fl oz)',
-            values: [for (final d in stats.days) d.stats.bottleMl],
-            labels: labels,
-            secondaryFormat: units.isMetric ? null : formatFlOz,
-            days: [for (final d in stats.days) d.day],
-            // Split by milk, so a move from breast milk to formula, or on to
-            // whole milk, shows as the colours changing up the bars.
-            segments: [
-              for (final k in milkOrder)
-                TrendSegment(
-                  label: milkLabel(k),
-                  colour: DayColours.of(
-                    context,
-                  ).milk(k, Theme.of(context).colorScheme),
-                  values: [
-                    for (final d in stats.days) d.stats.bottleMlByMilk[k] ?? 0,
-                  ],
-                ),
+      _ChartSection(
+        title: 'Feeds by hour of day',
+        subtitle: 'All ${range.days} days stacked together',
+        values: [for (final c in byHour) c.toDouble()],
+        labels: [for (var h = 0; h < 24; h++) hourLabel(h)],
+      ),
+      // The gap between night feeds was the nearest thing to sleep the app
+      // had. Once sleep itself is logged its own tab answers the question
+      // directly, and two charts of almost the same thing is one too many.
+      if (!stats.hasSleep)
+        _ChartSection(
+          title: 'Longest night stretch',
+          subtitle:
+              'Between milk feeds, '
+              '${hourLabel(nightStartHour)}–${hourLabel(nightEndHour)}',
+          values: [for (final m in nights) m.toDouble()],
+          labels: labels,
+          valueFormat: (v) => TimelineFormat.interval(v.round()),
+          // "13h 12m" does not fit the axis gutter; the caption still spells
+          // the tapped night out in full.
+          axisFormat: (v) => '${(v / 60).toStringAsFixed(1)}h',
+          days: days,
+        ),
+    ];
+  }
+
+  List<Widget> _diapers(
+    WidgetRef ref,
+    List<String> labels,
+    List<DateTime> days,
+  ) => [
+    _ChartSection(
+      title: 'Diapers per day',
+      values: [for (final d in stats.days) d.stats.diaperCount.toDouble()],
+      labels: labels,
+      days: days,
+    ),
+    // What was in them over the range, as the day view shows for a day.
+    _DaySection(
+      title: 'What was in them',
+      child: DiaperMixBar(
+        mix: diaperMix(data.diapers),
+        lastWithPoop: lastWithPoop([
+          ...data.diapers,
+          ...ref.watch(recentDiapersProvider).value ?? const [],
+        ]),
+        now: DateTime.now(),
+        days: range.days,
+      ),
+    ),
+  ];
+
+  List<Widget> _pumping(
+    WidgetRef ref,
+    List<String> labels,
+    List<DateTime> days,
+  ) {
+    final units = ref.watch(unitSystemProvider);
+    return [
+      if (stats.totalPumpedMl > 0)
+        _ChartSection(
+          title: units.isMetric
+              ? 'Pumped per day (ml)'
+              : 'Pumped per day (ml · fl oz)',
+          values: [for (final d in stats.days) d.stats.pumpedMl],
+          labels: labels,
+          secondaryFormat: units.isMetric ? null : formatFlOz,
+          days: days,
+        ),
+      _MilkSections(
+        mix: MilkMix.of(stats.totalBottleMlByMilk),
+        pumpedMl: stats.totalPumpedMl,
+        scope: 'over these ${range.days} days',
+        byMilk: false,
+      ),
+    ];
+  }
+}
+
+/// The topics, as tabs under the range picker.
+///
+/// Scrolls sideways when there are more than fit, as at a large text size;
+/// the one selected is brought into view.
+class _TopicTabs extends StatelessWidget {
+  const _TopicTabs({
+    required this.topics,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<InsightsTopic> topics;
+  final InsightsTopic selected;
+  final ValueChanged<InsightsTopic> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      // A new controller when the set of tabs changes, as between a week
+      // with pumping and a month without.
+      key: ValueKey(topics.map((t) => t.name).join(',')),
+      length: topics.length,
+      initialIndex: topics.indexOf(selected),
+      child: Builder(
+        builder: (context) {
+          // Follows a change made from outside the tabs: a summary tile.
+          final controller = DefaultTabController.of(context);
+          final i = topics.indexOf(selected);
+          if (controller.index != i) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (controller.index != i) controller.animateTo(i);
+            });
+          }
+          return TabBar(
+            key: const ValueKey('insights-topics'),
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            onTap: (i) => onSelected(topics[i]),
+            tabs: [
+              for (final t in topics)
+                Tab(key: ValueKey('topic-${t.name}'), text: t.label),
             ],
-          ),
-          _MilkSections(
-            mix: MilkMix.of(stats.totalBottleMlByMilk),
-            pumpedMl: stats.totalPumpedMl,
-            scope: 'over these ${range.days} days',
-          ),
-        ],
-        if (stats.totalBreastMinutes > 0)
-          _ChartSection(
-            title: 'Breastfeeding per day (min)',
-            values: [
-              for (final d in stats.days) d.stats.breastMinutes.toDouble(),
-            ],
-            labels: labels,
-            days: [for (final d in stats.days) d.day],
-          ),
-        if (stats.totalPumpedMl > 0)
-          _ChartSection(
-            title: units.isMetric
-                ? 'Pumped per day (ml)'
-                : 'Pumped per day (ml · fl oz)',
-            values: [for (final d in stats.days) d.stats.pumpedMl],
-            labels: labels,
-            secondaryFormat: units.isMetric ? null : formatFlOz,
-            days: [for (final d in stats.days) d.day],
-          ),
-        _ChecklistSection(days: range.days),
-      ],
+          );
+        },
+      ),
     );
   }
 }
@@ -460,7 +609,14 @@ class _MilkSections extends ConsumerWidget {
     required this.pumpedMl,
     required this.scope,
     this.pumpNote,
+    this.byMilk = true,
+    this.pumped = true,
   });
+
+  /// Whether to show "Bottles by milk", and "Pumped vs fed": the range view
+  /// puts the first under Feeds and the second under Pumping.
+  final bool byMilk;
+  final bool pumped;
 
   final MilkMix mix;
   final double pumpedMl;
@@ -478,7 +634,7 @@ class _MilkSections extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (mix.totalMl > 0)
+        if (byMilk && mix.totalMl > 0)
           _DaySection(
             title: 'Bottles by milk',
             // Bottles only: a breastfeed has minutes and no volume, so it
@@ -486,7 +642,7 @@ class _MilkSections extends ConsumerWidget {
             subtitle: 'Bottle feeds $scope, by volume',
             child: MilkMixBar(mix: mix, units: units),
           ),
-        if (pumping && (pumpedMl > 0 || mix.breastMilkMl > 0))
+        if (pumped && pumping && (pumpedMl > 0 || mix.breastMilkMl > 0))
           _DaySection(
             title: 'Pumped vs fed',
             subtitle: pumpNote ?? 'Breast milk $scope',
@@ -553,9 +709,14 @@ class _DaySection extends StatelessWidget {
 
 /// The headline figures for the whole range.
 class _SummaryGrid extends ConsumerWidget {
-  const _SummaryGrid({required this.stats, this.bestNightMinutes});
+  const _SummaryGrid({required this.stats, this.bestNightMinutes, this.onOpen});
 
   final RangeStats stats;
+
+  /// Opens the topic a tile is about: Sleep / day the sleep charts, and so
+  /// on. Null on the day view, which has no topics, and where the tiles are
+  /// only figures.
+  final ValueChanged<InsightsTopic>? onOpen;
 
   /// The best night in the range, kept as a tile because it is the one figure
   /// people want without reading a chart.
@@ -564,20 +725,23 @@ class _SummaryGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final units = ref.watch(unitSystemProvider);
-    final tiles = <({String label, String value, String? detail})>[
+    final tiles = <_Tile>[
       (
         label: 'Feeds / day',
+        topic: InsightsTopic.feeds,
         value: stats.feedsPerDay.toStringAsFixed(1),
         detail: '${stats.totalFeeds} total',
       ),
       (
         label: 'Avg interval',
+        topic: InsightsTopic.feeds,
         value: TimelineFormat.interval(stats.avgFeedIntervalMinutes),
         detail: null,
       ),
       if (bestNightMinutes != null && bestNightMinutes! > 0)
         (
           label: 'Best night',
+          topic: InsightsTopic.feeds,
           value: TimelineFormat.interval(bestNightMinutes),
           detail: null,
         ),
@@ -587,6 +751,7 @@ class _SummaryGrid extends ConsumerWidget {
       if (!stats.sleep.isEmpty)
         (
           label: stats.days.length == 1 ? 'Sleep' : 'Sleep / day',
+          topic: InsightsTopic.sleep,
           value: SleepFormat.length(stats.sleep.perDay),
           detail: switch (stats.sleep.napsPerDay) {
             0 => null,
@@ -596,15 +761,22 @@ class _SummaryGrid extends ConsumerWidget {
           },
         ),
       if (stats.sleep.longest case final l? when l > Duration.zero)
-        (label: 'Longest sleep', value: SleepFormat.length(l), detail: null),
+        (
+          label: 'Longest sleep',
+          topic: InsightsTopic.sleep,
+          value: SleepFormat.length(l),
+          detail: null,
+        ),
       (
         label: 'Diapers / day',
+        topic: InsightsTopic.diapers,
         value: stats.diapersPerDay.toStringAsFixed(1),
         detail: '${stats.totalDiapers} total',
       ),
       if (stats.totalBottleMl > 0)
         (
           label: 'Bottle total',
+          topic: InsightsTopic.feeds,
           value: '${TimelineFormat.ml(stats.totalBottleMl)} ml',
           detail: units.isMetric
               ? null
@@ -613,12 +785,14 @@ class _SummaryGrid extends ConsumerWidget {
       if (stats.totalBreastMinutes > 0)
         (
           label: 'Breast total',
+          topic: InsightsTopic.feeds,
           value: '${stats.totalBreastMinutes} min',
           detail: null,
         ),
       if (stats.totalPumpedMl > 0)
         (
           label: 'Pumped total',
+          topic: InsightsTopic.pumping,
           value: '${TimelineFormat.ml(stats.totalPumpedMl)} ml',
           detail: units.isMetric
               ? null
@@ -627,24 +801,52 @@ class _SummaryGrid extends ConsumerWidget {
     ];
 
     final theme = Theme.of(context);
-    Widget tile(({String label, String value, String? detail}) t) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
+    Widget tile(_Tile t) {
+      final open = onOpen;
+      final body = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(t.label, style: theme.textTheme.labelSmall),
+                ),
+                // Says the tile leads somewhere, as a row's chevron does.
+                if (open != null)
+                  Icon(
+                    Icons.chevron_right,
+                    size: 16,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(t.value, style: theme.textTheme.titleMedium),
+            if (t.detail != null)
+              Text(t.detail!, style: theme.textTheme.bodySmall),
+          ],
+        ),
+      );
+      return Material(
         color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(t.label, style: theme.textTheme.labelSmall),
-          const SizedBox(height: 2),
-          Text(t.value, style: theme.textTheme.titleMedium),
-          if (t.detail != null)
-            Text(t.detail!, style: theme.textTheme.bodySmall),
-        ],
-      ),
-    );
+        clipBehavior: Clip.antiAlias,
+        child: open == null
+            ? body
+            : InkWell(
+                key: ValueKey('tile-${t.label}'),
+                onTap: () => open(t.topic),
+                child: Semantics(
+                  button: true,
+                  hint: 'Opens ${t.topic.label}',
+                  child: body,
+                ),
+              ),
+      );
+    }
 
     // A grid of equal tiles (#46): two across on a phone, three on anything
     // wider. Each row is as tall as its tallest tile, so the tiles line up
@@ -684,6 +886,14 @@ class _SummaryGrid extends ConsumerWidget {
     );
   }
 }
+
+/// A figure on the summary grid, and the topic whose charts it heads.
+typedef _Tile = ({
+  String label,
+  String value,
+  String? detail,
+  InsightsTopic topic,
+});
 
 class _ChartSection extends ConsumerWidget {
   const _ChartSection({
