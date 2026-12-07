@@ -38,15 +38,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  Future<void> _signIn({bool chooseAccount = false}) async {
+  Future<void> _signIn({bool chooseAccount = false}) => _runSignIn(
+    () => ref
+        .read(authRepositoryProvider)
+        .signInWithGoogle(chooseAccount: chooseAccount),
+  );
+
+  Future<void> _signInWithApple() =>
+      _runSignIn(() => ref.read(authRepositoryProvider).signInWithApple());
+
+  Future<void> _runSignIn(Future<void> Function() action) async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref
-          .read(authRepositoryProvider)
-          .signInWithGoogle(chooseAccount: chooseAccount);
+      await action();
       // The router redirect reacts to auth state; no manual navigation.
     } on FirebaseAuthException catch (e) {
       if (mounted) setState(() => _error = signInMessage(e));
@@ -60,6 +67,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final appleEnabled = ref.watch(appleSignInEnabledProvider);
     return Scaffold(
       body: Center(
         // Scrolls so the install banner, on a small iPhone at a large text
@@ -116,6 +124,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         : const Icon(Icons.login),
                     label: const Text('Continue with Google'),
                   ),
+                  if (appleEnabled) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      key: const ValueKey('apple-sign-in'),
+                      onPressed: _busy ? null : _signInWithApple,
+                      icon: const Icon(Icons.apple),
+                      label: const Text('Continue with Apple'),
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   // Signing out of the app ends the Firebase session, not the
                   // browser's Google one — so the button above takes the one

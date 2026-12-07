@@ -8,7 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 String signInMessage(FirebaseAuthException e) {
   switch (e.code) {
     case 'operation-not-allowed':
-      return 'Google sign-in is not enabled for this Firebase project. '
+      return 'This sign-in method is not enabled for this Firebase project. '
           'Enable it in Authentication → Sign-in method. [${e.code}]';
     case 'unauthorized-domain':
       return 'This domain is not authorized for sign-in. Add it under '

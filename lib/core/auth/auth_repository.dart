@@ -1,6 +1,26 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+/// Whether this build offers Sign in with Apple
+/// (`--dart-define=APPLE_SIGN_IN=true`).
+///
+/// Off by default until Apple Sign-In is enabled in Firebase Authentication
+/// (and configured for iOS/web). Hiding the button until then avoids offering
+/// a sign-in button that fails with `operation-not-allowed`.
+const kAppleSignInEnabled = bool.fromEnvironment('APPLE_SIGN_IN');
+
+/// Picks the matching OAuth provider for reauthentication from the
+/// providers linked to the current Firebase user.
+AuthProvider reauthProviderFor(Iterable<String> providerIds) {
+  if (providerIds.contains('apple.com') &&
+      !providerIds.contains('google.com')) {
+    return AppleAuthProvider()
+      ..addScope('email')
+      ..addScope('name');
+  }
+  return GoogleAuthProvider();
+}
+
 /// The OAuth parameters for a Google sign-in attempt.
 ///
 /// Empty by default, which is what makes the ordinary case one tap: with a
@@ -58,6 +78,18 @@ class AuthRepository {
       ..setCustomParameters(
         googleSignInParameters(chooseAccount: chooseAccount),
       );
+    await _signInWithProvider(provider);
+  }
+
+  /// Signs in with Apple via Firebase Auth's OAuth flow.
+  Future<void> signInWithApple() async {
+    final provider = AppleAuthProvider()
+      ..addScope('email')
+      ..addScope('name');
+    await _signInWithProvider(provider);
+  }
+
+  Future<void> _signInWithProvider(AuthProvider provider) async {
     if (!kIsWeb) {
       await _auth.signInWithProvider(provider);
       return;
@@ -95,7 +127,9 @@ class AuthRepository {
         message: 'Not signed in.',
       );
     }
-    final provider = GoogleAuthProvider();
+    final provider = reauthProviderFor(
+      user.providerData.map((p) => p.providerId),
+    );
     if (!kIsWeb) {
       await user.reauthenticateWithProvider(provider);
       return;

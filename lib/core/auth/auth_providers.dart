@@ -25,3 +25,9 @@ final authStateProvider = StreamProvider<User?>((ref) {
 final currentUidProvider = Provider<String?>(
   (ref) => ref.watch(authStateProvider).value?.uid,
 );
+
+/// Whether Sign in with Apple is offered on [LoginScreen].
+///
+/// Defaults to [kAppleSignInEnabled]; exposed as a provider so widget tests
+/// can verify both states.
+final appleSignInEnabledProvider = Provider<bool>((ref) => kAppleSignInEnabled);
