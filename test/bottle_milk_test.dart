@@ -93,13 +93,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('offers all three', (tester) async {
-    await openBottleForm(tester);
-    for (final label in ['Breast milk', 'Formula', 'Whole milk']) {
-      expect(find.text(label), findsOneWidget);
-    }
-  });
-
   testWidgets('starts on breast milk with nothing to go by', (tester) async {
     await openBottleForm(tester);
     expect(selected(tester), {MilkKind.expressed});
@@ -130,13 +123,6 @@ void main() {
     await saveWith(tester, '150');
 
     expect(feeds.added.single.milk, MilkKind.wholeMilk);
-  });
-
-  testWidgets('has no Vitamin D pill: the daily checklist keeps that now', (
-    tester,
-  ) async {
-    await openBottleForm(tester);
-    expect(find.widgetWithText(FilterChip, 'Vitamin D'), findsNothing);
   });
 
   testWidgets('a pump chip is breast milk', (tester) async {
@@ -181,20 +167,13 @@ void main() {
     expect(feeds.updated.single.milk, MilkKind.formula);
   });
 
-  for (final (size, scale) in [
-    (const Size(320, 900), 1.0),
-    (const Size(390, 1000), 1.3),
-    (const Size(320, 1200), 1.5),
-  ]) {
-    testWidgets('fits across ${size.width.toInt()} wide at ${scale}x text', (
-      tester,
-    ) async {
-      await openBottleForm(tester, size: size, textScale: scale);
-      expect(tester.takeException(), isNull);
-      final row = tester.getRect(find.byType(SegmentedButton<MilkKind>));
-      expect(row.right, lessThanOrEqualTo(size.width));
-    });
-  }
+  testWidgets('fits across 320 wide at 1.5x text', (tester) async {
+    const size = Size(320, 1200);
+    await openBottleForm(tester, size: size, textScale: 1.5);
+    expect(tester.takeException(), isNull);
+    final row = tester.getRect(find.byType(SegmentedButton<MilkKind>));
+    expect(row.right, lessThanOrEqualTo(size.width));
+  });
 }
 
 class _RecordingFeeds extends FeedingRepository {

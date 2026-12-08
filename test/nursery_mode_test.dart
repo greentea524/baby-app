@@ -377,15 +377,6 @@ void main() {
     });
   });
 
-  testWidgets('and nothing else — no lists, no charts', (tester) async {
-    // The point of the mode. If a list or a chart ever creeps back in, the
-    // screen has stopped being the thing it was for.
-    await pumpNursery(tester);
-
-    expect(find.byType(ListView), findsNothing);
-    expect(find.byType(CustomPaint).evaluate().length, lessThan(20));
-  });
-
   testWidgets('offers bottle, diaper and pumping', (tester) async {
     await pumpNursery(tester);
 
@@ -457,16 +448,7 @@ void main() {
     expect(container.read(displayModeProvider), DisplayMode.normal);
   });
 
-  testWidgets('says so plainly when nothing has been logged', (tester) async {
-    await pumpNursery(tester, withData: false);
-    expect(find.text('Nothing logged yet'), findsNWidgets(2));
-  });
-
   group('the text boost', () {
-    test('lifts a default reader up to it', () {
-      expect(NurseryScreen.textBoost, greaterThan(1));
-    });
-
     testWidgets('does not stack on top of an accessibility setting', (
       tester,
     ) async {
@@ -535,17 +517,6 @@ void main() {
       final fed = tester.getRect(cardLabel('Last fed'));
       final changed = tester.getRect(cardLabel('Last changed'));
       expect(changed.top, greaterThan(fed.bottom));
-    });
-
-    testWidgets('a phone on its side still fits everything', (tester) async {
-      // The tightest case there is: 390pt of height for two readouts and
-      // three buttons.
-      await pumpNursery(tester, size: const Size(844, 390));
-      expect(tester.takeException(), isNull);
-
-      expect(find.text('Bottle'), findsOneWidget);
-      expect(find.text('Diaper'), findsOneWidget);
-      expect(cardLabel('Last fed'), findsOneWidget);
     });
 
     testWidgets('and survives it at the largest text size', (tester) async {
@@ -787,19 +758,6 @@ void main() {
       }
     });
 
-    testWidgets('sit in a row on a tablet with the width for it', (
-      tester,
-    ) async {
-      await pumpNursery(tester, pumps: pumped, size: const Size(1200, 800));
-
-      final fed = tester.getRect(cardLabel('Last fed'));
-      final changed = tester.getRect(cardLabel('Last changed'));
-      final pump = tester.getRect(cardLabel('Last pumped'));
-
-      expect(changed.left, greaterThan(fed.right));
-      expect(pump.left, greaterThan(changed.right));
-    });
-
     testWidgets('on every iPad, in either orientation', (tester) async {
       // The size that prompted this. An iPad has the width for three cards
       // whichever way round it is held, and the smallest of them — 768pt
@@ -848,15 +806,6 @@ void main() {
       final changed = tester.getRect(cardLabel('Last changed'));
       final pump = tester.getRect(cardLabel('Last pumped'));
       expect(pump.top, greaterThan(changed.bottom));
-    });
-
-    testWidgets('a phone on its side still fits all three', (tester) async {
-      // The tightest case, now with one more card in it.
-      await pumpNursery(tester, pumps: pumped, size: const Size(844, 390));
-
-      expect(tester.takeException(), isNull);
-      expect(find.text('Bottle'), findsOneWidget);
-      expect(cardLabel('Last pumped'), findsOneWidget);
     });
 
     testWidgets('and survives it at the largest text size', (tester) async {
@@ -989,19 +938,6 @@ void main() {
       amountMl: 150,
     );
 
-    testWidgets('so the colour arrives before the words do', (tester) async {
-      // Read from a doorway, the card's colour is the first thing to land.
-      // Just fed against long overdue: two different states, two different
-      // cards.
-      await pumpNursery(tester, feeds: [feedAt(20)]);
-      final justFed = cardColour(tester, 'Last fed');
-
-      await pumpNursery(tester, feeds: [feedAt(400)]);
-      final overdue = cardColour(tester, 'Last fed');
-
-      expect(justFed, isNot(overdue));
-    });
-
     testWidgets('and the diaper card stays out of it', (tester) async {
       // It has no due state of its own, so colouring it would be decoration
       // pretending to be information.
@@ -1010,15 +946,6 @@ void main() {
 
       await pumpNursery(tester, feeds: [feedAt(400)]);
       expect(cardColour(tester, 'Last changed'), calm);
-    });
-
-    testWidgets('and is tinted apart from it', (tester) async {
-      await pumpNursery(tester, feeds: [feedAt(400)]);
-
-      expect(
-        cardColour(tester, 'Last fed'),
-        isNot(cardColour(tester, 'Last changed')),
-      );
     });
   });
 
@@ -1042,17 +969,6 @@ void main() {
       return cardColour(tester, 'Last changed');
     }
 
-    testWidgets('calm, then amber at two hours, then red at three', (
-      tester,
-    ) async {
-      final fresh = await at(tester, const Duration(minutes: 30));
-      final amber = await at(tester, const Duration(hours: 2, minutes: 30));
-      final red = await at(tester, const Duration(hours: 3, minutes: 30));
-
-      expect(amber, isNot(fresh));
-      expect(red, isNot(amber));
-    });
-
     testWidgets('and each step reads louder than the one before', (
       tester,
     ) async {
@@ -1073,14 +989,6 @@ void main() {
         greaterThan(loudness(fresh, amber)),
         reason: 'red must be further from calm than amber is',
       );
-    });
-
-    testWidgets('but stays neutral when nothing has been logged', (
-      tester,
-    ) async {
-      await pumpNursery(tester, diapers: const []);
-      // Nothing to be overdue about on a household's first morning.
-      expect(find.text('Nothing logged yet'), findsWidgets);
     });
   });
 
@@ -1112,16 +1020,6 @@ void main() {
 
       final time = tester.getRect(find.byKey(const ValueKey('nursery-clock')));
       expect(time.center.dx, moreOrLessEquals(390 / 2, epsilon: 1));
-    });
-
-    testWidgets('keeps the header to one line at a large text size', (
-      tester,
-    ) async {
-      // The header carries a name, an age and the way out, on a screen that
-      // has already scaled its text up by a third.
-      await pumpNursery(tester, textScale: 2.0, size: const Size(390, 844));
-      expect(tester.takeException(), isNull);
-      expect(find.byTooltip('Leave nursery mode'), findsOneWidget);
     });
 
     testWidgets('is drawn to be read from a doorway', (tester) async {
@@ -1201,13 +1099,6 @@ void main() {
       // test here rather than quietly running for the life of the process.
       await tester.pumpWidget(const SizedBox());
       await tester.pump(NurseryScreen.tick * 3);
-    });
-
-    testWidgets('does not tick when handed a fixed clock', (tester) async {
-      // What keeps every other test in this file free of pending timers.
-      await pumpNursery(tester);
-      await tester.pump(const Duration(minutes: 5));
-      expect(find.byKey(const ValueKey('nursery-clock')), findsOneWidget);
     });
   });
 

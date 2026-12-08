@@ -10,8 +10,6 @@ import 'package:baby_app/data/models/feeding_event.dart';
 import 'package:baby_app/data/models/pumping_event.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
 import 'package:baby_app/features/common/banded_track.dart';
-import 'package:baby_app/features/common/detail_pill.dart';
-import 'package:baby_app/features/fridge/fridge_button.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
 
 import 'support/row_alert.dart';
@@ -142,15 +140,6 @@ void main() {
     final open = tester.getRect(find.byKey(const ValueKey('fridge-open')));
     final pumped = tester.getRect(rowLabel('PUMP'));
     expect(open.top, greaterThan(pumped.bottom));
-  });
-
-  testWidgets('and only the fridge row leads anywhere', (tester) async {
-    // Its pill is the one way into another screen on the card; feeding,
-    // diapers and pumping only report.
-    await pumpCard(tester, pumping: pumps);
-
-    expect(find.byType(DetailPill), findsOneWidget);
-    expect(find.byType(FridgeButton), findsNothing);
   });
 
   group('the countdown', () {

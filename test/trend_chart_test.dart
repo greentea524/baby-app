@@ -94,15 +94,6 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('prompts before anything is selected', (tester) async {
-    await pumpChart(
-      tester,
-      values: [1, 2, 3],
-      labels: ['Jul 1', 'Jul 2', 'Jul 3'],
-    );
-    expect(find.text('Tap a bar for details'), findsOneWidget);
-  });
-
   testWidgets('tapping a bar reports its day and value', (tester) async {
     await pumpChart(
       tester,

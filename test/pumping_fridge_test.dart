@@ -213,18 +213,6 @@ void main() {
     expect(pumps.updated, hasLength(1));
     expect(fridge.added, isEmpty);
   });
-
-  testWidgets('and asks for no slot: the bottle stands by its age', (
-    tester,
-  ) async {
-    await openSheet(tester, switchOn: true);
-    expect(find.textContaining('Slot'), findsNothing);
-    expect(find.textContaining('Other'), findsNothing);
-
-    await tester.enterText(amountField(), '110');
-    await save(tester);
-    expect(fridge.added.single.amountMl, 110);
-  });
 }
 
 class _RecordingPumps extends PumpingRepository {

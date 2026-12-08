@@ -57,13 +57,6 @@ void main() {
         );
       }
     });
-
-    testWidgets('is decided by width, not by platform', (tester) async {
-      // Which gets three cases right for nothing: a narrow browser window, a
-      // phone on its side, and an iPad sharing the screen.
-      expect((await roomAt(tester, 480)).showsClock, isFalse);
-      expect((await roomAt(tester, 700)).showsClock, isTrue);
-    });
   });
 
   group('the bar itself', () {

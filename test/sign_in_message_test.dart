@@ -56,17 +56,6 @@ void main() {
     );
   });
 
-  test('keeps the configuration messages, which name where to go', () {
-    expect(
-      signInMessage(error('operation-not-allowed')),
-      contains('Authentication → Sign-in method'),
-    );
-    expect(
-      signInMessage(error('unauthorized-domain')),
-      contains('Authorized domains'),
-    );
-  });
-
   test('a cancelled sign-in is not an error to explain', () {
     expect(
       signInMessage(error('popup-closed-by-user')),

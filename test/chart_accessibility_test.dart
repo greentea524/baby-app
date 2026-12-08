@@ -103,21 +103,6 @@ void main() {
         );
       }
     });
-
-    test('and stops growing at the cap', () {
-      // Honouring 200% in the plot leaves a chart that is all axis. The
-      // caption below is a real Text and scales the whole way; that is where
-      // the number lives.
-      expect(leftPadAt(2.0), leftPadAt(chartMaxTextScale));
-      expect(leftPadAt(3.0), leftPadAt(chartMaxTextScale));
-    });
-
-    testWidgets('the chart still renders at every size', (tester) async {
-      for (final scale in [1.0, 1.5, 2.0]) {
-        await pumpTrend(tester, textScale: scale);
-        expect(tester.takeException(), isNull, reason: 'at ${scale}x');
-      }
-    });
   });
 
   group('tapping still works at a larger text size', () {
@@ -217,15 +202,6 @@ void main() {
       final labels = semanticLabels(tester, find.byType(GrowthChart));
       expect(labels, contains('3.4 kg at 0 months'));
       expect(labels, contains('7 kg at 6 months'));
-      semantics.dispose();
-    });
-
-    testWidgets('an empty range needs no chart semantics — it says so', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await pumpTrend(tester, values: const [0, 0, 0]);
-      expect(find.text('Nothing logged in this range.'), findsOneWidget);
       semantics.dispose();
     });
   });

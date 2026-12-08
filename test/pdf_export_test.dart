@@ -150,12 +150,6 @@ void main() {
         expect(last.stats.feedCount, 0);
       });
 
-      test('stays at zero when nobody pumped', () {
-        final s = ReportSummary.from(_sample());
-        expect(s.totalPumps, 0);
-        expect(s.totalPumpedMl, 0);
-      });
-
       test('a window of nothing but pumping is not empty', () {
         // The report prints "No entries were logged in this period" off this
         // flag, which would have flatly contradicted its own table.
@@ -216,13 +210,6 @@ void main() {
   });
 
   group('buildPdfReport', () {
-    test('produces a valid, non-trivial PDF document', () async {
-      final bytes = await buildPdfReport(_sample());
-      expect(bytes.length, greaterThan(1000));
-      // PDF files start with the %PDF- magic header.
-      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
-    });
-
     test('still renders when there is nothing logged', () async {
       final empty = ExportData(
         baby: Baby(

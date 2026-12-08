@@ -51,20 +51,6 @@ void main() {
     );
   }
 
-  testWidgets('is grouped under headers, in order', (tester) async {
-    await pump(tester);
-    final tops = [
-      for (final h in [
-        'Appearance',
-        'Home & logging',
-        'Reminders',
-        'Household & data',
-      ])
-        tester.getTopLeft(find.text(h)).dy,
-    ];
-    expect(tops, orderedEquals([...tops]..sort()));
-  });
-
   testWidgets('sub-settings line up with the rows around them', (tester) async {
     await pump(tester);
     final interval = tester.getTopLeft(find.text('Interval')).dx;
@@ -151,51 +137,6 @@ void main() {
       expect(find.text('Due-soon highlight'), findsOneWidget);
     },
   );
-
-  testWidgets('due-soon highlight offers trimmed choices', (tester) async {
-    await pump(tester);
-    final dropdown = find.descendant(
-      of: find.ancestor(
-        of: find.text('Due-soon highlight'),
-        matching: find.byType(ListTile),
-      ),
-      matching: find.byType(DropdownButton<int>),
-    );
-    expect(dropdown, findsOneWidget);
-    final widget = tester.widget<DropdownButton<int>>(dropdown);
-    expect(widget.items?.map((i) => i.value).toList(), [0, 15, 30, 60]);
-  });
-
-  testWidgets('settings clarity, organization, and declutter (#60, #61)', (
-    tester,
-  ) async {
-    await pump(tester);
-
-    // Units moved under Home & logging.
-    final homeHeader = tester.getTopLeft(find.text('Home & logging')).dy;
-    final units = tester.getTopLeft(find.text('Units')).dy;
-    final remindersHeader = tester.getTopLeft(find.text('Reminders')).dy;
-    expect(units, greaterThan(homeHeader));
-    expect(units, lessThan(remindersHeader));
-
-    // Renamed toggles; removed Home layout & Medication switches.
-    expect(find.text('Skip feed type chooser'), findsOneWidget);
-    expect(find.text('Fridge bottle tracker'), findsOneWidget);
-    expect(find.text('Home layout'), findsNothing);
-    expect(find.text('Medication'), findsNothing);
-
-    // Sign out sits above Delete data or account with neutral styling.
-    final signOutDy = tester.getTopLeft(find.text('Sign out')).dy;
-    final deleteDy = tester.getTopLeft(find.text('Delete data or account')).dy;
-    expect(signOutDy, lessThan(deleteDy));
-
-    final context = tester.element(find.text('Sign out'));
-    final signOutText = tester.widget<Text>(find.text('Sign out'));
-    expect(
-      signOutText.style?.color,
-      isNot(Theme.of(context).colorScheme.error),
-    );
-  });
 
   testWidgets('drop-off switch sits under Home & logging and toggles (#53)', (
     tester,

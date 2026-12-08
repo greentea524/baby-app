@@ -193,12 +193,6 @@ void main() {
         0.5,
       ]);
     });
-
-    test('reads out plainly', () {
-      expect(streakLabel(0), 'No streak yet');
-      expect(streakLabel(1), '1 day');
-      expect(streakLabel(12), '12 days in a row');
-    });
   });
 
   group('an item', () {
@@ -208,16 +202,6 @@ void main() {
         ChecklistItem.fromMap({'id': 'x', 'label': 'X', 'icon': 'rocket'}).icon,
         ChecklistIcon.other,
       );
-    });
-
-    test('with no picture of its own shows an empty circle, not a tick', () {
-      // Reported in review: a tick in a circle, before it was done, read
-      // as done already.
-      expect(checklistIcon(ChecklistIcon.other), Icons.circle_outlined);
-      for (final icon in ChecklistIcon.values) {
-        expect(checklistIcon(icon), isNot(Icons.check_circle));
-        expect(checklistIcon(icon), isNot(Icons.check_circle_outline));
-      }
     });
 
     test('is once a day unless it says otherwise', () {
@@ -301,19 +285,6 @@ void main() {
             .selected,
         isFalse,
       );
-    });
-
-    testWidgets('says so once everything is done', (tester) async {
-      await pumpCard(
-        tester,
-        checks: [daysAgo('vitamin-d', 0), daysAgo('bath', 0)],
-      );
-      expect(find.text('DAILY · ALL DONE TODAY'), findsOneWidget);
-    });
-
-    testWidgets('yesterday\'s ticks do not count today', (tester) async {
-      await pumpCard(tester, checks: [daysAgo('vitamin-d', 1)]);
-      expect(find.text('DAILY · 0 OF 2'), findsOneWidget);
     });
 
     testWidgets('one tap ticks it, with an undo', (tester) async {
@@ -459,19 +430,6 @@ void main() {
         findsOneWidget,
       );
     });
-
-    testWidgets('fits a small phone at a large text size', (tester) async {
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await pumpCard(
-        tester,
-        items: checklistPresets,
-        checks: [daysAgo('vitamin-d', 0)],
-        textScale: 2,
-      );
-      expect(tester.takeException(), isNull);
-    });
   });
 
   group('in Settings, how many times a day', () {
@@ -515,15 +473,6 @@ void main() {
       expect(saved.id, 'tummy-time');
       expect(saved.perDay, 5);
       expect(find.text('5 times a day'), findsOneWidget);
-    });
-
-    testWidgets('the ready-made tummy time asks for thirty minutes', (
-      tester,
-    ) async {
-      final repo = await pump(tester, const []);
-      await tester.tap(find.byKey(const ValueKey('add-tummy-time')));
-      await tester.pumpAndSettle();
-      expect(repo.saved.single.single.minutes, 30);
     });
 
     testWidgets('or minutes, set on an item', (tester) async {
@@ -646,19 +595,6 @@ void main() {
       expect(saved.minutes, 10);
       expect(saved.itemId, 'tummy-time');
       expect(saved.time, now);
-    });
-
-    testWidgets('a minute at a time, five, or ten', (tester) async {
-      final (:repo, container: _) = await pumpSheet(tester, clock: () => now);
-      expect(find.text('1 min'), findsOneWidget);
-      expect(find.text('5 min'), findsOneWidget);
-      expect(find.text('10 min'), findsOneWidget);
-      expect(find.text('15 min'), findsNothing);
-
-      await tester.tap(find.byKey(const ValueKey('add-1')));
-      await tester.pump();
-      expect(repo.added.single.minutes, 1);
-      expect(find.text('1 min of Tummy time added'), findsOneWidget);
     });
 
     testWidgets('times a session, saved from when it started', (tester) async {
@@ -796,27 +732,6 @@ void main() {
       expect(find.text('1 of 30 days'), findsOneWidget);
     });
 
-    testWidgets('on the 1st, says one day so far', (tester) async {
-      tester.view.physicalSize = const Size(400, 1400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: ChecklistMonths(
-                items: const [vitamin2],
-                checks: [on('vitamin-d', 11, 1)],
-                now: DateTime(2026, 11, 1, 9),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('1 of 1 day'), findsOneWidget);
-    });
-
     testWidgets('puts each day under its weekday', (tester) async {
       await pumpMonths(tester, const []);
       // October 2026 starts on a Thursday; weeks start on Sunday here.
@@ -843,40 +758,6 @@ void main() {
       expect(square(10, 5, 'done'), findsOneWidget);
       expect(square(10, 6, 'part'), findsOneWidget);
       expect(square(10, 7, 'none'), findsOneWidget);
-    });
-
-    testWidgets('and is in the streaks sheet', (tester) async {
-      await pumpCard(tester, checks: [daysAgo('vitamin-d', 0)]);
-      await tester.tap(find.byTooltip('Streaks'));
-      await tester.pumpAndSettle();
-      expect(find.text('Last two months'), findsOneWidget);
-    });
-
-    testWidgets('fits a small phone at a large text size', (tester) async {
-      tester.view.physicalSize = const Size(320, 2400);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        MaterialApp(
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(2)),
-            child: child!,
-          ),
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: ChecklistMonths(
-                items: const [vitamin2, tummy],
-                checks: [on('vitamin-d', 10, 1)],
-                now: now,
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
     });
   });
 

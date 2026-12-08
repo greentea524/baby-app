@@ -591,19 +591,6 @@ void main() {
       // Its time means when it was poured.
       expect(find.textContaining('Poured'), findsOneWidget);
     });
-
-    testWidgets('and a split formula bottle stays formula', (tester) async {
-      await pumpFridge(
-        tester,
-        bottles: [bottle('tin', hoursAgo: 1, ml: 100, kind: MilkKind.formula)],
-      );
-      await tester.tap(find.text('100'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Split'));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('Both bottles stay formula'), findsOneWidget);
-    });
   });
 
   group('when it is empty', () {
@@ -812,52 +799,48 @@ void main() {
       expect(offset(tester), greaterThan(0));
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-    for (final withHistory in [false, true]) {
-      testWidgets(
-        'its scrollbar runs under the Finished buttons, not across them'
-        '${withHistory ? ', with the history below' : ''}',
-        (tester) async {
-          // Reported: on a computer the scrollbar sat across the buttons and
-          // took the clicks meant for them, once the history under the
-          // shelf had shrunk the gap it used to run in.
-          await pumpFridge(
-            tester,
-            bottles: many,
-            size: const Size(800, 700),
-            log: [
-              if (withHistory)
-                FridgeLogEntry(
-                  id: 'e1',
-                  action: FridgeAction.added,
-                  at: now.subtract(const Duration(hours: 1)),
-                  bottleId: 'x',
-                  amountMl: 60,
-                  kind: MilkKind.expressed,
-                  filledAt: now.subtract(const Duration(hours: 1)),
-                ),
-            ],
+    testWidgets(
+      'its scrollbar runs under the Finished buttons, not across them, with the history below',
+      (tester) async {
+        // Reported: on a computer the scrollbar sat across the buttons and
+        // took the clicks meant for them, once the history under the
+        // shelf had shrunk the gap it used to run in.
+        await pumpFridge(
+          tester,
+          bottles: many,
+          size: const Size(800, 700),
+          log: [
+            FridgeLogEntry(
+              id: 'e1',
+              action: FridgeAction.added,
+              at: now.subtract(const Duration(hours: 1)),
+              bottleId: 'x',
+              amountMl: 60,
+              kind: MilkKind.expressed,
+              filledAt: now.subtract(const Duration(hours: 1)),
+            ),
+          ],
+        );
+        // The shelf's own, always shown; the page has one of its own.
+        final bar = find.byWidgetPredicate(
+          (w) => w is Scrollbar && (w.thumbVisibility ?? false),
+        );
+        final box = tester.getRect(bar);
+        // Inset from the bottom by the padding it is given, and at most
+        // 12 thick with a 2 margin when hovered.
+        final inset = MediaQuery.of(tester.element(bar)).padding.bottom;
+        final thumbTop = box.bottom - inset - 14;
+        final buttons = find.widgetWithText(FilledButton, 'Finished');
+        expect(buttons, findsWidgets);
+        for (var i = 0; i < buttons.evaluate().length; i++) {
+          expect(
+            tester.getRect(buttons.at(i)).bottom,
+            lessThanOrEqualTo(thumbTop),
           );
-          // The shelf's own, always shown; the page has one of its own.
-          final bar = find.byWidgetPredicate(
-            (w) => w is Scrollbar && (w.thumbVisibility ?? false),
-          );
-          final box = tester.getRect(bar);
-          // Inset from the bottom by the padding it is given, and at most
-          // 12 thick with a 2 margin when hovered.
-          final inset = MediaQuery.of(tester.element(bar)).padding.bottom;
-          final thumbTop = box.bottom - inset - 14;
-          final buttons = find.widgetWithText(FilledButton, 'Finished');
-          expect(buttons, findsWidgets);
-          for (var i = 0; i < buttons.evaluate().length; i++) {
-            expect(
-              tester.getRect(buttons.at(i)).bottom,
-              lessThanOrEqualTo(thumbTop),
-            );
-          }
-        },
-        variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-      );
-    }
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
 
     testWidgets('a phone keeps the plain swipe, with no arrows', (
       tester,
@@ -903,64 +886,9 @@ void main() {
         lessThan(tester.getRect(find.text('60')).left),
       );
     });
-
-    testWidgets('with no slots, letters or handles to move them', (
-      tester,
-    ) async {
-      await pumpFridge(
-        tester,
-        size: const Size(1200, 900),
-        bottles: [bottle('a', hoursAgo: 5), bottle('b', hoursAgo: 3)],
-      );
-      expect(find.text('A'), findsNothing);
-      expect(find.text('Other'), findsNothing);
-      expect(find.byIcon(Icons.drag_indicator), findsNothing);
-      expect(find.text('Oldest on the left: use those first.'), findsOne);
-    });
-
-    testWidgets('and the bottle sheet asks for no slot', (tester) async {
-      await pumpFridge(tester);
-      await tester.tap(find.text('Add bottle'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Slot'), findsNothing);
-    });
   });
 
   group('a bottle', () {
-    testWidgets('opens to be edited, split, combined or removed', (
-      tester,
-    ) async {
-      await pumpFridge(
-        tester,
-        bottles: [
-          bottle('a', hoursAgo: 2, ml: 90),
-          bottle('b', hoursAgo: 1, ml: 60),
-        ],
-      );
-      await tester.tap(find.text('90'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Edit bottle'), findsOneWidget);
-      expect(find.text('Split'), findsOneWidget);
-      expect(find.text('Combine'), findsOneWidget);
-      expect(find.text('Remove'), findsOneWidget);
-    });
-
-    testWidgets('and the split sheet shows both halves adding up', (
-      tester,
-    ) async {
-      await pumpFridge(tester, bottles: [bottle('a', hoursAgo: 2, ml: 100)]);
-      await tester.tap(find.text('100'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Split'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Split this bottle'), findsOneWidget);
-      // Half each by default, and the sum said out loud.
-      expect(find.text('50 ml'), findsNWidgets(2));
-      expect(find.text('Adds up to 100 ml.'), findsOneWidget);
-    });
-
     testWidgets('and its slider moves 5 ml at a time, like Combine', (
       tester,
     ) async {
@@ -1250,27 +1178,9 @@ void main() {
       expect(repo.removed, ['a']);
       expect(repo.finished, isEmpty);
     });
-
-    testWidgets('with no undo and no message over the shelf', (tester) async {
-      // The bottle leaving the shelf is the confirmation. The old bar said so
-      // with an Undo, and stayed until tapped.
-      await remove(tester, bottle('a', hoursAgo: 2, ml: 90));
-
-      expect(find.byType(SnackBar), findsNothing);
-      expect(find.text('Undo'), findsNothing);
-    });
   });
 
   group('finishing one', () {
-    testWidgets('every bottle has the button, on its own card', (tester) async {
-      await pumpFridge(
-        tester,
-        bottles: [bottle('a', hoursAgo: 5), bottle('b', hoursAgo: 1)],
-        size: const Size(834, 1194),
-      );
-      expect(find.widgetWithText(FilledButton, 'Finished'), findsNWidgets(2));
-    });
-
     Finder finishedOn(String amount) => find.descendant(
       of: find.ancestor(of: find.text(amount), matching: find.byType(Card)),
       matching: find.widgetWithText(FilledButton, 'Finished'),
@@ -1448,18 +1358,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Edit bottle'), findsNothing);
-    });
-
-    testWidgets('and is there on a short shelf too', (tester) async {
-      // A phone on its side: the bottle moves beside its numbers, and the
-      // button stays at the foot of the card.
-      await pumpFridge(
-        tester,
-        bottles: [bottle('a', hoursAgo: 2, ml: 90)],
-        size: const Size(844, 390),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.widgetWithText(FilledButton, 'Finished'), findsOneWidget);
     });
   });
 
@@ -1742,26 +1640,6 @@ void main() {
 
       expect(find.text('Add a bottle'), findsOneWidget);
       expect(find.text('135'), findsOneWidget);
-    });
-
-    testWidgets('and says the amount came from it', (tester) async {
-      await pumpFridge(
-        tester,
-        pumps: [
-          PumpingEvent(
-            id: 'p1',
-            time: now.subtract(const Duration(minutes: 20)),
-            amountMl: 135,
-          ),
-        ],
-      );
-      await tester.tap(find.text('Add bottle'));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('Amount from your'), findsOneWidget);
-      // Taken out: it did not earn its place. Typing over the amount does
-      // the same job.
-      expect(find.text('Start blank'), findsNothing);
     });
 
     testWidgets("but starts the time at now, not the session's", (

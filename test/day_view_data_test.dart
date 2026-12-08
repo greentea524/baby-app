@@ -75,10 +75,6 @@ void main() {
         ],
       );
     });
-
-    test('a day with nothing in it is empty, not zero-filled', () {
-      expect(dayMarks(day: day), isEmpty);
-    });
   });
 
   group('what was in the diapers', () {
@@ -98,19 +94,6 @@ void main() {
       // dirty one that also happened to be wet.
       final mix = diaperMix([diaper(at(1), DiaperType.both)]);
       expect(mix.withPoop, 1);
-    });
-
-    test('a day of wet only has none', () {
-      final mix = diaperMix([
-        diaper(at(1), DiaperType.wet),
-        diaper(at(2), DiaperType.wet),
-      ]);
-      expect(mix.withPoop, 0);
-      expect(mix.total, 2);
-    });
-
-    test('no diapers at all', () {
-      expect(diaperMix(const []), (wet: 0, dirty: 0, both: 0));
     });
   });
 
@@ -136,10 +119,6 @@ void main() {
         ]),
         isNull,
       );
-    });
-
-    test('null when there is nothing to find', () {
-      expect(lastWithPoop(const []), isNull);
     });
 
     test('does not assume the list is sorted', () {

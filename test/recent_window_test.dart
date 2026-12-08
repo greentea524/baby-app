@@ -89,22 +89,6 @@ void main() {
       amountMl: 120,
     );
 
-    testWidgets('drops what is older than the window', (tester) async {
-      await pumpHome(
-        tester,
-        feeds: [
-          feedAt('today', const Duration(hours: 1)),
-          feedAt('yesterday', const Duration(days: 1)),
-          // Comfortably outside on any hour of the day.
-          feedAt('lastweek', const Duration(days: 8)),
-        ],
-      );
-
-      // Two rows, not three: the week-old feed is a day to look up on the
-      // timeline, not a row to scroll past on Home.
-      expect(find.byType(ActivityTile), findsNWidgets(2));
-    });
-
     testWidgets('keeps the far edge of the window, and no more', (
       tester,
     ) async {

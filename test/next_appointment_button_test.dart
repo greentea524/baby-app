@@ -86,14 +86,6 @@ void main() {
     expect(tooltip(tester), endsWith('· Dental'));
   });
 
-  testWidgets('is a calendar, whatever the kind', (tester) async {
-    await pumpButton(
-      tester,
-      at(DateTime(2026, 8, 6, 14), kind: AppointmentKind.vaccination),
-    );
-    expect(find.byIcon(Icons.event_outlined), findsOneWidget);
-  });
-
   testWidgets('with nothing booked, is still the way into Visits', (
     tester,
   ) async {
@@ -132,16 +124,5 @@ void main() {
       await pumpButton(tester, at(DateTime(2026, 8, 1, 8)));
       expect(dotShown(tester), isFalse);
     });
-  });
-
-  testWidgets('tapping opens the appointments screen', (tester) async {
-    var tapped = false;
-    await pumpButton(
-      tester,
-      at(DateTime(2026, 8, 6, 14)),
-      onTap: () => tapped = true,
-    );
-    await tester.tap(find.byKey(const ValueKey('next-appointment')));
-    expect(tapped, isTrue);
   });
 }

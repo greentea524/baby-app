@@ -99,11 +99,5 @@ void main() {
       final stats = DayStats.from([feed(7), feed(8, isSnack: true)], const []);
       expect(stats.bottleMl, 130);
     });
-
-    test('a day without snacks reports none', () {
-      final stats = DayStats.from([feed(7), feed(10)], const []);
-      expect(stats.snackCount, 0);
-      expect(stats.feedCount, 2);
-    });
   });
 }

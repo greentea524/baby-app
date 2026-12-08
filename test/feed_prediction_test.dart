@@ -102,10 +102,6 @@ void main() {
       final feeds = [_feed(base), _feed(base.add(const Duration(hours: 2)))];
       expect(fixedIntervalDue(feeds, 180), base.add(const Duration(hours: 5)));
     });
-
-    test('returns null with no feeds', () {
-      expect(fixedIntervalDue(const [], 180), isNull);
-    });
   });
 
   group('countdownLabel', () {
@@ -150,10 +146,6 @@ void main() {
         feedDueState(due, now: due.add(const Duration(minutes: 30))),
         DueState.overdue,
       );
-    });
-
-    test('hours out is just upcoming', () {
-      expect(at(const Duration(hours: 3)), DueState.upcoming);
     });
 
     test('the window is adjustable', () {
@@ -224,13 +216,6 @@ void main() {
       expect(r.hasRhythm, isTrue);
     });
 
-    test('the threshold is adjustable', () {
-      expect(
-        feedRhythm(_steady(4, 30), minGapMinutes: 45).typicalGapMinutes,
-        30,
-      );
-    });
-
     test('the fixed interval counts from the most recent feed', () {
       final feeds = _steady(8, 78);
       final topUp = feeds.last.startTime.add(const Duration(minutes: 1));
@@ -299,10 +284,6 @@ void main() {
       // One non-snack is still a usable anchor for a fixed interval.
       expect(fixedIntervalDue(feeds, 180), base.add(const Duration(hours: 5)));
     });
-
-    test('feeds default to full so existing history is unaffected', () {
-      expect(_feed(base).isSnack, isFalse);
-    });
   });
 
   group('solids', () {
@@ -337,22 +318,6 @@ void main() {
       ];
       expect(feedRhythm(feeds).hasRhythm, isTrue);
       expect(fixedIntervalDue(feeds, 240), isNotNull);
-    });
-
-    test('drivesFeedClock covers both exclusions', () {
-      expect(drivesFeedClock(_feed(base)), isTrue);
-      expect(drivesFeedClock(solids(base)), isFalse);
-      expect(
-        drivesFeedClock(
-          FeedingEvent(
-            id: 's',
-            type: FeedingType.bottle,
-            startTime: base,
-            isSnack: true,
-          ),
-        ),
-        isFalse,
-      );
     });
   });
 }

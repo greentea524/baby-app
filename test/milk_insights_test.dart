@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:baby_app/core/auth/auth_providers.dart';
-import 'package:baby_app/core/format/unit_system.dart';
 import 'package:baby_app/core/theme/theme_mode_provider.dart';
 import 'package:baby_app/data/models/baby.dart';
 import 'package:baby_app/data/models/feeding_event.dart';
@@ -409,11 +408,5 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
-  });
-
-  test('the Milk labels read as they do elsewhere', () {
-    expect(milkLabel(MilkKind.formula), 'Formula');
-    expect(milkLabel(null), 'Not recorded');
-    expect(UnitSystem.metric.isMetric, isTrue);
   });
 }

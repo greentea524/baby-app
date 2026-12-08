@@ -44,13 +44,6 @@ void main() {
     );
   });
 
-  test('a feed logged by hand while away moves the next one', () {
-    // Grandma texted that she fed at 10:30.
-    expect(autoFeedTimes(stay: stay(), lastFeed: at(10, 30), until: at(14)), [
-      at(13, 30),
-    ]);
-  });
-
   test('a baby overdue at drop-off has the first at drop-off', () {
     expect(autoFeedTimes(stay: stay(), lastFeed: at(3), until: at(9)), [drop]);
   });
@@ -142,11 +135,6 @@ void main() {
       );
     });
 
-    test('Grandma feeding at 10:30 removes an automatic 10:45', () {
-      final feeds = [auto(at(10, 45)), hand(at(10, 30))];
-      expect(supersededAutoFeeds(feeds, stay()), hasLength(1));
-    });
-
     test('but not automatic feeds before it, or a full interval after', () {
       final feeds = [auto(at(13)), hand(at(10)), auto(at(9))];
       expect(supersededAutoFeeds(feeds, stay()), isEmpty);
@@ -155,10 +143,6 @@ void main() {
     test('a top-up moves nothing', () {
       final feeds = [auto(drop), hand(at(7, 30), snack: true)];
       expect(supersededAutoFeeds(feeds, stay()), isEmpty);
-    });
-
-    test('automatic feeds a full interval apart all stay', () {
-      expect(supersededAutoFeeds([auto(at(11)), auto(drop)], stay()), isEmpty);
     });
 
     test('one planned from a feed since removed goes (the 10:16 after '

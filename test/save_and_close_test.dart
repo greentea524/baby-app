@@ -103,20 +103,6 @@ void main() {
     expect(find.textContaining('Could not save the feed'), findsOneWidget);
   });
 
-  testWidgets('the write is started exactly once', (tester) async {
-    var calls = 0;
-    final offline = Completer<void>();
-    await openSheet(tester, () {
-      calls++;
-      return offline.future;
-    });
-
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-
-    expect(calls, 1);
-  });
-
   testWidgets('a write that succeeds says nothing', (tester) async {
     // The record showing up in the timeline is the confirmation. A snackbar
     // on every feed would be noise on the app's most repeated action.

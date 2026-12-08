@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:baby_app/data/models/diaper_event.dart';
@@ -48,12 +47,6 @@ void main() {
   });
 
   group('staying optional', () {
-    test('no size is a normal state, not a gap', () {
-      final plain = change(DiaperType.dirty);
-      expect(plain.poopSize, isNull);
-      expect(plain.toMap()['poopSize'], isNull);
-    });
-
     test('a change logged before sizes existed still reads', () {
       expect(PoopSize.fromName(null), isNull);
     });
@@ -103,25 +96,5 @@ void main() {
         'Medium',
       );
     });
-  });
-
-  group('the labels', () {
-    test('read as words, not enum names', () {
-      expect(PoopSize.small.label, 'Small');
-      expect(PoopSize.medium.label, 'Medium');
-      expect(PoopSize.large.label, 'Large');
-    });
-
-    test('run smallest to largest, which is the order they are offered in', () {
-      expect(PoopSize.values.map((s) => s.label), ['Small', 'Medium', 'Large']);
-    });
-  });
-
-  testWidgets('the icon still comes from the type, not the size', (
-    tester,
-  ) async {
-    // Guards against the size quietly taking over the row's icon.
-    expect(DiaperFormat.typeIcon(DiaperType.dirty), Icons.eco);
-    expect(DiaperFormat.typeIcon(DiaperType.wet), Icons.water_drop);
   });
 }

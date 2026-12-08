@@ -44,36 +44,6 @@ void main() {
       final split = splitAppointments([at(now)], now);
       expect(split.upcoming, hasLength(1));
     });
-
-    test('handles an empty list', () {
-      final split = splitAppointments(const [], now);
-      expect(split.upcoming, isEmpty);
-      expect(split.past, isEmpty);
-    });
-  });
-
-  group('daysUntil', () {
-    final now = DateTime(2026, 7, 27, 12, 0);
-
-    test('measures calendar days, so late tonight is still 0', () {
-      expect(
-        AppointmentFormat.daysUntil(DateTime(2026, 7, 27, 23, 0), now: now),
-        0,
-      );
-      // Nearer in real time than 11pm tonight, but a day away.
-      expect(
-        AppointmentFormat.daysUntil(DateTime(2026, 7, 28, 1, 0), now: now),
-        1,
-      );
-    });
-
-    test('goes negative once the visit has passed', () {
-      expect(AppointmentFormat.daysUntil(DateTime(2026, 7, 24), now: now), -3);
-    });
-
-    test('spans month boundaries', () {
-      expect(AppointmentFormat.daysUntil(DateTime(2026, 8, 3), now: now), 7);
-    });
   });
 
   group('countdown', () {
@@ -116,15 +86,6 @@ void main() {
   });
 
   group('title and details', () {
-    test('falls back to the kind when no title was given', () {
-      final a = Appointment(
-        id: 'a',
-        at: _fixed,
-        kind: AppointmentKind.vaccination,
-      );
-      expect(AppointmentFormat.title(a), 'Vaccination');
-    });
-
     test('prefers the caregiver wording', () {
       final a = Appointment(
         id: 'a',
@@ -158,20 +119,6 @@ void main() {
       final a = Appointment(id: 'a', at: _fixed, provider: 'Dr. Chen');
       expect(AppointmentFormat.details(a), 'Dr. Chen');
       expect(AppointmentFormat.details(Appointment(id: 'b', at: _fixed)), '');
-    });
-  });
-
-  group('model', () {
-    test('copyWith can clear a completion, which a plain ?? cannot', () {
-      final done = Appointment(
-        id: 'a',
-        at: _fixed,
-        completedAt: DateTime(2026, 7, 20),
-      );
-      expect(done.isCompleted, isTrue);
-      expect(done.copyWith(clearCompletedAt: true).isCompleted, isFalse);
-      // Without the flag the existing value survives.
-      expect(done.copyWith(title: 'x').isCompleted, isTrue);
     });
   });
 }

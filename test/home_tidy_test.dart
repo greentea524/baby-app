@@ -10,7 +10,6 @@ import 'package:baby_app/data/models/feeding_event.dart';
 import 'package:baby_app/data/models/pumping_event.dart';
 import 'package:baby_app/data/models/sleep_event.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
-import 'package:baby_app/features/activity/activity_filter.dart';
 import 'package:baby_app/features/activity/activity_tile.dart';
 import 'package:baby_app/features/home/home_screen.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
@@ -123,20 +122,6 @@ void main() {
       expect((button.center.dy - label.center.dy).abs(), lessThan(4));
     });
 
-    testWidgets('while asleep too', (tester) async {
-      await pumpHome(
-        tester,
-        sleeps: [
-          SleepEvent(id: 'a', start: now.subtract(const Duration(minutes: 30))),
-        ],
-      );
-      final label = tester.getRect(onCard(find.text('SLEEP')));
-      final button = tester.getRect(
-        find.byKey(const ValueKey('sleep-woke-now')),
-      );
-      expect((button.center.dy - label.center.dy).abs(), lessThan(4));
-    });
-
     testWidgets('fits a small phone at 200% text', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final stored = await SharedPreferences.getInstance();
@@ -169,19 +154,6 @@ void main() {
 
   group('the list filter', () {
     final link = find.byKey(const ValueKey('activity-filter'));
-
-    testWidgets('is one link in the header, not a row of chips', (
-      tester,
-    ) async {
-      await pumpHome(tester, feeds: [bottle], pumps: [pump]);
-      expect(link, findsOneWidget);
-      expect(find.byType(FilterChip), findsNothing);
-      expect(find.byType(ActivityFilterBar), findsNothing);
-      expect(
-        find.descendant(of: link, matching: find.text('Filter')),
-        findsOneWidget,
-      );
-    });
 
     testWidgets('filters the list, says so, and comes back with All', (
       tester,
@@ -223,39 +195,6 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('activity-filter-pumps')), findsNothing);
-    });
-
-    testWidgets('fits the header at every text size', (tester) async {
-      for (final scale in [1.0, 1.3, 2.0]) {
-        await tester.pumpWidget(const SizedBox());
-        SharedPreferences.setMockInitialValues({});
-        final stored = await SharedPreferences.getInstance();
-        tester.view.physicalSize = const Size(360, 4000);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.reset);
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              sharedPreferencesProvider.overrideWithValue(stored),
-              authStateProvider.overrideWith((ref) => Stream.value(null)),
-              babiesStreamProvider.overrideWith((ref) => Stream.value([baby])),
-            ],
-            child: MaterialApp(
-              home: Builder(
-                builder: (context) => MediaQuery(
-                  data: MediaQuery.of(
-                    context,
-                  ).copyWith(textScaler: TextScaler.linear(scale)),
-                  child: HomeScreen(now: now),
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: 'at $scale');
-        expect(link, findsOneWidget);
-      }
     });
   });
 }

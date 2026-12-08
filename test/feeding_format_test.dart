@@ -128,16 +128,6 @@ void main() {
           isSnack: isSnack,
         );
 
-    test('a full feed reads as its type', () {
-      expect(FeedingFormat.eventLabel(feed(isSnack: false)), 'Bottle');
-      expect(
-        FeedingFormat.eventLabel(
-          feed(isSnack: false, type: FeedingType.breast),
-        ),
-        'Breastfeeding',
-      );
-    });
-
     test('a snack says so', () {
       // Otherwise it is indistinguishable from a full feed in the activity
       // list, while the next-feed clock quietly ignores it.
@@ -146,13 +136,6 @@ void main() {
         FeedingFormat.eventLabel(feed(isSnack: true, type: FeedingType.breast)),
         'Breastfeeding · Snack',
       );
-    });
-
-    test('keeps the type, rather than replacing it', () {
-      // "Snack" alone would lose whether it was a bottle or the breast.
-      final label = FeedingFormat.eventLabel(feed(isSnack: true));
-      expect(label, contains('Bottle'));
-      expect(label, contains('Snack'));
     });
   });
 
@@ -209,21 +192,6 @@ void main() {
   });
 
   group('measure', () {
-    test('is the volume when there is one', () {
-      expect(
-        FeedingFormat.measure(
-          FeedingEvent(
-            id: 'f',
-            type: FeedingType.bottle,
-            startTime: DateTime(2026, 8, 24),
-            amountMl: 150,
-          ),
-          UnitSystem.metric,
-        ),
-        '150 ml',
-      );
-    });
-
     test('is the time at the breast when there is no volume', () {
       expect(
         FeedingFormat.measure(

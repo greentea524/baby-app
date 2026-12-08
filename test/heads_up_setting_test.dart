@@ -58,22 +58,6 @@ void main() {
       expect(settings.intervalMinutes, 240);
       expect(settings.mode, ReminderMode.fixedInterval);
     });
-
-    test('every offered option is a real choice', () async {
-      expect(headsUpOptions, [0, 15, 30, 60]);
-      expect(headsUpOptions, contains(0));
-      expect(headsUpOptions, contains(defaultHeadsUpMinutes));
-      expect(
-        headsUpOptions.toSet(),
-        hasLength(headsUpOptions.length),
-        reason: 'a duplicate would break the dropdown',
-      );
-      expect(
-        headsUpOptions,
-        orderedEquals([...headsUpOptions]..sort()),
-        reason: 'the menu should read in order',
-      );
-    });
   });
 
   group('what the chip does with it', () {

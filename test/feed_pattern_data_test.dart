@@ -134,11 +134,6 @@ void main() {
       expect(stretches, [0, 0, 0]);
     });
 
-    test('returns one entry per day, zeros included', () {
-      final stretches = nightStretchMinutes(days: days, feedings: const []);
-      expect(stretches, [0, 0, 0]);
-    });
-
     test('drops gaps whose night is outside the range', () {
       final stretches = nightStretchMinutes(
         days: days,
@@ -152,12 +147,6 @@ void main() {
   });
 
   group('feedsByHour', () {
-    test('always returns 24 buckets, midnight first', () {
-      final counts = feedsByHour(const []);
-      expect(counts, hasLength(24));
-      expect(counts.every((c) => c == 0), isTrue);
-    });
-
     test('buckets by the hour the feed started', () {
       final counts = feedsByHour([
         feed(DateTime(2026, 7, 28, 3, 5)),

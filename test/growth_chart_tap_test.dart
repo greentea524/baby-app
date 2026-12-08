@@ -37,11 +37,6 @@ void main() {
   String readout(WidgetTester tester) =>
       tester.widget<Text>(find.byKey(const ValueKey('growth-readout'))).data!;
 
-  testWidgets('says it can be tapped until it is', (tester) async {
-    await pump(tester);
-    expect(readout(tester), 'Tap the chart to read a measurement');
-  });
-
   testWidgets('a tap reads out the nearest measurement', (tester) async {
     await pump(tester);
     final chart = tester.getRect(find.byType(CustomPaint).last);

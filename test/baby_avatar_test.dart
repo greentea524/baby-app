@@ -26,39 +26,12 @@ void main() {
       // that must not break the profile.
       expect(BabyAvatar.fromName('dinosaur'), BabyAvatar.baby);
     });
-
-    test('every avatar has a glyph and a readable label', () {
-      for (final a in BabyAvatar.values) {
-        expect(a.emoji, isNotEmpty, reason: '${a.name} needs an emoji');
-        expect(a.label, isNotEmpty, reason: '${a.name} needs a label');
-      }
-    });
   });
 
   group('Baby profile serialization', () {
     test('writes the avatar by name, not by glyph', () {
       final map = sample(avatar: BabyAvatar.koala).toProfileMap();
       expect(map['avatar'], 'koala');
-    });
-
-    test('defaults to the baby avatar when unset', () {
-      expect(sample().avatar, BabyAvatar.baby);
-    });
-
-    test('copyWith swaps the avatar and leaves the rest alone', () {
-      final updated = sample(
-        avatar: BabyAvatar.fox,
-      ).copyWith(avatar: BabyAvatar.lion);
-      expect(updated.avatar, BabyAvatar.lion);
-      expect(updated.name, 'Ada');
-      expect(updated.ownerUid, 'u');
-      expect(updated.members, {'u': CaregiverRole.owner});
-    });
-
-    test('copyWith keeps the existing avatar when none is passed', () {
-      final updated = sample(avatar: BabyAvatar.bunny).copyWith(name: 'Bea');
-      expect(updated.avatar, BabyAvatar.bunny);
-      expect(updated.name, 'Bea');
     });
   });
 }

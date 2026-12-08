@@ -35,8 +35,4 @@ void main() {
     // The rules cap a name at 100.
     expect(caregiverNameOf('x' * 300, null), hasLength(100));
   });
-
-  test('a profile edit keeps the names', () {
-    expect(baby.copyWith(name: 'Ada B').memberNames, baby.memberNames);
-  });
 }

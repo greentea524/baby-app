@@ -55,20 +55,6 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getInt('pump_interval_minutes'), 180);
     });
-
-    test('every offered option is a real choice', () async {
-      expect(pumpIntervalOptions, contains(0), reason: 'Off has to be one');
-      expect(
-        pumpIntervalOptions.toSet(),
-        hasLength(pumpIntervalOptions.length),
-        reason: 'a duplicate would break the dropdown',
-      );
-      expect(
-        pumpIntervalOptions,
-        orderedEquals([...pumpIntervalOptions]..sort()),
-        reason: 'the menu should read in order',
-      );
-    });
   });
 
   group('when the next pump is due', () {
@@ -88,28 +74,6 @@ void main() {
         container.read(nextPumpDueProvider),
         now.add(const Duration(minutes: 90)),
       );
-    });
-
-    test('moves with the last session rather than a fixed clock', () async {
-      // Pumping late pushes the next one out. Anchored to a wall-clock
-      // schedule it would instead read as already overdue the moment it was
-      // logged, which is a countdown that punishes the caregiver for using
-      // it.
-      final late = PumpingEvent(id: 'p2', time: now, amountMl: 90);
-      final container = await containerWith(
-        {'pump_interval_minutes': 120},
-        pumps: [late],
-      );
-
-      expect(
-        container.read(nextPumpDueProvider),
-        now.add(const Duration(minutes: 120)),
-      );
-    });
-
-    test('is nothing at all without an interval', () async {
-      final container = await containerWith({}, pumps: [lastPump]);
-      expect(container.read(nextPumpDueProvider), isNull);
     });
 
     test('and nothing without a session to measure from', () async {

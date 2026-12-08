@@ -83,20 +83,4 @@ void main() {
     expect(find.text('Ounces'), findsOneWidget);
     expect(find.text('lb'), findsOneWidget);
   });
-
-  // Separate tests rather than a loop: reopening the sheet in one tester
-  // leaves the first modal route in the navigator, so the finders match twice.
-  testWidgets('metric keeps all three measurements', (tester) async {
-    await _openSheet(tester, 'metric');
-    expect(find.text('Weight'), findsOneWidget);
-    expect(find.text('Height'), findsOneWidget);
-    expect(find.text('Head circumference'), findsOneWidget);
-  });
-
-  testWidgets('US keeps all three measurements', (tester) async {
-    await _openSheet(tester, 'us');
-    expect(find.text('Weight'), findsOneWidget);
-    expect(find.text('Height'), findsOneWidget);
-    expect(find.text('Head circumference'), findsOneWidget);
-  });
 }

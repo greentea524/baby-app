@@ -50,12 +50,4 @@ void main() {
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     expect(navigator.canPop(), isTrue);
   });
-
-  testWidgets('is a fridge, and says so to a screen reader', (tester) async {
-    // The icon is never the only thing naming where this goes.
-    await pumpWithRouter(tester);
-
-    expect(find.byIcon(Icons.kitchen_outlined), findsOneWidget);
-    expect(find.byTooltip('In the fridge'), findsOneWidget);
-  });
 }

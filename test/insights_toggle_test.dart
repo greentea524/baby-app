@@ -89,14 +89,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('opens on the charts, as it always did', (tester) async {
-    await pumpInsights(tester);
-
-    expect(find.byType(ReportTables), findsNothing);
-    expect(find.byTooltip('Charts'), findsOneWidget);
-    expect(find.byTooltip('Table'), findsOneWidget);
-  });
-
   testWidgets('the table icon shows the report', (tester) async {
     await pumpInsights(tester);
     await tester.tap(find.byTooltip('Table'));

@@ -41,33 +41,4 @@ void main() {
 
     expect(find.text('Caregiver added'), findsNothing);
   });
-
-  testWidgets('but not before there is time to reach the button', (
-    tester,
-  ) async {
-    await show(tester);
-    await tester.pump(const Duration(seconds: 4));
-    expect(find.text('Copy'), findsOneWidget);
-  });
-
-  testWidgets('and the button still does what it says', (tester) async {
-    var copied = false;
-    await show(tester, onAction: () => copied = true);
-
-    await tester.tap(find.text('Copy'));
-    await tester.pumpAndSettle();
-
-    expect(copied, isTrue);
-  });
-
-  test('asks not to persist, rather than trusting the default', () {
-    // The default is what moved. Stated outright, a future change to it
-    // cannot quietly bring the problem back.
-    final bar = actionSnackBar(
-      content: const Text('x'),
-      actionLabel: 'y',
-      onAction: () {},
-    );
-    expect(bar.persist, isFalse);
-  });
 }

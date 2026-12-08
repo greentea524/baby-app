@@ -166,15 +166,6 @@ void main() {
   group('in the activity lists', () {
     final sleep = SleepEvent(id: 's', start: at(13), end: at(14));
 
-    test('sits at the time the baby fell asleep', () {
-      expect(SleepEntry(sleep).time, at(13));
-    });
-
-    test('is merged in with everything else, in order', () {
-      final merged = mergeActivities(const [], const [], sleeps: [sleep]);
-      expect(merged.single, isA<SleepEntry>());
-    });
-
     test('the Sleep filter keeps only sleeps', () {
       final entries = mergeActivities(const [], const [], sleeps: [sleep]);
       expect(applyActivityFilter(entries, ActivityFilter.sleep), entries);

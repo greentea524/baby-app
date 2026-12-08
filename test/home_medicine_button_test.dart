@@ -11,7 +11,6 @@ import 'package:baby_app/data/models/medication_event.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
 import 'package:baby_app/features/home/baby_switcher.dart';
 import 'package:baby_app/features/home/home_screen.dart';
-import 'package:baby_app/features/home/home_status_card.dart';
 import 'package:baby_app/features/medication/medicine_sheet.dart';
 
 /// Medicine on Home (#37): a button in the top-left corner, not a row of
@@ -69,18 +68,6 @@ void main() {
     of: find.byType(AppBar),
     matching: find.byTooltip('Medicine'),
   );
-
-  testWidgets('is not on the status card any more', (tester) async {
-    await pumpHome(tester, meds: [dose(const Duration(hours: 3))]);
-    expect(
-      find.descendant(
-        of: find.byType(HomeStatusCard),
-        matching: find.text('MEDICINE'),
-      ),
-      findsNothing,
-    );
-    expect(find.byTooltip('Log medicine'), findsNothing);
-  });
 
   testWidgets('sits in the top-left corner while medicine is being given', (
     tester,

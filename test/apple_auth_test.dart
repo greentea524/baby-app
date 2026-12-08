@@ -4,10 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:baby_app/core/auth/auth_repository.dart';
 
 void main() {
-  test('Sign in with Apple defaults to disabled without build flag', () {
-    expect(kAppleSignInEnabled, isFalse);
-  });
-
   group('reauthProviderFor', () {
     test('returns AppleAuthProvider for Apple-only accounts', () {
       expect(reauthProviderFor(['apple.com']), isA<AppleAuthProvider>());

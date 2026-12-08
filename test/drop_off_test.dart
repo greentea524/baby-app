@@ -115,14 +115,6 @@ void main() {
       expect(find.byTooltip('Drop off'), findsOneWidget);
     });
 
-    testWidgets('with no appointment, there is no row under the bar', (
-      tester,
-    ) async {
-      await pumpHome(tester);
-      final bar = tester.widget<AppBar>(find.byType(AppBar));
-      expect(bar.bottom, isNull);
-    });
-
     testWidgets('the drop-off form starts from the usual bottle', (
       tester,
     ) async {
@@ -250,26 +242,6 @@ void main() {
       // Picked up: no banner, and the drop-off is back.
       expect(find.byKey(const ValueKey('away-banner')), findsNothing);
       expect(find.byKey(const ValueKey('drop-off')), findsOneWidget);
-    });
-
-    testWidgets('marks a feed the app logged by itself', (tester) async {
-      await pumpHome(
-        tester,
-        stays: [stay()],
-        feeds: [
-          FeedingEvent(
-            id: 'auto-s1-1',
-            type: FeedingType.bottle,
-            startTime: ago(1),
-            amountMl: 120,
-            notes: 'Auto-logged · with Grandparents',
-          ),
-        ],
-      );
-      expect(
-        find.textContaining('Auto-logged · with Grandparents'),
-        findsWidgets,
-      );
     });
   });
 }

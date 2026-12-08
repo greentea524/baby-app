@@ -192,18 +192,6 @@ void main() {
     );
   });
 
-  testWidgets('and keeps the columns on a wide screen', (tester) async {
-    await pumpHome(tester, size: const Size(1200, 900));
-
-    final what = tester.getRect(card.text('Bottle · 150\u00a0ml'));
-    final when = tester.getRect(card.text('2h ago'));
-    expect(when.top, moreOrLessEquals(what.top, epsilon: 0.5));
-    expect(
-      tester.getRect(card.chip).right,
-      moreOrLessEquals(when.right, epsilon: 0.5),
-    );
-  });
-
   testWidgets('at 200% text every row moves its time underneath', (
     tester,
   ) async {

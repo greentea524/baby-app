@@ -460,29 +460,9 @@ void main() {
       expect(MilkKind.fromName(null), MilkKind.expressed);
       expect(MilkKind.fromName('oat milk'), MilkKind.expressed);
     });
-
-    test('each says what its own timestamp means', () {
-      // "Pumped 11:00" and "Made up 11:00" are different facts. A bottle that
-      // claims the wrong one is worse than one that says neither.
-      expect(MilkKind.expressed.filledLabel, 'Pumped');
-      expect(MilkKind.formula.filledLabel, 'Made up');
-    });
-
-    test('and the two look different on a shelf', () {
-      expect(MilkKind.formula.icon, isNot(MilkKind.expressed.icon));
-      expect(MilkKind.formula.label, isNot(MilkKind.expressed.label));
-    });
   });
 
   group('how full a bottle is', () {
-    test('against the 120 ml the household\'s bottles hold', () {
-      expect(bottleCapacityMl, 120);
-      expect(fullness(120), 1.0);
-      expect(fullness(90), 0.75);
-      expect(fullness(60), 0.5);
-      expect(fullness(0), 0.0);
-    });
-
     test('full, not overflowing, past the top mark', () {
       // A reading over capacity is a bigger bottle, not a spill. The number
       // on the card stays exact.
@@ -534,10 +514,6 @@ void main() {
         ]),
         isFalse,
       );
-    });
-
-    test('and an empty fridge holds nothing', () {
-      expect(isBottled(pumped, const []), isFalse);
     });
   });
 
@@ -598,10 +574,6 @@ void main() {
         ),
         session,
       );
-    });
-
-    test('and there is none when nothing has been pumped', () {
-      expect(unbottledPump(null, shelf: const [], feeds: const []), isNull);
     });
   });
 

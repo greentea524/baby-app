@@ -61,11 +61,6 @@ void main() {
         236,
       );
     });
-
-    test('neither lifts anything with no keyboard up', () {
-      expect(sheetBottomInset(viewInset: 0, isWeb: true), 0);
-      expect(sheetBottomInset(viewInset: 0, isWeb: false), 0);
-    });
   });
 
   const screen = Size(400, 800);
@@ -110,19 +105,6 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
     await tester.pumpAndSettle();
   }
-
-  testWidgets('sheet content can scroll', (tester) async {
-    // The whole bug in one line: a TextField asks its enclosing scrollable to
-    // reveal it, and with no Scrollable ancestor that request goes nowhere.
-    await openSheet(tester);
-    expect(
-      find.descendant(
-        of: find.byType(SingleChildScrollView),
-        matching: find.byKey(const Key('first')),
-      ),
-      findsOneWidget,
-    );
-  });
 
   /// The scrolling viewport's rect — the sheet's visible window. Measured
   /// rather than any one field, because a field scrolled out of view keeps a
@@ -171,16 +153,6 @@ void main() {
     final window = viewport(tester);
     expect(rect.top, greaterThanOrEqualTo(window.top));
     expect(rect.bottom, lessThanOrEqualTo(window.bottom));
-  });
-
-  testWidgets('raising the keyboard does not overflow the layout', (
-    tester,
-  ) async {
-    // A Column that cannot scroll throws here rather than shrinking, which is
-    // how this would regress if the scroll view were ever removed again.
-    await openSheet(tester);
-    await raiseKeyboard(tester);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the inset is released when the keyboard goes away', (

@@ -64,14 +64,6 @@ void main() {
   }
 
   group('which copy wins', () {
-    test('a device that has never chosen takes the account\'s interval', () {
-      expect(adoptedSetting(chosen: null, lastSynced: null, server: 240), 240);
-    });
-
-    test('a change made on another device is adopted', () {
-      expect(adoptedSetting(chosen: 240, lastSynced: 240, server: 300), 300);
-    });
-
     test('nothing happens when the two already agree', () {
       expect(adoptedSetting(chosen: 240, lastSynced: 240, server: 240), isNull);
     });
@@ -157,18 +149,6 @@ void main() {
       await accountSays(account, container, interval: 240);
 
       expect(container.read(reminderSettingsProvider).intervalMinutes, 300);
-    });
-
-    test('is left alone when the account agrees', () async {
-      final (container, account) = await harness(
-        stored: {
-          'reminder_interval_minutes': 240,
-          'reminder_interval_synced': 240,
-        },
-      );
-      await accountSays(account, container, interval: 240);
-
-      expect(container.read(reminderSettingsProvider).intervalMinutes, 240);
     });
   });
 

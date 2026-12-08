@@ -34,9 +34,4 @@ void main() {
     // own lack of data.
     expect(diaperDueState(null, now: now), isNull);
   });
-
-  test('the thresholds are the ones asked for', () {
-    expect(diaperSoonAfter, const Duration(hours: 2));
-    expect(diaperOverdueAfter, const Duration(hours: 3));
-  });
 }

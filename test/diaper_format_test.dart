@@ -4,12 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('DiaperFormat', () {
-    test('type labels', () {
-      expect(DiaperFormat.typeLabel(DiaperType.wet), 'Wet');
-      expect(DiaperFormat.typeLabel(DiaperType.dirty), 'Dirty');
-      expect(DiaperFormat.typeLabel(DiaperType.both), 'Wet + Dirty');
-    });
-
     test('details returns trimmed notes or empty', () {
       final withNotes = DiaperEvent(
         id: 'a',

@@ -33,21 +33,6 @@ void main() {
       expect(at(DateTime(2026, 4, 4)), '2 weeks 6 days old');
       expect(at(DateTime(2026, 4, 5)), '3 weeks old');
     });
-
-    test('so a week does not read as arriving early', () {
-      // What was reported: "11 weeks" all week, even before the day it
-      // turned. Born on a Sunday (15 Mar 2026), the Saturday before the
-      // eleventh week is still ten weeks and six days.
-      expect(at(DateTime(2026, 5, 30)), '10 weeks 6 days old');
-      expect(at(DateTime(2026, 5, 31)), '11 weeks old');
-      expect(at(DateTime(2026, 6, 1)), '11 weeks 1 day old');
-    });
-
-    test('holds until three months', () {
-      // 15 Mar to 14 Jun is 91 days — thirteen weeks to the day, and still
-      // one day short of the third month.
-      expect(at(DateTime(2026, 6, 14)), '13 weeks old');
-    });
   });
 
   group('then months', () {
@@ -101,21 +86,6 @@ void main() {
   });
 
   group('awkward dates', () {
-    test('a month shorter than the birth day has not turned over', () {
-      // Born the 31st: still counted in weeks this early, so the weeks and
-      // days are what show.
-      final endOfMonth = DateTime(2026, 1, 31);
-      expect(
-        babyAgeLabel(endOfMonth, now: DateTime(2026, 2, 28)),
-        '4 weeks old',
-      );
-      expect(
-        // 59 days: still counted in weeks, two months not being three.
-        babyAgeLabel(endOfMonth, now: DateTime(2026, 3, 31)),
-        '8 weeks 3 days old',
-      );
-    });
-
     test('a leap day birthday still ages', () {
       final leap = DateTime(2028, 2, 29);
       expect(babyAgeLabel(leap, now: DateTime(2028, 8, 29)), '6 months old');

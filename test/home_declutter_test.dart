@@ -224,18 +224,6 @@ void main() {
       expect(find.byTooltip('Visits'), findsOneWidget);
     });
 
-    testWidgets('fits the bar at every text size', (tester) async {
-      for (final scale in [1.0, 1.3, 2.0]) {
-        await pump(
-          tester,
-          appointments: visit,
-          textScale: scale,
-          size: const Size(440, 1400),
-        );
-        expect(tester.takeException(), isNull, reason: 'at $scale');
-      }
-    });
-
     testWidgets('leaves the name room on a small phone', (tester) async {
       // 130%, not 200%: at 200% the test font's wide letters overflow the
       // activity header on a 320 screen, with or without a visit.

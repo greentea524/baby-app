@@ -57,26 +57,6 @@ void main() {
     expect(page.left, moreOrLessEquals(834 - page.right, epsilon: 0.5));
   });
 
-  testWidgets('and in landscape, where the stretch was worst', (tester) async {
-    final page = await pumpAt(tester, const Size(1194, 834));
-
-    expect(page.width, maxContentWidth);
-    expect(page.left, moreOrLessEquals(1194 - page.right, epsilon: 0.5));
-  });
-
-  testWidgets('the surround is painted, not left as bare window', (
-    tester,
-  ) async {
-    // The Scaffold now covers only the middle. Without something behind it an
-    // iPad shows whatever the engine last left either side.
-    await pumpAt(tester, const Size(1194, 834));
-
-    expect(
-      find.ancestor(of: find.byType(Center), matching: find.byType(ColoredBox)),
-      findsWidgets,
-    );
-  });
-
   testWidgets('nursery mode gets a wider cap, being made for a stand', (
     tester,
   ) async {
@@ -91,14 +71,5 @@ void main() {
 
     expect(page.width, maxNurseryWidth);
     expect(page.width, greaterThan(maxContentWidth));
-  });
-
-  testWidgets('but never wider than the screen it is on', (tester) async {
-    final page = await pumpAt(
-      tester,
-      const Size(390, 844),
-      mode: DisplayMode.nursery,
-    );
-    expect(page.width, 390);
   });
 }

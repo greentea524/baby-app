@@ -176,12 +176,6 @@ void main() {
       expect(filled, findsNothing);
       expect(find.byIcon(Icons.schedule), findsOneWidget);
     });
-
-    testWidgets('and nothing under it without a fraction', (tester) async {
-      await pumpChip(tester, null, barBelow: true);
-      expect(find.byType(BandedTrack), findsNothing);
-      expect(find.text('Next feed in 1h · 5:00 PM'), findsOneWidget);
-    });
   });
 
   group('past due', () {

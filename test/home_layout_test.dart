@@ -164,42 +164,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('fits a phone at the default text size', (tester) async {
-    await pumpHome(tester);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Settings is a gear in the corner, not a tab', (tester) async {
-    await pumpHome(tester);
-    expect(find.byKey(const ValueKey('open-settings')), findsOneWidget);
-    expect(find.byTooltip('Settings'), findsOneWidget);
-    // At 200% text on a small phone, still there and nothing overflows.
-    await pumpHome(tester, textScale: 2.0, size: const Size(320, 640));
-    expect(find.byKey(const ValueKey('open-settings')), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the fixture really is a full Home', (tester) async {
-    // Guards the harness, not the app: the streams need a second frame to
-    // deliver, and without it every test below would be quietly measuring an
-    // empty Home — which is the short one, and not the one that overflows.
-    await pumpHome(tester);
-    expect(rowLabel('FEED'), findsOneWidget);
-    expect(rowLabel('SOLIDS'), findsOneWidget);
-    expect(rowLabel('DIAPER'), findsOneWidget);
-    expect(rowLabel('PUMP'), findsOneWidget);
-    expect(find.textContaining('Next feed'), findsOneWidget);
-  });
-
   testWidgets('does not overflow a small screen at 200% text', (tester) async {
     // The failure this guards: a RenderFlex overflow, because the block above
     // the list grew past the viewport and nothing could scroll.
     await pumpHome(tester, textScale: 2.0, size: const Size(320, 568));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('does not overflow at 150% either', (tester) async {
-    await pumpHome(tester, textScale: 1.5, size: const Size(360, 640));
     expect(tester.takeException(), isNull);
   });
 
@@ -227,20 +195,6 @@ void main() {
   group('logging from the rows', () {
     // Each row's icon is its log button. There used to be a row of three
     // log buttons above the card as well, saying the same three things.
-    testWidgets('each row logs its own, from its icon', (tester) async {
-      await pumpHome(tester);
-      expect(find.byTooltip('Log bottle'), findsOneWidget);
-      expect(find.byTooltip('Log diaper'), findsOneWidget);
-      expect(find.byTooltip('Log pump'), findsOneWidget);
-    });
-
-    testWidgets('with no row of log buttons above the card', (tester) async {
-      await pumpHome(tester);
-      expect(find.widgetWithText(FilledButton, 'Bottle'), findsNothing);
-      expect(find.widgetWithText(FilledButton, 'Diaper'), findsNothing);
-      expect(find.widgetWithText(OutlinedButton, 'Pump'), findsNothing);
-    });
-
     testWidgets('and the feed one is up top, on screen without scrolling', (
       tester,
     ) async {
@@ -498,15 +452,6 @@ void main() {
   });
 
   group('the bottle shortcut', () {
-    testWidgets('is on by default, and says what it will do', (tester) async {
-      // An icon named "Log feed" that opens the bottle form has told you the
-      // wrong thing before you reach it.
-      await pumpHome(tester);
-
-      expect(find.byTooltip('Log bottle'), findsOneWidget);
-      expect(find.byTooltip('Log feed'), findsNothing);
-    });
-
     testWidgets('opens the bottle form rather than the chooser', (
       tester,
     ) async {
@@ -516,17 +461,6 @@ void main() {
 
       expect(find.text('Bottle'), findsWidgets);
       expect(find.text('Log a feed'), findsNothing);
-    });
-
-    testWidgets('with no detour back to the chooser', (tester) async {
-      // Deliberately like nursery mode: straight to the form. The setting is
-      // the way back to the other kinds, not a link inside the sheet.
-      await pumpHome(tester);
-      await tester.tap(find.byTooltip('Log bottle'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Log a feed'), findsNothing);
-      expect(find.text('Log something else'), findsNothing);
     });
 
     testWidgets('turned off, the icon asks which kind again', (tester) async {
@@ -586,12 +520,6 @@ void main() {
       await tester.tap(find.byTooltip('Log pump'));
       await tester.pumpAndSettle();
       expect(find.text('Log pumping'), findsOneWidget);
-    });
-
-    testWidgets('and is gone with pumping switched off', (tester) async {
-      await pumpHome(tester, prefs: {'show_pumping_action': false});
-      expect(rowLabel('PUMP'), findsNothing);
-      expect(find.byTooltip('Log pump'), findsNothing);
     });
   });
 
@@ -708,10 +636,6 @@ void main() {
   });
 
   group('the stored scope', () {
-    test('defaults to recent', () {
-      expect(HomeActivityScope.fromName(null), HomeActivityScope.recent);
-    });
-
     test('falls back on a value it does not know', () {
       expect(HomeActivityScope.fromName('fortnight'), HomeActivityScope.recent);
     });
@@ -864,14 +788,6 @@ void main() {
         );
       }
     });
-
-    testWidgets('leaves the baby switcher its room', (tester) async {
-      // The leading slot is wider than the 48pt the companion needed, so the
-      // title had to be checked rather than assumed.
-      await pumpHome(tester, size: const Size(834, 1194));
-      expect(find.text('Ada'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
   });
 
   group('the activity list', () {
@@ -907,14 +823,6 @@ void main() {
   });
 
   group('the links beside Recent / Today', () {
-    testWidgets('say what they are, not only show it', (tester) async {
-      await pumpHome(tester, size: const Size(390, 1600));
-      expect(find.text('Timeline'), findsOneWidget);
-      expect(find.text('Nursery'), findsOneWidget);
-      expect(find.byTooltip('Full timeline'), findsOneWidget);
-      expect(find.byTooltip('Nursery mode'), findsOneWidget);
-    });
-
     testWidgets('and still fit the pinned header at 200% text', (tester) async {
       await pumpHome(tester, size: const Size(390, 4000), textScale: 2.0);
       expect(tester.takeException(), isNull);

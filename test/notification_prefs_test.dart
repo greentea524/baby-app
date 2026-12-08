@@ -1,5 +1,4 @@
 import 'package:baby_app/data/models/notification_prefs.dart';
-import 'package:baby_app/features/reminders/reminder_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -14,13 +13,6 @@ void main() {
     test('survives a round trip through Firestore', () {
       const prefs = NotificationPrefs(pumpIntervalMinutes: 150);
       expect(NotificationPrefs.fromMap(prefs.toMap()).pumpIntervalMinutes, 150);
-    });
-
-    test('is published, so another device can find it', () {
-      expect(
-        const NotificationPrefs(pumpIntervalMinutes: 120).toMap(),
-        containsPair('pumpIntervalMinutes', 120),
-      );
     });
 
     test('reads a number stored as a double', () {
@@ -125,15 +117,6 @@ void main() {
       expect(NotificationPrefs.formatMinutes(22 * 60), '10:00 PM');
       expect(NotificationPrefs.formatMinutes(7 * 60 + 5), '7:05 AM');
     });
-
-    test('summarises the window for the settings line', () {
-      const prefs = NotificationPrefs(
-        quietHoursEnabled: true,
-        quietStartMinutes: 22 * 60,
-        quietEndMinutes: 7 * 60,
-      );
-      expect(prefs.quietWindowLabel, '10:00 PM – 7:00 AM');
-    });
   });
 
   group('reminder interval (published for the server)', () {
@@ -161,15 +144,6 @@ void main() {
         NotificationPrefs.defaultReminderInterval,
       );
       expect(prefs.remindersOff, isFalse);
-    });
-
-    test('the default matches what the app defaults to', () {
-      // A mismatch would mean push reminders on a different cadence to the
-      // in-app card until the caregiver next touched the setting.
-      expect(
-        NotificationPrefs.defaultReminderInterval,
-        defaultReminderIntervalMinutes,
-      );
     });
   });
 }

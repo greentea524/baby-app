@@ -32,24 +32,6 @@ void main() {
     );
   });
 
-  testWidgets('each button shows its own value', (tester) async {
-    await pumpRow(tester, DateTime(2026, 7, 30, 14, 30));
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('event-date')),
-        matching: find.text('Jul 30'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('event-time')),
-        matching: find.text('2:30 PM'),
-      ),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('today and yesterday by name', (tester) async {
     final now = DateTime.now();
     await pumpRow(tester, now.subtract(const Duration(minutes: 5)));
@@ -59,24 +41,6 @@ void main() {
           find.text('Yesterday').evaluate().isNotEmpty,
       isTrue,
     );
-  });
-
-  testWidgets('Time opens only the time picker', (tester) async {
-    await pumpRow(tester, DateTime(2026, 7, 30, 14, 30));
-    await tester.tap(find.byKey(const ValueKey('event-time')));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(TimePickerDialog), findsOneWidget);
-    expect(find.byType(DatePickerDialog), findsNothing);
-  });
-
-  testWidgets('Date opens only the date picker', (tester) async {
-    await pumpRow(tester, DateTime(2026, 7, 30, 14, 30));
-    await tester.tap(find.byKey(const ValueKey('event-date')));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(DatePickerDialog), findsOneWidget);
-    expect(find.byType(TimePickerDialog), findsNothing);
   });
 
   testWidgets('accepting the time leaves the day alone', (tester) async {

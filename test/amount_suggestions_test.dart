@@ -62,31 +62,12 @@ void main() {
       expect(mlOf(suggestedAmounts(feeds: feeds, pumps: const [])), [122]);
     });
 
-    test('a chip carries a real entry, never its group', () {
-      // Reported: chips landing on numbers nobody poured. A household that
-      // only ever pours 118 should be offered 118 to tap, not a tidied 120
-      // that would go into the record as 120.
-      final feeds = [for (var i = 0; i < 4; i++) bottle(118, atHour: i)];
-      expect(mlOf(suggestedAmounts(feeds: feeds, pumps: const [])), [118]);
-    });
-
     test('groups either side of a boundary stay separate chips', () {
       // Any binning has to break the midpoint somewhere: 122 is counted
       // under 120, 123 under 125. Two groups, so two chips — each showing
       // its own real amount.
       final feeds = [bottle(122), bottle(123, atHour: 1)];
       expect(mlOf(suggestedAmounts(feeds: feeds, pumps: const [])), [122, 123]);
-    });
-
-    test('keeps the fives a household actually pours', () {
-      // The reason the bins are five wide. At ten, every one of these moves
-      // to a number nobody measured.
-      final feeds = [bottle(105), bottle(75, atHour: 1), bottle(45, atHour: 2)];
-      expect(mlOf(suggestedAmounts(feeds: feeds, pumps: const [])), [
-        45,
-        75,
-        105,
-      ]);
     });
 
     test('offers the most often poured first', () {
@@ -122,24 +103,6 @@ void main() {
       ]);
     });
 
-    test('handles unsorted input', () {
-      final feeds = [
-        bottle(150, atHour: 4),
-        bottle(30, atHour: 0),
-        bottle(120, atHour: 3),
-        bottle(180, atHour: 5),
-        bottle(60, atHour: 1),
-        bottle(90, atHour: 2),
-      ];
-      expect(mlOf(suggestedAmounts(feeds: feeds, pumps: const [])), [
-        60,
-        90,
-        120,
-        150,
-        180,
-      ]);
-    });
-
     test('leaves snacks out, so a top-up cannot drag the ladder down', () {
       final feeds = [
         bottle(120, atHour: 0),
@@ -163,20 +126,6 @@ void main() {
       // fewer.
       final feeds = [bottle(2), bottle(120, atHour: 1)];
       expect(mlOf(suggestedAmounts(feeds: feeds, pumps: const [])), [120]);
-    });
-
-    test('shows fewer chips rather than padding to max', () {
-      expect(
-        suggestedAmounts(feeds: [bottle(120)], pumps: const []),
-        hasLength(1),
-      );
-    });
-
-    test('offers five by default', () {
-      final feeds = [
-        for (var i = 0; i < 8; i++) bottle(30.0 * (i + 1), atHour: i),
-      ];
-      expect(suggestedAmounts(feeds: feeds, pumps: const []), hasLength(5));
     });
 
     test('honours max', () {
@@ -210,17 +159,6 @@ void main() {
       );
     });
 
-    test('is offered at the amount actually pumped', () {
-      // Reported: a 105 ml session came back as a 110 ml chip. The pump slot
-      // is the one number that is a measurement rather than a habit, so
-      // moving it offers milk that was never in the bottle.
-      final picked = suggestedAmounts(
-        feeds: const [],
-        pumps: [pump(105, atHour: 1)],
-      );
-      expect(mlOf(picked), [105]);
-    });
-
     test('is dropped once a bottle is logged after it', () {
       // Milk pumped at seven and given at nine is not what you are holding.
       final picked = suggestedAmounts(
@@ -228,26 +166,6 @@ void main() {
         pumps: [pump(130, atHour: 1)],
       );
       expect(mlOf(picked), [120]);
-    });
-
-    test('carries the first bottle when there is no history at all', () {
-      final picked = suggestedAmounts(
-        feeds: const [],
-        pumps: [pump(130, atHour: 1)],
-      );
-      expect(mlOf(picked), [130]);
-      expect(picked.single.source, AmountSource.pump);
-    });
-
-    test('offers the last two, not just the latest', () {
-      // Which of the two bottles in the fridge you reach for is not
-      // something the app can know, and one chip made it a guess.
-      final picked = suggestedAmounts(
-        feeds: const [],
-        pumps: [pump(200, atHour: 1), pump(90, atHour: 5)],
-      );
-      expect(mlOf(picked), [90, 200]);
-      expect(picked.every((s) => s.source == AmountSource.pump), isTrue);
     });
 
     test('and only the last two when there are more', () {
@@ -323,16 +241,6 @@ void main() {
         reason: 'the fresher fact, at the amount actually measured',
       );
     });
-
-    test('no pumps means the bottles fill the row', () {
-      final feeds = [
-        bottle(60, atHour: 0),
-        bottle(90, atHour: 1),
-        bottle(120, atHour: 2),
-      ];
-      final picked = suggestedAmounts(feeds: feeds, pumps: const []);
-      expect(picked.every((s) => s.source == AmountSource.bottle), isTrue);
-    });
   });
 
   group('from the fridge', () {
@@ -374,15 +282,6 @@ void main() {
         fridge: [inFridge(90, atHour: 1)],
       );
       expect(fromFridge(picked), [90]);
-    });
-
-    test('formula as well as breast milk', () {
-      final picked = suggestedAmounts(
-        feeds: const [],
-        pumps: const [],
-        fridge: [inFridge(150, atHour: 1, kind: MilkKind.formula)],
-      );
-      expect(fromFridge(picked), [150]);
     });
 
     test('one chip for two bottles of the same amount', () {

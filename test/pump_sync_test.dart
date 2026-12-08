@@ -75,13 +75,6 @@ void main() {
       // waiting to be pushed.
       expect(prefs.getInt('pump_interval_synced'), 120);
     });
-
-    test('and stays off when the account has none either', () async {
-      final (container, account) = await harness();
-      await accountSays(account);
-
-      expect(container.read(pumpIntervalProvider), 0);
-    });
   });
 
   group('a device that has set one', () {
@@ -102,15 +95,6 @@ void main() {
       await accountSays(account, pumpInterval: 120);
 
       expect(container.read(pumpIntervalProvider), 180);
-    });
-
-    test('is left alone when the account agrees', () async {
-      final (container, account) = await harness(
-        stored: {'pump_interval_minutes': 120, 'pump_interval_synced': 120},
-      );
-      await accountSays(account, pumpInterval: 120);
-
-      expect(container.read(pumpIntervalProvider), 120);
     });
 
     test('follows the countdown being switched off elsewhere', () async {

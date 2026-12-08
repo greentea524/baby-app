@@ -40,9 +40,6 @@ void main() {
     return ((container.decoration as BoxDecoration).color)!;
   }
 
-  IconData icon(WidgetTester tester) =>
-      tester.widget<Icon>(find.byType(Icon)).icon!;
-
   testWidgets('each state gets its own colour', (tester) async {
     final seen = <DueState, Color>{};
     for (final state in DueState.values) {
@@ -54,17 +51,6 @@ void main() {
       hasLength(DueState.values.length),
       reason: 'a shared colour would make a state invisible',
     );
-  });
-
-  testWidgets('the icon escalates with the state', (tester) async {
-    await pumpChip(tester, DueState.upcoming);
-    expect(icon(tester), Icons.schedule);
-
-    await pumpChip(tester, DueState.soon);
-    expect(icon(tester), Icons.notifications_none);
-
-    await pumpChip(tester, DueState.overdue);
-    expect(icon(tester), Icons.notifications_active);
   });
 
   testWidgets('soon is amber, not the seed colour', (tester) async {

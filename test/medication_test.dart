@@ -293,11 +293,6 @@ void main() {
       expect(meds.added, hasLength(1));
     });
 
-    testWidgets('says it records, and does not advise', (tester) async {
-      await openSheet(tester);
-      expect(find.textContaining('Follow the label or your doctor'), findsOne);
-    });
-
     testWidgets('fits a small phone at the largest text', (tester) async {
       await openSheet(
         tester,

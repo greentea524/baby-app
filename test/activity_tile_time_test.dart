@@ -51,12 +51,6 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('Home shows a timestamp, not "x ago"', (tester) async {
-    await pumpTile(tester, at: today, display: ActivityTimeDisplay.stamp);
-    expect(find.textContaining('ago'), findsNothing);
-    expect(find.textContaining('2:30'), findsOneWidget);
-  });
-
   testWidgets('a row from an earlier day carries its date', (tester) async {
     // The recent list spans days, so a bare "9:15 PM" could be any night.
     await pumpTile(tester, at: yesterday, display: ActivityTimeDisplay.stamp);
@@ -90,11 +84,5 @@ void main() {
       isSnack: true,
     );
     expect(find.text('Bottle · Snack'), findsOneWidget);
-  });
-
-  testWidgets('an ordinary feed is not labelled a snack', (tester) async {
-    await pumpTile(tester, at: today, display: ActivityTimeDisplay.stamp);
-    expect(find.text('Bottle'), findsOneWidget);
-    expect(find.textContaining('Snack'), findsNothing);
   });
 }

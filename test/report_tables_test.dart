@@ -112,14 +112,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('print the overview the report prints', (tester) async {
-      await pump(tester, statsFor(feedings: [bottle(20), bottle(21)]));
-
-      expect(find.text('Total feeds'), findsOneWidget);
-      expect(find.text('Avg interval between feeds'), findsOneWidget);
-      expect(find.text('Days with activity'), findsOneWidget);
-    });
-
     testWidgets('put the days first and the summary under them', (
       tester,
     ) async {

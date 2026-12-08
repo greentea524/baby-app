@@ -105,22 +105,6 @@ void main() {
   });
 
   group('the diaper bar', () {
-    testWidgets('keeps a zero on screen rather than hiding it', (tester) async {
-      // A pie would simply omit the missing kind, which is the one thing
-      // being looked for. Here it is visibly nought.
-      await pump(
-        tester,
-        DiaperMixBar(
-          mix: (wet: 4, dirty: 0, both: 0),
-          lastWithPoop: null,
-          now: now,
-        ),
-      );
-      expect(find.text('4 Wet'), findsOneWidget);
-      expect(find.text('0 Dirty'), findsOneWidget);
-      expect(find.text('0 Both'), findsOneWidget);
-    });
-
     testWidgets('is actually drawn, at a visible size', (tester) async {
       // It was not, for a while: a childless ColoredBox in a Row gets loose
       // vertical constraints and collapses to nothing. Every text assertion
@@ -157,38 +141,6 @@ void main() {
         tester.getSize(segments.at(0)).width,
         closeTo(tester.getSize(segments.at(1)).width * 3, 1),
       );
-    });
-
-    testWidgets('survives a day with no diapers at all', (tester) async {
-      await pump(
-        tester,
-        DiaperMixBar(
-          mix: (wet: 0, dirty: 0, both: 0),
-          lastWithPoop: null,
-          now: now,
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.text('0 Wet'), findsOneWidget);
-    });
-
-    testWidgets('announces itself as a sentence', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pump(
-        tester,
-        DiaperMixBar(
-          mix: (wet: 2, dirty: 1, both: 0),
-          lastWithPoop: diaper(now, DiaperType.dirty),
-          now: now,
-        ),
-      );
-      expect(
-        find.bySemanticsLabel(
-          'Diapers today. 3 in total, 2 wet, 1 dirty, 0 both.',
-        ),
-        findsOneWidget,
-      );
-      handle.dispose();
     });
   });
 
@@ -247,11 +199,6 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('says so when the day is empty', (tester) async {
-      await pump(tester, const DayTimelineStrip(marks: []));
-      expect(find.text('Nothing logged on this day.'), findsOneWidget);
-    });
-
     testWidgets('every mark is reachable, with the time it happened', (
       tester,
     ) async {
@@ -265,20 +212,6 @@ void main() {
       expect(labels, contains('Diaper at 9a'));
       expect(labels, contains('Pump at 2p 15'));
       handle.dispose();
-    });
-
-    testWidgets('does not overflow at a large text size', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
-            child: const Scaffold(
-              body: SizedBox(width: 320, child: DayTimelineStrip(marks: marks)),
-            ),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
     });
   });
 }

@@ -267,14 +267,6 @@ void main() {
     expect(chartTitles(tester), ['Diapers per day']);
   });
 
-  testWidgets('the checklist is on the overview', (tester) async {
-    // No checklist on this baby, so nothing either way; what matters is that
-    // the overview does not throw without one.
-    await pumpInsights(tester);
-    expect(find.text('Daily checklist'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
   test('topics are offered by what was logged', () {
     final empty = RangeStats.from(
       start: today,

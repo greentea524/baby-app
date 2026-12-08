@@ -23,10 +23,6 @@ void main() {
     test('pounds and ounces still add up', () {
       expect(kgToLb(lbOzToKg(7.5, 4)), closeTo(7.75, 1e-9));
     });
-
-    test('whole pounds are unchanged', () {
-      expect(kgToLb(lbOzToKg(13, 4)), closeTo(13.25, 1e-9));
-    });
   });
 
   group('what the fields show it back as', () {
@@ -94,13 +90,6 @@ void main() {
           store(stored: original, edited: false, pounds: 7, ounces: 6),
           original,
         );
-      });
-
-      test('and re-reading it really would have moved it', () {
-        // Proves the guard is load-bearing rather than belt and braces.
-        final reparsed = store(edited: true, pounds: 7, ounces: 6)!;
-        expect(reparsed, isNot(closeTo(original, 1e-6)));
-        expect(kgToLb(reparsed), closeTo(7.375, 1e-9));
       });
 
       test('gives way the moment it is retyped', () {

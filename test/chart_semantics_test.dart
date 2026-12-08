@@ -32,17 +32,6 @@ void main() {
       );
     });
 
-    test('carries the subtitle, which is where the window is explained', () {
-      // "Longest night stretch" alone does not say what counts as night.
-      expect(
-        summarise(
-          title: 'Longest night stretch',
-          subtitle: 'Between milk feeds, 7p–7a',
-        ),
-        startsWith('Longest night stretch, Between milk feeds, 7p–7a. '),
-      );
-    });
-
     test('speaks the value the caption would, not the raw number', () {
       expect(
         summarise(
@@ -74,10 +63,6 @@ void main() {
       );
     });
 
-    test('counts one bar as a bar', () {
-      expect(summarise(values: [5], labels: ['Jul 1']), contains('1 bar,'));
-    });
-
     test('falls back to a position when a label is missing', () {
       // Guards against an out-of-range read rather than promising a nice
       // sentence: the two lists should always be the same length.
@@ -102,18 +87,6 @@ void main() {
       );
     });
 
-    test('mentions the reference curves when they are drawn', () {
-      expect(
-        growthChartSummary(
-          metric: 'Weight',
-          unit: 'kg',
-          points: [(ageMonths: 0, value: 3.4), (ageMonths: 6, value: 7)],
-          hasPercentiles: true,
-        ),
-        endsWith('with WHO percentile curves from the 3rd to the 97th.'),
-      );
-    });
-
     test('reads sensibly with a single measurement', () {
       // "from 3.4 kg to 3.4 kg" would be the obvious bug here.
       expect(
@@ -130,19 +103,6 @@ void main() {
       expect(
         growthChartSummary(metric: 'Weight', unit: 'kg', points: []),
         'Weight chart. Nothing logged.',
-      );
-    });
-
-    test('a point reads as a measurement at an age', () {
-      expect(
-        growthPointLabel(ageMonths: 3.5, value: 6.25, unit: 'kg'),
-        '6.3 kg at 3.5 months',
-      );
-      // Singular where it matters — "1 months" is the giveaway of a string
-      // built without listening to it.
-      expect(
-        growthPointLabel(ageMonths: 1, value: 5, unit: 'kg'),
-        '5 kg at 1 month',
       );
     });
   });

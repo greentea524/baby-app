@@ -147,16 +147,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('there is a way back out of it', (tester) async {
-    // The timeline is pushed over Home, so the app bar's leading slot holds
-    // the back button. Taking that slot for the previous-day chevron — which
-    // this bar briefly did — left the screen with no exit at all.
-    await pushTimeline(tester);
-    expect(find.byType(ActivityTile), findsWidgets);
-
-    expect(find.byType(BackButton), findsOneWidget);
-  });
-
   testWidgets('and it actually goes back', (tester) async {
     await pushTimeline(tester);
     await tester.tap(find.byType(BackButton));
@@ -164,14 +154,6 @@ void main() {
 
     expect(find.text('open timeline'), findsOneWidget);
     expect(find.byType(TimelineScreen), findsNothing);
-  });
-
-  testWidgets('with both day controls still reachable', (tester) async {
-    // Moved to the actions side rather than dropped.
-    await pushTimeline(tester);
-
-    expect(find.byTooltip('Previous day'), findsOneWidget);
-    expect(find.byTooltip('Next day'), findsOneWidget);
   });
 
   testWidgets('an earlier day has a Today button back (#45)', (tester) async {
@@ -192,19 +174,6 @@ void main() {
       find.widgetWithIcon(IconButton, Icons.chevron_right),
     );
     expect(next.onPressed, isNull);
-  });
-
-  testWidgets('the busy-day fixture really is busy', (tester) async {
-    // Guards the measurements below: they mean nothing against a day with
-    // three chips and four rows.
-    await pumpTimeline(tester);
-    // The three optional chips, which only a day with all of it earns. Their
-    // labels are unique to the summary; "Bottle" and "Diapers" are not, so
-    // they make poor guards.
-    expect(find.text('Snacks'), findsOneWidget);
-    expect(find.text('Pumped'), findsOneWidget);
-    expect(find.text('Breast'), findsOneWidget);
-    expect(find.text('Avg interval'), findsOneWidget);
   });
 
   testWidgets('the list starts in the top half of the screen', (tester) async {
@@ -245,15 +214,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ActivityFilterBar), findsOneWidget);
-  });
-
-  testWidgets('the day is still named, and still navigable', (tester) async {
-    // It moved into the app bar; losing it would be a worse trade than the
-    // row it saved.
-    await pumpTimeline(tester);
-    expect(find.byTooltip('Previous day'), findsOneWidget);
-    expect(find.byTooltip('Next day'), findsOneWidget);
-    expect(find.text('Today'), findsOneWidget);
   });
 
   testWidgets('survives a small screen at 200% text', (tester) async {

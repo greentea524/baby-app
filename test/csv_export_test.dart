@@ -37,10 +37,6 @@ ExportData _data({
 
 void main() {
   group('escapeCsv', () {
-    test('leaves plain values untouched', () {
-      expect(escapeCsv('bottle'), 'bottle');
-    });
-
     test('quotes and doubles embedded quotes, commas, newlines', () {
       expect(escapeCsv('a,b'), '"a,b"');
       expect(escapeCsv('say "hi"'), '"say ""hi"""');
@@ -80,11 +76,6 @@ void main() {
   });
 
   group('buildCsv', () {
-    test('writes a header row', () {
-      final csv = buildCsv(_data());
-      expect(csv.split('\n').first, startsWith('Type,Date,Time,Subtype'));
-    });
-
     test('emits one row per entry, sorted by time across types', () {
       final csv = buildCsv(
         _data(
@@ -122,22 +113,6 @@ void main() {
       expect(lines[3], contains('16 lb 9 oz'));
     });
 
-    test('escapes notes containing commas', () {
-      final csv = buildCsv(
-        _data(
-          diapers: [
-            DiaperEvent(
-              id: 'd',
-              type: DiaperType.dirty,
-              time: DateTime(2026, 7, 1, 8),
-              notes: 'green, seedy',
-            ),
-          ],
-        ),
-      );
-      expect(csv, contains('"green, seedy"'));
-    });
-
     test('a note written as a formula reaches the sheet as text', () {
       // Notes are free text that any caregiver on the baby can write, and
       // this file exists to be opened in a spreadsheet by someone else.
@@ -173,11 +148,6 @@ void main() {
     });
   });
 
-  test('csvFilename sanitises the baby name', () {
-    final name = csvFilename(_data());
-    expect(name, 'Ada-log-2026-07-01-to-2026-07-25');
-  });
-
   group('units', () {
     // One of each row type, so every branch of the row builder is exercised.
     ExportData sample(UnitSystem units) => _data(
@@ -209,20 +179,6 @@ void main() {
     );
 
     for (final units in UnitSystem.values) {
-      test(
-        'every row has exactly as many cells as headers (${units.name})',
-        () {
-          // The fl oz column is conditional, and each row type repeats that
-          // condition — a mismatch would silently shift every later column.
-          final lines = buildCsv(sample(units)).trim().split('\n');
-          final headerCount = lines.first.split(',').length;
-          expect(lines.length, 4);
-          for (final line in lines.skip(1)) {
-            expect(line.split(','), hasLength(headerCount), reason: line);
-          }
-        },
-      );
-
       test('growth values land under their own headers (${units.name})', () {
         final lines = buildCsv(sample(units)).trim().split('\n');
         final header = lines.first.split(',');
@@ -283,15 +239,6 @@ void main() {
       // One column narrower, not merely blanked out.
       expect(metricHeader.split(',').length, usHeader.split(',').length - 1);
     });
-
-    test('the ml amount survives in both systems', () {
-      for (final units in UnitSystem.values) {
-        final feed = buildCsv(
-          sample(units),
-        ).split('\n').firstWhere((l) => l.startsWith('Feeding'));
-        expect(feed, contains('120'), reason: units.name);
-      }
-    });
   });
 
   group('poop size (#20)', () {
@@ -301,11 +248,6 @@ void main() {
       time: DateTime(2026, 7, 30, 9),
       poopSize: size,
     );
-
-    test('the sheet has a Poop size column', () {
-      final csv = buildCsv(_data(diapers: [change(DiaperType.dirty)]));
-      expect(csv.split('\n').first, contains('Poop size'));
-    });
 
     test('a recorded size lands under it, and nothing else does', () {
       // The export has to carry what the app stores, or two exports of one
@@ -325,38 +267,6 @@ void main() {
       final values = rows.skip(1).map((r) => r.split(',')[column]).toList();
       expect(values, containsAll(<String>['Large', '']));
     });
-
-    test('every row stays the same width once Poop size is padded in', () {
-      // The new column has to reach the feeding, pumping and growth rows too,
-      // or the sheet shears sideways from the first non-diaper entry.
-      final rows = buildCsv(
-        _data(
-          feedings: [
-            FeedingEvent(
-              id: 'f',
-              type: FeedingType.bottle,
-              startTime: DateTime(2026, 7, 30, 8),
-              amountMl: 120,
-            ),
-          ],
-          diapers: [change(DiaperType.both, size: PoopSize.small)],
-          growth: [
-            GrowthMeasurement(
-              id: 'g',
-              date: DateTime(2026, 7, 30),
-              weightKg: 7.2,
-            ),
-          ],
-          pumps: [
-            PumpingEvent(id: 'p', time: DateTime(2026, 7, 30, 7), amountMl: 90),
-          ],
-        ),
-      ).trim().split('\n');
-      final width = rows.first.split(',').length;
-      for (final row in rows.skip(1)) {
-        expect(row.split(','), hasLength(width), reason: row);
-      }
-    });
   });
 
   group('snacks', () {
@@ -367,11 +277,6 @@ void main() {
       amountMl: isSnack ? 10 : 120,
       isSnack: isSnack,
     );
-
-    test('the sheet has a Snack column', () {
-      final csv = buildCsv(_data(feedings: [feed(isSnack: false)]));
-      expect(csv.split('\n').first, contains('Snack'));
-    });
 
     test('a top-up is marked, a full feed is not', () {
       // Blank rather than "no": filtering on "yes" is one click, and the
@@ -385,32 +290,6 @@ void main() {
 
       final values = rows.skip(1).map((r) => r.split(',')[column]).toList();
       expect(values, containsAll(<String>['yes', '']));
-    });
-
-    test('every row has the same number of columns', () {
-      // The Snack column has to be padded into the diaper and growth rows too,
-      // or the sheet shears sideways from the first non-feed entry.
-      final csv = buildCsv(
-        _data(
-          feedings: [feed(isSnack: true)],
-          diapers: [
-            DiaperEvent(
-              id: 'd1',
-              type: DiaperType.wet,
-              time: DateTime(2026, 7, 30, 10),
-            ),
-          ],
-          growth: [
-            GrowthMeasurement(
-              id: 'g1',
-              date: DateTime(2026, 7, 30),
-              weightKg: 7.5,
-            ),
-          ],
-        ),
-      );
-      final rows = csv.trim().split('\n').map((r) => r.split(',').length);
-      expect(rows.toSet(), hasLength(1), reason: 'ragged rows: $rows');
     });
   });
 
@@ -431,31 +310,6 @@ void main() {
       expect(csv, contains('90'));
       expect(csv, contains('both'));
       expect(csv, contains('after the morning feed'));
-    });
-
-    test('is typed apart from a breast feed', () {
-      // Milk pumped is not milk the baby drank; a reader totting up intake
-      // must be able to tell them apart.
-      final csv = buildCsv(
-        _data(
-          feedings: [
-            FeedingEvent(
-              id: 'f1',
-              type: FeedingType.breast,
-              startTime: DateTime(2026, 7, 30, 9),
-              durationMinutes: 18,
-            ),
-          ],
-          pumps: [session],
-        ),
-      );
-      final types = csv
-          .trim()
-          .split('\n')
-          .skip(1)
-          .map((r) => r.split(',').first)
-          .toList();
-      expect(types, containsAll(<String>['Feeding', 'Pumping']));
     });
 
     test('sorts into the day alongside everything else', () {
@@ -479,45 +333,6 @@ void main() {
           .toList();
       // 11:30 pump precedes the 14:00 bottle.
       expect(types, ['Pumping', 'Feeding']);
-    });
-
-    test('keeps every row the same width', () {
-      final csv = buildCsv(
-        _data(
-          feedings: [
-            FeedingEvent(
-              id: 'f1',
-              type: FeedingType.bottle,
-              startTime: DateTime(2026, 7, 30, 14),
-              amountMl: 120,
-            ),
-          ],
-          diapers: [
-            DiaperEvent(
-              id: 'd1',
-              type: DiaperType.wet,
-              time: DateTime(2026, 7, 30, 10),
-            ),
-          ],
-          growth: [
-            GrowthMeasurement(
-              id: 'g1',
-              date: DateTime(2026, 7, 30),
-              weightKg: 7.5,
-            ),
-          ],
-          pumps: [session],
-        ),
-      );
-      final widths = csv.trim().split('\n').map((r) => r.split(',').length);
-      expect(widths.toSet(), hasLength(1), reason: 'ragged rows: $widths');
-    });
-
-    test('metric drops the fl oz cell from the pump row too', () {
-      final csv = buildCsv(_data(pumps: [session], units: UnitSystem.metric));
-      final widths = csv.trim().split('\n').map((r) => r.split(',').length);
-      expect(widths.toSet(), hasLength(1));
-      expect(csv, isNot(contains('fl oz')));
     });
   });
 

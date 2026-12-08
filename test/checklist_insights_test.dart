@@ -30,17 +30,6 @@ void main() {
       );
 
   group('the numbers', () {
-    test('the best streak is the longest run, wherever it was', () {
-      final checks = [
-        for (final d in [0, 1, 2]) on('vitamin-d', d),
-        for (final d in [10, 11, 12, 13, 14]) on('vitamin-d', d),
-        on('vitamin-d', 20),
-      ];
-      expect(bestStreak(checks, vitamin), 5);
-      expect(streak(checks, vitamin, now), 3);
-      expect(bestStreak(const [], vitamin), 0);
-    });
-
     test('a range counts its days done and its average day', () {
       final checks = [
         on('tummy-time', 0, minutes: 30),

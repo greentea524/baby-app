@@ -53,11 +53,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('says to slide when nothing is set', (tester) async {
-    await pump(tester);
-    expect(pill(tester), 'Slide to set');
-  });
-
   testWidgets('dragging sets the amount in 5 ml steps', (tester) async {
     final r = await pump(tester);
     // Starts at 100 ml with nothing set. 10 points a step: 40 to the

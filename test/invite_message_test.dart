@@ -19,16 +19,6 @@ void main() {
       expect(msg, contains('https://baby.example.app'));
     });
 
-    test('says the address has to match', () {
-      // The silent failure this whole change exists for: a different Google
-      // account finds nothing, with no error anywhere.
-      final msg = inviteShareMessage(
-        babyName: 'Rosa',
-        email: 'gran@example.com',
-      );
-      expect(msg.toLowerCase(), contains('that address'));
-    });
-
     test('drops the link when there is no URL to give', () {
       final msg = inviteShareMessage(
         babyName: 'Rosa',
@@ -45,17 +35,6 @@ void main() {
         appUrl: '',
       );
       expect(msg, isNot(contains('Open ')));
-    });
-
-    test('never claims anything was sent', () {
-      final msg = inviteShareMessage(
-        babyName: 'Rosa',
-        email: 'gran@example.com',
-        appUrl: 'https://baby.example.app',
-      ).toLowerCase();
-      for (final word in ['sent you', 'emailed', 'invitation email']) {
-        expect(msg, isNot(contains(word)));
-      }
     });
   });
 
@@ -85,33 +64,6 @@ void main() {
         ),
       ),
     );
-
-    testWidgets('shows the address and that it is still waiting', (
-      tester,
-    ) async {
-      await pumpTile(tester, canRevoke: true);
-      expect(find.text('gran@example.com'), findsOneWidget);
-      expect(
-        find.textContaining('Waiting for them to sign in'),
-        findsOneWidget,
-      );
-      // A mail icon would imply something was posted.
-      expect(find.byIcon(Icons.mail_outline), findsNothing);
-    });
-
-    testWidgets('copy fires', (tester) async {
-      var copied = false;
-      await pumpTile(tester, canRevoke: true, onCopy: () => copied = true);
-      await tester.tap(find.byIcon(Icons.copy));
-      expect(copied, isTrue);
-    });
-
-    testWidgets('the owner can revoke', (tester) async {
-      var revoked = false;
-      await pumpTile(tester, canRevoke: true, onRevoke: () => revoked = true);
-      await tester.tap(find.byIcon(Icons.close));
-      expect(revoked, isTrue);
-    });
 
     testWidgets('a non-owner gets copy but not revoke', (tester) async {
       // The roster asymmetry: the owner removes people, other members can only

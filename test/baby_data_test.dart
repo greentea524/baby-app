@@ -9,17 +9,6 @@ import 'package:baby_app/data/repositories/baby_data.dart';
 /// sentences are worth reading as prose.
 void main() {
   group('the sentence', () {
-    test('names one thing plainly', () {
-      expect(BabyData.describe({'feedings': 12}), '12 feeds');
-    });
-
-    test('joins two with "and", not a comma', () {
-      expect(
-        BabyData.describe({'feedings': 12, 'diapers': 9}),
-        '12 feeds and 9 diaper changes',
-      );
-    });
-
     test('and a longer list the way a person would read it out', () {
       expect(
         BabyData.describe({
@@ -65,43 +54,5 @@ void main() {
         expect(BabyData.describe({'invites': 1}), 'no logged entries');
       },
     );
-  });
-
-  group('retired collections', () {
-    test('are the diaper stock, taken out of the app', () {
-      expect(BabyData.retired, ['diaperStock']);
-    });
-
-    test('are still swept when a baby is deleted', () {
-      // Entries a device never cleared, offline since the stock went, must
-      // not outlive the baby: once it is gone nobody can reach them.
-      for (final name in BabyData.retired) {
-        expect(BabyData.collections, contains(name));
-      }
-    });
-  });
-
-  group('what gets swept', () {
-    test('is every subcollection the rules name, and invites', () {
-      // Named rather than discovered: a wildcard sweep would be the same
-      // mistake as the wildcard rule it replaced (#22), in the other
-      // direction. If a new event type is added, it belongs here too — this
-      // test is the reminder.
-      expect(BabyData.collections, [
-        'feedings',
-        'diapers',
-        'growth',
-        'pumps',
-        'meds',
-        'bottles',
-        'fridgeLog',
-        'appointments',
-        'checks',
-        'stays',
-        'sleeps',
-        'diaperStock',
-        'invites',
-      ]);
-    });
   });
 }

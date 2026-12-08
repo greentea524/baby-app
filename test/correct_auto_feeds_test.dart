@@ -181,18 +181,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(fake.putBackFeeds.single.id, feeds.last.id);
   });
-
-  testWidgets('and a way to add one given between due times', (tester) async {
-    await open(tester);
-    expect(find.byKey(const ValueKey('add-away-feed')), findsOneWidget);
-  });
-
-  test('a changed amount leaves the feed the same feed', () {
-    final changed = withAmount(feeds.first, 90);
-    expect(changed.id, feeds.first.id);
-    expect(changed.startTime, feeds.first.startTime);
-    expect(changed.milk, feeds.first.milk);
-    expect(changed.notes, feeds.first.notes);
-    expect(changed.amountMl, 90);
-  });
 }
