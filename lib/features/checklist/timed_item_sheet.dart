@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/theme_mode_provider.dart';
@@ -158,6 +159,7 @@ class _TimedItemSheetState extends ConsumerState<TimedItemSheet> {
   void _save(int minutes, DateTime at) {
     final repo = ref.read(checksRepositoryProvider);
     if (repo == null) return;
+    unawaited(HapticFeedback.lightImpact());
     final messenger = ScaffoldMessenger.of(context);
     try {
       unawaited(

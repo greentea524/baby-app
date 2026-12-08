@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/sleep_event.dart';
@@ -24,6 +25,7 @@ void startSleep(BuildContext context, WidgetRef ref) {
     messenger.showSnackBar(const SnackBar(content: Text('No baby selected.')));
     return;
   }
+  unawaited(HapticFeedback.lightImpact());
   final added = repo.addNow(SleepEvent(id: '', start: DateTime.now()));
   _report(added.written, messenger, 'Could not start the sleep');
   messenger.showSnackBar(
@@ -49,6 +51,7 @@ void endSleep(BuildContext context, WidgetRef ref, SleepEvent sleep) {
     messenger.showSnackBar(const SnackBar(content: Text('No baby selected.')));
     return;
   }
+  unawaited(HapticFeedback.lightImpact());
   final now = DateTime.now();
   // Never at or before the start, which the rules refuse: possible only for
   // a start stamped a moment ahead by another device's clock.

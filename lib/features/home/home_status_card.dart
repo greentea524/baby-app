@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -524,7 +527,10 @@ class HomeStatusCard extends ConsumerWidget {
         key: const ValueKey('sleep-set-wake'),
         icon: Icons.edit_calendar_outlined,
         label: 'Set wake time',
-        onPressed: () => showSleepSheet(context, existing: active),
+        onPressed: () {
+          unawaited(HapticFeedback.selectionClick());
+          showSleepSheet(context, existing: active);
+        },
       );
     } else {
       button = _SleepButton(
@@ -1251,12 +1257,21 @@ class _StatusRow extends StatelessWidget {
   /// found among them.
   final bool empty;
 
+  VoidCallback? get _onLogPressed => switch (onLog) {
+    final log? => () {
+      unawaited(HapticFeedback.selectionClick());
+      log();
+    },
+    null => null,
+  };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (empty) return _buildEmpty(context, theme);
     final at = when;
     final trailing = [?picture];
+    final log = _onLogPressed;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1265,11 +1280,11 @@ class _StatusRow extends StatelessWidget {
         // whose height now changes with its chips.
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          switch (onLog) {
-            final log? => _LogIcon(
+          switch (log) {
+            final onPressed? => _LogIcon(
               icon: icon,
               label: logLabel ?? 'Log',
-              onPressed: log,
+              onPressed: onPressed,
             ),
             null => CircleAvatar(
               radius: 24,
@@ -1321,7 +1336,7 @@ class _StatusRow extends StatelessWidget {
 
   Widget _buildEmpty(BuildContext context, ThemeData theme) {
     final muted = theme.colorScheme.onSurfaceVariant;
-    final log = onLog;
+    final log = _onLogPressed;
     final line = LayoutBuilder(
       builder: (context, c) => Row(
         children: [

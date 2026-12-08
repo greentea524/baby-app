@@ -74,10 +74,21 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
       poopSize: _size,
     );
     _saving = true;
-    saveAndClose(
+    if (widget.existing != null) {
+      saveAndClose(
+        context,
+        () => repo.update(event),
+        failure: 'Could not save the diaper change',
+      );
+      return;
+    }
+    addAndClose(
       context,
-      () => widget.existing != null ? repo.update(event) : repo.add(event),
+      write: () => repo.addNow(event),
+      undo: repo.delete,
+      saved: '${DiaperFormat.typeLabel(event.type)} diaper logged',
       failure: 'Could not save the diaper change',
+      undoFailure: 'Could not take the diaper change back',
     );
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_info.dart';
@@ -1315,20 +1316,29 @@ class _LogButtons extends ConsumerWidget {
         slim: slim,
         icon: FeedingFormat.typeIcon(FeedingType.bottle),
         label: 'Bottle',
-        onPressed: () => showFeedingQuickLog(context, type: FeedingType.bottle),
+        onPressed: () {
+          unawaited(HapticFeedback.selectionClick());
+          showFeedingQuickLog(context, type: FeedingType.bottle);
+        },
       ),
       _BigButton(
         slim: slim,
         icon: Icons.baby_changing_station,
         label: 'Diaper',
-        onPressed: () => showDiaperQuickLog(context),
+        onPressed: () {
+          unawaited(HapticFeedback.selectionClick());
+          showDiaperQuickLog(context);
+        },
       ),
       if (ref.watch(showPumpingActionProvider))
         _BigButton(
           slim: slim,
           icon: Icons.opacity,
           label: 'Pump',
-          onPressed: () => showPumpingQuickLog(context),
+          onPressed: () {
+            unawaited(HapticFeedback.selectionClick());
+            showPumpingQuickLog(context);
+          },
         ),
       if (ref.watch(showSleepProvider)) _sleepButton(context, ref),
     ];
@@ -1391,7 +1401,10 @@ class _LogButtons extends ConsumerWidget {
         slim: slim,
         icon: Icons.edit_calendar_outlined,
         label: 'Woke up?',
-        onPressed: () => showSleepSheet(context, existing: active),
+        onPressed: () {
+          unawaited(HapticFeedback.selectionClick());
+          showSleepSheet(context, existing: active);
+        },
       );
     }
     return _BigButton(

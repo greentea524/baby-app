@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/daily_check.dart';
@@ -215,7 +216,10 @@ class _ItemChip extends StatelessWidget {
               ? item.label
               : '${item.label} $shown/$goal',
         ),
-        onSelected: (_) => onTap(),
+        onSelected: (_) {
+          unawaited(HapticFeedback.selectionClick());
+          onTap();
+        },
       ),
     );
   }

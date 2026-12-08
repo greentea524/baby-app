@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:baby_app/features/common/app_sheet.dart';
@@ -104,13 +105,173 @@ void main() {
   });
 
   testWidgets('a write that succeeds says nothing', (tester) async {
-    // The record showing up in the timeline is the confirmation. A snackbar
-    // on every feed would be noise on the app's most repeated action.
+    // The record showing up in the timeline is the confirmation for plain saves
+    // without an Undo flow.
     await openSheet(tester, () async {});
 
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('saving fires light haptic feedback', (tester) async {
+    final haptics = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            haptics.add(call.arguments as String? ?? 'default');
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    await openSheet(tester, () async {});
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(haptics, ['HapticFeedbackType.lightImpact']);
+  });
+
+  testWidgets(
+    'addAndClose shows a brief Undo bar, reverses on tap, and expires on its own',
+    (tester) async {
+      final undone = <String>[];
+      final offline = Completer<void>();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showAppSheet<void>(
+                  context,
+                  builder: (sheetContext) => TextButton(
+                    onPressed: () => addAndClose(
+                      sheetContext,
+                      write: () => (id: 'e1', written: offline.future),
+                      undo: (id) async => undone.add(id),
+                      saved: 'Bottle logged',
+                      failure: 'Could not save the feed',
+                      undoFailure: 'Could not take the feed back',
+                    ),
+                    child: const Text('Save'),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bottle logged'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(undone, ['e1']);
+
+      // Dismisses by itself after 4 seconds without pinning.
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bottle logged'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+    },
+  );
+
+  testWidgets('addAndClose replaces Undo bar when the write fails later', (
+    tester,
+  ) async {
+    final offline = Completer<void>();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAppSheet<void>(
+                context,
+                builder: (sheetContext) => TextButton(
+                  onPressed: () => addAndClose(
+                    sheetContext,
+                    write: () => (id: 'e1', written: offline.future),
+                    undo: (_) async {},
+                    saved: 'Bottle logged',
+                    failure: 'Could not save the feed',
+                    undoFailure: 'Could not take the feed back',
+                  ),
+                  child: const Text('Save'),
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsOneWidget);
+
+    offline.completeError('permission-denied');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Undo'), findsNothing);
+    expect(find.textContaining('Could not save the feed'), findsOneWidget);
+  });
+
+  testWidgets('addAndClose shows no Undo bar on a synchronous write error', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAppSheet<void>(
+                context,
+                builder: (sheetContext) => TextButton(
+                  onPressed: () => addAndClose(
+                    sheetContext,
+                    write: () => throw StateError('no baby'),
+                    undo: (_) async {},
+                    saved: 'Bottle logged',
+                    failure: 'Could not save the feed',
+                    undoFailure: 'Could not take the feed back',
+                  ),
+                  child: const Text('Save'),
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Undo'), findsNothing);
+    expect(find.textContaining('Could not save the feed'), findsOneWidget);
   });
 }

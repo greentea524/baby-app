@@ -117,18 +117,24 @@ class _PumpingSheetState extends ConsumerState<_PumpingSheet> {
     final messenger = ScaffoldMessenger.of(context);
 
     _saving = true;
-    saveAndClose(context, () {
-      // The new session's id is known before its write finishes, so the
-      // bottle can say which session it is.
-      final Future<void> write;
-      FridgeBottle? bottle;
-      if (widget.existing != null) {
-        write = repo.update(event);
-      } else {
+    if (widget.existing != null) {
+      saveAndClose(
+        context,
+        () => repo.update(event),
+        failure: 'Could not save the pumping session',
+      );
+      return;
+    }
+
+    Future<String?>? addedBottleId;
+    addAndClose(
+      context,
+      write: () {
+        // The new session's id is known before its write finishes, so the
+        // bottle can say which session it is.
         final added = repo.addNow(event);
-        write = added.written;
-        if (bottling) {
-          bottle = FridgeBottle(
+        if (bottling && fridge != null) {
+          final bottle = FridgeBottle(
             id: '',
             // The session's own time: the milk is as old as the pumping.
             filledAt: event.time,
@@ -138,32 +144,47 @@ class _PumpingSheetState extends ConsumerState<_PumpingSheet> {
             vessel: ref.read(lastVesselProvider),
             queuedAt: _upNext ? DateTime.now() : null,
           );
+          // One up next at a time: this one takes the place of any other.
+          if (bottle.queuedAt != null) {
+            unawaited(fridge.unqueue(ref.read(fridgeShelfProvider)));
+          }
+          // Alongside rather than after: offline, the session's write does not
+          // finish until the device is back online, and the bottle should be on
+          // the shelf now. Reports its own failure, since the session itself
+          // was saved.
+          addedBottleId = Future<String>.sync(() => fridge.add(bottle))
+              .then<String?>((id) => id)
+              .catchError((Object e) {
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'The session is logged, but the bottle could not be '
+                      'added to the fridge: $e',
+                    ),
+                  ),
+                );
+                return null;
+              });
+          unawaited(addedBottleId!);
         }
-      }
-      // Alongside rather than after: offline, the session's write does not
-      // finish until the device is back online, and the bottle should be on
-      // the shelf now. Reports its own failure, since the session itself was
-      // saved.
-      if (bottle case final b? when fridge != null) {
-        // One up next at a time: this one takes the place of any other.
-        if (b.queuedAt != null) {
-          unawaited(fridge.unqueue(ref.read(fridgeShelfProvider)));
+        return added;
+      },
+      undo: (id) {
+        if (addedBottleId case final pending? when fridge != null) {
+          unawaited(
+            pending
+                .then((bottleId) {
+                  if (bottleId != null) return fridge.delete(bottleId);
+                })
+                .catchError((_) {}),
+          );
         }
-        unawaited(
-          Future<void>.sync(() => fridge.add(b)).catchError((Object e) {
-            messenger.showSnackBar(
-              SnackBar(
-                content: Text(
-                  'The session is logged, but the bottle could not be '
-                  'added to the fridge: $e',
-                ),
-              ),
-            );
-          }),
-        );
-      }
-      return write;
-    }, failure: 'Could not save the pumping session');
+        return repo.delete(id);
+      },
+      saved: 'Pumping logged',
+      failure: 'Could not save the pumping session',
+      undoFailure: 'Could not take the pumping session back',
+    );
   }
 
   /// Whether this session goes in the fridge too: new sessions only, and

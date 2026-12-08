@@ -21,6 +21,12 @@ class _FakeFeeds implements FeedingRepository {
   }
 
   @override
+  ({String id, Future<void> written}) addNow(FeedingEvent e) {
+    added.add(e);
+    return (id: 'new', written: Future.value());
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

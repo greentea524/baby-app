@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format/unit_system.dart';
 import '../../core/format/volume_format.dart';
 import '../../data/models/fridge_bottle.dart';
+import '../../data/models/fridge_log_entry.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../feeding/feeding_format.dart';
 import '../feeding/feeding_quick_log.dart';
@@ -59,6 +61,24 @@ void finishBottle(
           }),
         );
       },
+      onUndo: () {
+        if (repo == null) return;
+        unawaited(
+          Future.sync(
+            () => repo.restore(
+              FridgeLogEntry.of(FridgeAction.fed, bottle, at: DateTime.now()),
+            ),
+          ).catchError((Object e) {
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Could not put the bottle back in the fridge: $e',
+                ),
+              ),
+            );
+          }),
+        );
+      },
     ),
   );
 }
@@ -87,7 +107,10 @@ class UpNextButton extends ConsumerWidget {
       style: FilledButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 16),
       ),
-      onPressed: () => finishBottle(context, ref, next, now ?? DateTime.now()),
+      onPressed: () {
+        unawaited(HapticFeedback.selectionClick());
+        finishBottle(context, ref, next, now ?? DateTime.now());
+      },
       icon: const Icon(Icons.check, size: 18),
       label: Text(
         'Finished up next · ${formatVolume(next.amountMl, units)}',

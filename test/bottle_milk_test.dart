@@ -189,6 +189,12 @@ class _RecordingFeeds extends FeedingRepository {
   }
 
   @override
+  ({String id, Future<void> written}) addNow(FeedingEvent event) {
+    added.add(event);
+    return (id: 'f1', written: Future.value());
+  }
+
+  @override
   Future<void> update(FeedingEvent event) async => updated.add(event);
 }
 

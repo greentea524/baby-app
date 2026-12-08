@@ -1261,10 +1261,17 @@ void main() {
       // That bottle, and only that one. And no message: the bottle leaving
       // is the answer.
       expect(repo.deleted, ['old']);
-      // As fed, in the fridge's history.
+      // As fed, in the fridge's history, with a brief confirmation bar so an
+      // accidental tap can be undone.
       expect(repo.finished, ['old']);
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text('Bottle logged'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(feeds.deleted, ['feed1']);
+      expect(repo.restored, ['old']);
     });
 
     testWidgets('logs what was drunk, when not all of it was', (tester) async {
@@ -1927,6 +1934,7 @@ class _RecordingFridge extends FridgeRepository {
 
   final removed = <String>[];
   final finished = <String>[];
+  final restored = <String>[];
 
   @override
   Future<void> remove(FridgeBottle bottle) async {
@@ -1939,6 +1947,10 @@ class _RecordingFridge extends FridgeRepository {
     finished.add(bottle.id);
     deleted.add(bottle.id);
   }
+
+  @override
+  Future<void> restore(FridgeLogEntry entry) async =>
+      restored.add(entry.bottle.id);
 
   @override
   Future<void> combine(
@@ -1955,12 +1967,22 @@ class _RecordingFeeds extends FeedingRepository {
   _RecordingFeeds() : super(_NoFirestore(), 'baby1', 'alice');
 
   final added = <FeedingEvent>[];
+  final deleted = <String>[];
 
   @override
   Future<String> add(FeedingEvent event) async {
     added.add(event);
     return 'feed1';
   }
+
+  @override
+  ({String id, Future<void> written}) addNow(FeedingEvent event) {
+    added.add(event);
+    return (id: 'feed1', written: Future.value());
+  }
+
+  @override
+  Future<void> delete(String id) async => deleted.add(id);
 }
 
 /// Never touched: the recording repositories override every call that would
