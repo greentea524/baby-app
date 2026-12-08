@@ -10,6 +10,7 @@ import '../../core/theme/theme_mode_provider.dart';
 import '../../data/models/notification_prefs.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../caregivers/caregivers_screen.dart';
+import '../away/drop_off.dart';
 import '../checklist/checklist_settings_screen.dart';
 import '../export/export_screen.dart';
 import 'delete_account_screen.dart';
@@ -80,6 +81,7 @@ class SettingsScreen extends ConsumerWidget {
           const _SleepToggle(),
           const _WakeWindowToggle(),
           const _FridgeToggle(),
+          const _DropOffToggle(),
           ListTile(
             key: const ValueKey('home-row-order'),
             leading: const Icon(Icons.swap_vert),
@@ -413,6 +415,28 @@ class _FridgeToggle extends ConsumerWidget {
       ),
       value: enabled,
       onChanged: (v) => ref.read(showFridgeProvider.notifier).set(v),
+    );
+  }
+}
+
+/// Whether Home shows the drop-off button in the app bar (#53).
+class _DropOffToggle extends ConsumerWidget {
+  const _DropOffToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(showDropOffProvider);
+    return SwitchListTile(
+      key: const ValueKey('show-drop-off'),
+      secondary: const Icon(awayIcon),
+      title: const Text('Drop-off'),
+      subtitle: Text(
+        enabled
+            ? "A drop-off button in Home's bar for sitter or daycare time"
+            : 'Hidden from Home — existing drop-offs are kept',
+      ),
+      value: enabled,
+      onChanged: (v) => ref.read(showDropOffProvider.notifier).set(v),
     );
   }
 }

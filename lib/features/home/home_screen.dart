@@ -125,7 +125,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // to be a button in a row of its own under the bar, which cost every
     // visit a strip of the screen, and then an item in the ⋮ menu, which hid
     // it.
-    final dropOff = baby != null && ref.watch(activeStayProvider) == null;
+    final dropOff =
+        baby != null &&
+        ref.watch(showDropOffProvider) &&
+        ref.watch(activeStayProvider) == null;
     // Measured with room for the appointment as it was when it was a pill
     // in the bar, wider than the icons there now, so the clock keeps to the
     // same screens it did: a tablet, not a phone, which shows the time just

@@ -34,13 +34,14 @@ void main() {
     List<FeedingEvent> feeds = const [],
     List<PumpingEvent> pumps = const [],
     List<Appointment> appointments = const [],
+    Map<String, Object> prefs = const {},
     double textScale = 1,
     Size size = const Size(390, 1400),
   }) async {
     // A fresh scope each time, so a second pump does not keep the first's
     // data.
     await tester.pumpWidget(const SizedBox());
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues(Map.of(prefs));
     final stored = await SharedPreferences.getInstance();
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -114,6 +115,28 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(onCard(find.text('No sessions yet')), findsOneWidget);
     });
+
+    testWidgets(
+      'shows Tap to log and tapping empty row text opens quick log (#53)',
+      (tester) async {
+        await pump(tester);
+        expect(onCard(find.text('Tap to log')), findsWidgets);
+
+        await tester.tap(onCard(find.text('No feeds yet')));
+        await tester.pumpAndSettle();
+        expect(find.text('Bottle'), findsWidgets);
+
+        await pump(tester);
+        await tester.tap(onCard(find.text('No changes yet')));
+        await tester.pumpAndSettle();
+        expect(find.text('Wet'), findsOneWidget);
+      },
+    );
+  });
+
+  testWidgets('drop-off button hides when switched off (#53)', (tester) async {
+    await pump(tester, prefs: {'show_drop_off': false});
+    expect(find.byKey(const ValueKey('drop-off')), findsNothing);
   });
 
   testWidgets('an overdue row is tinted, with no dot beside its label', (

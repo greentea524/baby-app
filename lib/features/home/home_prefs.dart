@@ -165,6 +165,15 @@ final holdFeedWhileAsleepProvider = NotifierProvider<_PrefSwitch, bool>(
   () => _PrefSwitch('hold_feed_while_asleep', false),
 );
 
+/// Whether Home shows the drop-off button in the app bar (#53).
+///
+/// On by default so families using sitters or daycare see it at a glance;
+/// households that never use drop-off can switch it off to declutter Home's
+/// app bar. Existing stays and banners are unaffected.
+final showDropOffProvider = NotifierProvider<_PrefSwitch, bool>(
+  () => _PrefSwitch('show_drop_off', true),
+);
+
 const _showFridgeKey = 'show_fridge';
 
 /// Whether the app offers the fridge at all: the shelf of bottles, the way

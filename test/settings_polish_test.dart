@@ -7,6 +7,7 @@ import 'package:baby_app/core/auth/auth_providers.dart';
 import 'package:baby_app/core/theme/theme_mode_provider.dart';
 import 'package:baby_app/data/models/baby.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
+import 'package:baby_app/features/home/home_prefs.dart';
 import 'package:baby_app/features/reminders/feed_prediction.dart';
 import 'package:baby_app/features/reminders/reminder_providers.dart';
 import 'package:baby_app/features/settings/settings_screen.dart';
@@ -193,6 +194,33 @@ void main() {
     expect(
       signOutText.style?.color,
       isNot(Theme.of(context).colorScheme.error),
+    );
+  });
+
+  testWidgets('drop-off switch sits under Home & logging and toggles (#53)', (
+    tester,
+  ) async {
+    final container = await pump(tester);
+
+    final dropOffToggle = find.byKey(const ValueKey('show-drop-off'));
+    expect(dropOffToggle, findsOneWidget);
+    expect(
+      tester.getTopLeft(dropOffToggle).dy,
+      greaterThan(tester.getTopLeft(find.text('Home & logging')).dy),
+    );
+    expect(
+      tester.getTopLeft(dropOffToggle).dy,
+      lessThan(tester.getTopLeft(find.text('Reminders')).dy),
+    );
+    expect(container.read(showDropOffProvider), isTrue);
+
+    await tester.tap(dropOffToggle);
+    await tester.pumpAndSettle();
+
+    expect(container.read(showDropOffProvider), isFalse);
+    expect(
+      find.text('Hidden from Home — existing drop-offs are kept'),
+      findsOneWidget,
     );
   });
 }

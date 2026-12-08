@@ -1321,37 +1321,63 @@ class _StatusRow extends StatelessWidget {
 
   Widget _buildEmpty(BuildContext context, ThemeData theme) {
     final muted = theme.colorScheme.onSurfaceVariant;
+    final log = onLog;
     final line = LayoutBuilder(
       builder: (context, c) => Row(
         children: [
           Expanded(
-            child: Semantics(
-              label: '$label. $headline',
-              excludeSemantics: true,
-              // Side by side where they fit; the headline under the label
-              // where they do not, at a large text size on a small phone.
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 2,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    label.toUpperCase(),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: muted,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.1,
+            child: InkWell(
+              onTap: log,
+              borderRadius: BorderRadius.circular(8),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Semantics(
+                      button: log != null,
+                      label: log == null
+                          ? '$label. $headline'
+                          : '$label. $headline. Tap to log',
+                      excludeSemantics: true,
+                      // Side by side where they fit; the headline under the label
+                      // where they do not, at a large text size on a small phone.
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            label.toUpperCase(),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: muted,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 1.1,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            headline,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: muted,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (log != null)
+                            Text(
+                              'Tap to log',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                  Text(
-                    headline,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1367,11 +1393,11 @@ class _StatusRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          switch (onLog) {
-            final log? => _LogIcon(
+          switch (log) {
+            final onPressed? => _LogIcon(
               icon: icon,
               label: logLabel ?? 'Log',
-              onPressed: log,
+              onPressed: onPressed,
             ),
             null => CircleAvatar(
               radius: 24,
@@ -1383,15 +1409,7 @@ class _StatusRow extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Level with the icon's middle, and free to grow past it at
-                // a large text size rather than overflow.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: line,
-                ),
-                ...chips,
-              ],
+              children: [line, ...chips],
             ),
           ),
         ],
