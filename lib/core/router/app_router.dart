@@ -71,6 +71,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.settings,
         builder: (context, state) => const SettingsScreen(),
       ),
+      // Outside the shell as well: Visits is opened from the calendar icon
+      // on Home, now and then, and was a tab with no way back to where it
+      // was opened from. Pushed, it gets a back button for free.
+      GoRoute(
+        path: AppRoutes.appointments,
+        builder: (context, state) => const AppointmentsScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             _NavigationShell(navigationShell: navigationShell),
@@ -96,14 +103,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppRoutes.growth,
                 builder: (context, state) => const GrowthScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.appointments,
-                builder: (context, state) => const AppointmentsScreen(),
               ),
             ],
           ),
@@ -170,11 +169,6 @@ class _NavigationShell extends ConsumerWidget {
             icon: Icon(Icons.monitor_weight_outlined),
             selectedIcon: Icon(Icons.monitor_weight),
             label: 'Growth',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.event_outlined),
-            selectedIcon: Icon(Icons.event),
-            label: 'Visits',
           ),
         ],
       ),

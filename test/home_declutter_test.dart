@@ -195,9 +195,10 @@ void main() {
       expect(find.textContaining('6 month'), findsNothing);
     });
 
-    testWidgets('no visit, no icon', (tester) async {
+    testWidgets('no visit, still the calendar into Visits', (tester) async {
       await pump(tester);
-      expect(find.byType(NextAppointmentIcon), findsNothing);
+      expect(find.byType(NextAppointmentIcon), findsOneWidget);
+      expect(find.byTooltip('Visits'), findsOneWidget);
     });
 
     testWidgets('fits the bar at every text size', (tester) async {

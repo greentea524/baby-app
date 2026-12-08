@@ -9,7 +9,6 @@ import '../../core/launch_action.dart';
 import '../../core/router/app_router.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../activity/activity_filter.dart';
-import '../appointments/appointment_format.dart';
 import '../appointments/next_appointment_button.dart';
 import '../medication/medication_format.dart';
 import '../medication/medication_quick_log.dart';
@@ -33,6 +32,13 @@ import 'recent_activity_list.dart';
 import 'today_summary.dart';
 
 enum _HomeMenuAction { logMedicine }
+
+/// The bar's icon buttons, 44 wide: see the actions on [HomeScreen]'s bar.
+final _barButton = IconButton.styleFrom(
+  minimumSize: const Size(44, 44),
+  padding: const EdgeInsets.all(10),
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+);
 
 /// Home dashboard: last-fed / last-changed indicators, quick-log entry
 /// points for feeds (KAN-130) and diapers (KAN-131), and recent activity.
@@ -120,14 +126,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // visit a strip of the screen, and then an item in the ⋮ menu, which hid
     // it.
     final dropOff = baby != null && ref.watch(activeStayProvider) == null;
-    final appointment =
-        baby != null &&
-        splitAppointments(
-          ref.watch(appointmentsProvider).value ?? const [],
-          now,
-        ).upcoming.isNotEmpty;
     // Measured with room for the appointment as it was when it was a pill
-    // in the bar, wider than the icon it is now, so the clock keeps to the
+    // in the bar, wider than the icons there now, so the clock keeps to the
     // same screens it did: a tablet, not a phone, which shows the time just
     // above anyway.
     final room = AppBarRoom.of(context, medicine: medicine);
@@ -193,31 +193,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         // Settings, now it is no longer a tab: a gear in the corner, where
         // it is seen without taking room from the things used every day.
         //
-        // Before it, the drop-off (see above) and the next visit, as icons.
-        // The visit was a pill with the date and time in a row of its own
-        // under the bar, which cost every visit to Home a strip of the screen
-        // for something weeks away; the date is in the icon's tooltip, and a
-        // dot on it when the visit is today or tomorrow. No appointment, no
-        // icon.
+        // Before it, the drop-off (see above), and the calendar into Visits
+        // with the next visit in its tooltip and a dot when it is today or
+        // tomorrow. Visits was a tab; it is a page opened from here now.
+        //
+        // Each 44 wide rather than 48, the least a thumb wants: four at 48
+        // took 192 points of a phone's width and cut the baby's age short.
         actions: [
           if (dropOff)
             IconButton(
               key: const ValueKey('drop-off'),
               icon: const Icon(awayIcon),
               tooltip: 'Drop off',
+              style: _barButton,
               onPressed: () => showDropOffSheet(context),
             ),
-          if (appointment) NextAppointmentButton(now: now),
+          if (baby != null) NextAppointmentButton(now: now, style: _barButton),
           IconButton(
             key: const ValueKey('open-settings'),
+            style: _barButton,
             icon: const Icon(Icons.settings_outlined),
             tooltip: 'Settings',
             onPressed: () => context.push(AppRoutes.settings),
           ),
-          if (baby != null)
+          // Its one item, Log medicine, is the medicine button's own while
+          // that button is in the corner: the menu steps aside then, and
+          // leaves its width to the name.
+          if (baby != null && !medicine)
             PopupMenuButton<_HomeMenuAction>(
               key: const ValueKey('home-more-menu'),
               tooltip: 'More',
+              style: _barButton,
               onSelected: (action) {
                 switch (action) {
                   case _HomeMenuAction.logMedicine:

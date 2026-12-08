@@ -8,36 +8,37 @@ import '../../data/repositories/repository_providers.dart';
 import '../timeline/timeline_format.dart';
 import 'appointment_format.dart';
 
-/// The next appointment, as an icon among Home's app-bar actions.
+/// The way into Visits, as a calendar among Home's app-bar actions, and the
+/// next visit when there is one.
 ///
-/// It used to be a two-line pill — "Jan 25, 9:15 AM / 6 month" — in a row of
-/// its own under the bar. That row cost every visit to Home a strip of the
-/// screen for something weeks away, and the pill never lined up with the
-/// name above it or the card below. As an icon it costs nothing beyond a
-/// corner, and the date is a hold away (the tooltip) or a tap (Visits).
+/// Visits was a tab of its own, which this icon switched to: a tab with no
+/// way back to Home but the tab bar. Now Visits is a page opened over Home,
+/// with a back button, and this icon is how it is reached — so it is always
+/// here, not only while a visit is coming up.
 ///
-/// A dot on it when the visit is today or tomorrow: the one time the date
-/// is worth catching the eye without being asked for.
-///
-/// Renders nothing when there is no upcoming visit, so the corner stays empty
-/// for anyone not using appointments rather than showing a dead button.
+/// The next visit's date is a hold away (the tooltip). A dot on the icon when
+/// it is today or tomorrow: the one time the date is worth catching the eye
+/// without being asked for.
 class NextAppointmentButton extends ConsumerWidget {
-  const NextAppointmentButton({super.key, this.now});
+  const NextAppointmentButton({super.key, this.now, this.style});
 
   /// Injectable clock, for deterministic day labels in tests.
   final DateTime? now;
+
+  /// The bar's button style, so this sits as its neighbours do.
+  final ButtonStyle? style;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final all = ref.watch(appointmentsProvider).value ?? const [];
     final clock = now ?? DateTime.now();
     final upcoming = splitAppointments(all, clock).upcoming;
-    if (upcoming.isEmpty) return const SizedBox.shrink();
 
     return NextAppointmentIcon(
-      appt: upcoming.first,
+      appt: upcoming.firstOrNull,
       now: clock,
-      onTap: () => context.go(AppRoutes.appointments),
+      style: style,
+      onTap: () => context.push(AppRoutes.appointments),
     );
   }
 }
@@ -50,11 +51,14 @@ class NextAppointmentIcon extends StatelessWidget {
     required this.appt,
     required this.now,
     required this.onTap,
+    this.style,
   });
 
-  final Appointment appt;
+  /// The next visit, or null when none is booked.
+  final Appointment? appt;
   final DateTime now;
   final VoidCallback onTap;
+  final ButtonStyle? style;
 
   /// "Today" / "Tomorrow" / "Aug 6".
   ///
@@ -69,30 +73,36 @@ class NextAppointmentIcon extends StatelessWidget {
     };
   }
 
-  /// "Next visit: Tomorrow, 2:00 PM · Jabs": what the pill used to show,
-  /// now the tooltip and what a screen reader says.
+  /// "Next visit: Tomorrow, 2:00 PM · Jabs": the tooltip, and what a screen
+  /// reader says. Just "Visits" with none booked.
   static String describe(
     BuildContext context,
-    Appointment appt, {
+    Appointment? appt, {
     required DateTime now,
-  }) =>
-      'Next visit: ${dayLabel(appt.at, now: now)}, '
-      '${TimeOfDay.fromDateTime(appt.at).format(context)} · '
-      '${AppointmentFormat.title(appt)}';
+  }) => appt == null
+      ? 'Visits'
+      : 'Next visit: ${dayLabel(appt.at, now: now)}, '
+            '${TimeOfDay.fromDateTime(appt.at).format(context)} · '
+            '${AppointmentFormat.title(appt)}';
 
   @override
   Widget build(BuildContext context) {
-    final soon = AppointmentFormat.daysUntil(appt.at, now: now) <= 1;
+    final next = appt;
+    final soon =
+        next != null && AppointmentFormat.daysUntil(next.at, now: now) <= 1;
     return IconButton(
       key: const ValueKey('next-appointment'),
-      tooltip: describe(context, appt, now: now),
+      tooltip: describe(context, next, now: now),
+      style: style,
       onPressed: onTap,
       icon: Badge(
         key: const ValueKey('next-appointment-soon'),
         isLabelVisible: soon,
         smallSize: 9,
         backgroundColor: Theme.of(context).colorScheme.tertiary,
-        child: Icon(AppointmentFormat.kindIcon(appt.kind)),
+        // The same calendar whether a visit is booked or not, so the way
+        // into Visits looks the same every time.
+        child: const Icon(Icons.event_outlined),
       ),
     );
   }

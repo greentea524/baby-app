@@ -96,6 +96,8 @@ void main() {
       tester.getRect(find.byType(BabySwitcher)).width,
       greaterThan(AppBarRoom.nameFloor),
     );
+    // The ⋮ menu's one item is this button's, so the menu steps aside.
+    expect(find.byKey(const ValueKey('home-more-menu')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
