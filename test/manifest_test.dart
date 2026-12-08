@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:baby_app/core/app_info.dart';
+import 'package:baby_app/core/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The PWA manifest, checked because nothing else reads it (#29).
@@ -61,5 +62,35 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('uses dark surface for web splash and theme-color in dark mode', () {
+    final surface = AppTheme.dark().colorScheme.surface;
+    final darkHex =
+        '#${(surface.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+    final indexHtml = File('web/index.html').readAsStringSync();
+
+    expect(
+      indexHtml,
+      contains(
+        '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#7E9BD0">',
+      ),
+    );
+    expect(
+      indexHtml,
+      contains(
+        '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="$darkHex">',
+      ),
+    );
+
+    final darkMedia = RegExp(
+      r'@media\s*\(prefers-color-scheme:\s*dark\)\s*\{([\s\S]*?\})\s*\}',
+    ).firstMatch(indexHtml);
+    expect(darkMedia, isNotNull);
+    final darkCss = darkMedia!.group(1)!;
+    expect(darkCss, contains('html'));
+    expect(darkCss, contains('#app-loading'));
+    expect(darkCss, contains('background: $darkHex'));
+    expect(darkMedia.start, greaterThan(indexHtml.indexOf('#app-loading {')));
   });
 }

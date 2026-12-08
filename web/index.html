@@ -31,13 +31,17 @@
 
   <title>Baby App</title>
   <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#7E9BD0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111318">
   <!--
     Loading screen. Inline on purpose: an external stylesheet is another round
     trip, and this markup's whole job is to be on screen before anything else
     has loaded.
 
     #7E9BD0 is the manifest's background_color and the app's default seed, so
-    the Android PWA splash hands over to this without a colour change.
+    the Android PWA splash hands over to this without a colour change in light
+    mode; dark mode switches to AppTheme.dark().colorScheme.surface so a launch
+    at night matches the dark surface cleanly.
   -->
   <style>
     html { background: #7E9BD0; }
@@ -125,6 +129,12 @@
 
     @keyframes app-loading-spin { to { transform: rotate(360deg); } }
     @keyframes app-loading-appear { to { opacity: 1; } }
+
+    @media (prefers-color-scheme: dark) {
+      html, #app-loading {
+        background: #111318;
+      }
+    }
 
     @media (prefers-reduced-motion: reduce) {
       #app-loading .app-loading__spinner {
