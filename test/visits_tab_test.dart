@@ -3,20 +3,47 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:baby_app/core/auth/auth_providers.dart';
 import 'package:baby_app/core/router/app_router.dart';
 import 'package:baby_app/data/models/appointment.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
 import 'package:baby_app/features/appointments/next_appointment_button.dart';
 
-/// Home's visit pill switches to the Visits tab (#41). It used to push a
-/// second copy of the screen over the shell, hiding the bottom bar.
+/// Visits is a page opened from Home's calendar icon, with a back button. It
+/// was a tab, which the icon switched to, leaving no way back but the tab
+/// bar.
 void main() {
-  testWidgets('the pill switches tabs rather than stacking a screen', (
+  test('Visits is a page of its own, not a tab', () {
+    final container = ProviderContainer(
+      overrides: [authStateProvider.overrideWith((ref) => Stream.value(null))],
+    );
+    addTearDown(container.dispose);
+    final routes = container.read(routerProvider).configuration.routes;
+
+    final pages = [for (final r in routes.whereType<GoRoute>()) r.path];
+    expect(pages, contains(AppRoutes.appointments));
+
+    final tabs = [
+      for (final shell in routes.whereType<StatefulShellRoute>())
+        for (final branch in shell.branches)
+          for (final r in branch.routes.whereType<GoRoute>()) r.path,
+    ];
+    expect(tabs, [AppRoutes.home, AppRoutes.insights, AppRoutes.growth]);
+  });
+
+  testWidgets('the calendar opens Visits over Home, with a way back', (
     tester,
   ) async {
     final router = GoRouter(
       initialLocation: '/',
       routes: [
+        GoRoute(
+          path: AppRoutes.appointments,
+          builder: (context, state) => Scaffold(
+            appBar: AppBar(title: const Text('Visits')),
+            body: const Text('visits page'),
+          ),
+        ),
         StatefulShellRoute.indexedStack(
           builder: (context, state, shell) => Scaffold(
             body: shell,
@@ -33,16 +60,8 @@ void main() {
                         NextAppointmentButton(now: DateTime(2026, 7, 30, 9)),
                       ],
                     ),
+                    body: const Text('home'),
                   ),
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: AppRoutes.appointments,
-                  builder: (context, state) =>
-                      const Scaffold(body: Text('visits tab')),
                 ),
               ],
             ),
@@ -71,9 +90,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('next-appointment')));
     await tester.pumpAndSettle();
 
-    expect(find.text('visits tab'), findsOneWidget);
-    expect(find.text('bottom bar'), findsOneWidget);
-    // Nothing to go back to: it is a tab, not a page on top.
-    expect(router.canPop(), isFalse);
+    expect(find.text('visits page'), findsOneWidget);
+    // Over the shell, so a back button rather than the tab bar.
+    expect(find.text('bottom bar'), findsNothing);
+    expect(router.canPop(), isTrue);
+    expect(find.byType(BackButton), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('home'), findsOneWidget);
   });
 }

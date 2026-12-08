@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:baby_app/data/models/appointment.dart';
 import 'package:baby_app/features/appointments/next_appointment_button.dart';
 
-/// The next visit is an icon among the app bar's actions: the kind's icon,
-/// the date and time in its tooltip, a dot when the visit is today or
-/// tomorrow, and the Visits tab when tapped.
+/// The way into Visits, among the app bar's actions: a calendar, with the
+/// next visit's date and time in its tooltip and a dot when it is today or
+/// tomorrow.
 void main() {
   final now = DateTime(2026, 7, 30, 9);
 
@@ -86,12 +86,34 @@ void main() {
     expect(tooltip(tester), endsWith('· Dental'));
   });
 
-  testWidgets('carries the kind icon', (tester) async {
+  testWidgets('is a calendar, whatever the kind', (tester) async {
     await pumpButton(
       tester,
       at(DateTime(2026, 8, 6, 14), kind: AppointmentKind.vaccination),
     );
-    expect(find.byIcon(Icons.vaccines_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.event_outlined), findsOneWidget);
+  });
+
+  testWidgets('with nothing booked, is still the way into Visits', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            actions: [NextAppointmentIcon(appt: null, now: now, onTap: () {})],
+          ),
+        ),
+      ),
+    );
+    expect(find.byTooltip('Visits'), findsOneWidget);
+    expect(find.byIcon(Icons.event_outlined), findsOneWidget);
+    expect(
+      tester
+          .widget<Badge>(find.byKey(const ValueKey('next-appointment-soon')))
+          .isLabelVisible,
+      isFalse,
+    );
   });
 
   group('the dot', () {
