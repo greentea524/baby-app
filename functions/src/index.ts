@@ -115,6 +115,21 @@ export function isQuietAt(
 }
 
 /**
+ * Whether the baby is dropped off somewhere right now: their latest stay has
+ * no pick-up yet.
+ */
+async function isAway(
+  baby: FirebaseFirestore.DocumentReference,
+): Promise<boolean> {
+  const latest = await baby
+    .collection("stays")
+    .orderBy("droppedAt", "desc")
+    .limit(1)
+    .get();
+  return !latest.empty && latest.docs[0].get("pickedUpAt") == null;
+}
+
+/**
  * Scheduled feed reminder (KAN-156, preferences in KAN-167). Every 15 minutes,
  * for each baby, this takes the last feed that resets the clock and adds each
  * caregiver's own reminder interval — the same rule as the in-app card
@@ -126,7 +141,8 @@ export function isQuietAt(
  * can't describe a rhythm that is 3-hourly by day and 6-hourly at night, and
  * keeping two implementations of it in step by hand was a standing hazard.
  *
- * A caregiver is skipped when they have turned reminders off, when their local
+ * A baby is skipped while dropped off (see `isAway`). A caregiver is skipped
+ * when they have turned reminders off, when their local
  * time falls inside their quiet hours, or when their personal grace period has
  * not elapsed yet.
  *
@@ -139,6 +155,10 @@ export const feedReminder = onSchedule("every 15 minutes", async () => {
   for (const babyDoc of babies.docs) {
     const baby = babyDoc.data();
     try {
+      // Not while the baby is dropped off: nobody at home can feed them,
+      // and the app logs those feeds by itself (lib/features/away/).
+      if (await isAway(babyDoc.ref)) continue;
+
       const feedsSnap = await babyDoc.ref
         .collection("feedings")
         .orderBy("startTime", "desc")
