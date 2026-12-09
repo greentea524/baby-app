@@ -7,6 +7,7 @@ import '../../core/router/app_router.dart';
 import '../../core/format/volume_format.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../checklist/checklist_insights.dart';
+import '../common/retryable_error.dart';
 import '../home/home_prefs.dart';
 import '../sleep/sleep_format.dart';
 import '../timeline/timeline_format.dart';
@@ -101,16 +102,16 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                       // row and the screen shows a different set of charts
                       // anyway.
                       if (!_range.isSingleDay) ...[
-                        IconButton(
-                          icon: const Icon(Icons.insights),
+                        _viewToggleButton(
+                          icon: Icons.insights,
                           tooltip: 'Charts',
-                          isSelected: !_asTable,
+                          selected: !_asTable,
                           onPressed: () => setState(() => _asTable = false),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.table_rows_outlined),
+                        _viewToggleButton(
+                          icon: Icons.table_rows_outlined,
                           tooltip: 'Table',
-                          isSelected: _asTable,
+                          selected: _asTable,
                           onPressed: () => setState(() => _asTable = true),
                         ),
                       ],
@@ -121,7 +122,10 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                   child: statsAsync.when(
                     loading: () =>
                         const Center(child: CircularProgressIndicator()),
-                    error: (e, _) => Center(child: Text('Could not load: $e')),
+                    error: (_, _) => RetryableError(
+                      message: 'Could not load trends right now.',
+                      onRetry: () => ref.invalidate(rangeStatsProvider(_range)),
+                    ),
                     data: (data) => data == null
                         ? const SizedBox.shrink()
                         : RefreshIndicator(
@@ -169,6 +173,27 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
             ),
     );
   }
+
+  /// Renders the selected Charts / Table mode with a filled-tonal pill so the
+  /// active state stands out clearly against the unselected option (#57).
+  Widget _viewToggleButton({
+    required IconData icon,
+    required String tooltip,
+    required bool selected,
+    required VoidCallback onPressed,
+  }) => selected
+      ? IconButton.filledTonal(
+          icon: Icon(icon),
+          tooltip: tooltip,
+          isSelected: true,
+          onPressed: onPressed,
+        )
+      : IconButton(
+          icon: Icon(icon),
+          tooltip: tooltip,
+          isSelected: false,
+          onPressed: onPressed,
+        );
 }
 
 class _Trends extends ConsumerWidget {

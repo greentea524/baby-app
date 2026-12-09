@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../features/common/sync_notice.dart';
 import '../models/baby_event.dart';
 
 /// One kind of event, for one baby, at `babies/{babyId}/{collection}`.
@@ -116,6 +117,20 @@ abstract class TimelineRepository<T extends BabyEvent>
       .limit(limit)
       .snapshots()
       .map(parse);
+
+  /// Whether this timeline stream is serving from cache or holding unsent
+  /// writes (#58). Uses the same query as [watchRecent] so Firestore shares
+  /// the underlying listener cleanly.
+  Stream<SyncStatus> watchSync({int limit = 50}) => col
+      .orderBy(timeField, descending: true)
+      .limit(limit)
+      .snapshots(includeMetadataChanges: true)
+      .map(
+        (s) => (
+          fromCache: s.metadata.isFromCache,
+          pending: s.metadata.hasPendingWrites,
+        ),
+      );
 
   /// Everything on the local calendar [day], earliest first (KAN-132).
   Stream<List<T>> watchForDay(DateTime day) {

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../features/common/sync_notice.dart';
 import '../../features/fridge/fridge_order.dart';
 import '../models/fridge_bottle.dart';
 import '../models/fridge_log_entry.dart';
@@ -7,7 +8,7 @@ import 'event_repository.dart';
 
 /// Whether the fridge on this device is in step with the server — see
 /// [FridgeRepository.watchSync].
-typedef FridgeSync = ({bool fromCache, bool pending});
+typedef FridgeSync = SyncStatus;
 
 /// What is standing in the fridge, for one baby:
 /// `babies/{babyId}/bottles/{id}`.

@@ -150,4 +150,37 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byTooltip('Table'), findsOneWidget);
   });
+
+  testWidgets('active Charts or Table icon carries selected filled state', (
+    tester,
+  ) async {
+    await pumpInsights(tester);
+
+    Finder buttonFor(String tooltip) =>
+        find.byWidgetPredicate((w) => w is IconButton && w.tooltip == tooltip);
+
+    Color? fillOf(String tooltip) => tester
+        .widget<Material>(
+          find
+              .descendant(
+                of: buttonFor(tooltip),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .color;
+
+    expect(tester.widget<IconButton>(buttonFor('Charts')).isSelected, isTrue);
+    expect(tester.widget<IconButton>(buttonFor('Table')).isSelected, isFalse);
+    expect(fillOf('Charts')?.a, greaterThan(0));
+    expect(fillOf('Table')?.a ?? 0, 0);
+
+    await tester.tap(find.byTooltip('Table'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<IconButton>(buttonFor('Charts')).isSelected, isFalse);
+    expect(tester.widget<IconButton>(buttonFor('Table')).isSelected, isTrue);
+    expect(fillOf('Charts')?.a ?? 0, 0);
+    expect(fillOf('Table')?.a, greaterThan(0));
+  });
 }

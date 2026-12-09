@@ -6,6 +6,7 @@ import '../../data/models/baby.dart';
 import '../../data/models/growth_measurement.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../common/event_tile.dart';
+import '../common/retryable_error.dart';
 import 'growth_chart.dart';
 import 'growth_log_sheet.dart';
 import 'growth_metric.dart';
@@ -49,7 +50,10 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
             )
           : measurementsAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Could not load: $e')),
+              error: (_, _) => RetryableError(
+                message: 'Could not load measurements right now.',
+                onRetry: () => ref.invalidate(growthMeasurementsProvider),
+              ),
               data: (measurements) {
                 final points = growthPoints(
                   measurements,

@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_info.dart';
@@ -7,6 +9,7 @@ import '../../core/auth/auth_providers.dart';
 import '../../core/format/unit_system.dart';
 import '../../core/theme/app_accent.dart';
 import '../../core/theme/theme_mode_provider.dart';
+import '../../core/web/browser_env.dart';
 import '../../data/models/notification_prefs.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../caregivers/caregivers_screen.dart';
@@ -35,6 +38,9 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
+    final user = ref.watch(authStateProvider).value;
+    final displayName = user?.displayName?.trim() ?? '';
+    final email = user?.email?.trim() ?? '';
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
@@ -129,7 +135,43 @@ class SettingsScreen extends ConsumerWidget {
               trailing: Icon(Icons.open_in_new),
               onTap: openPrivacyPolicy,
             ),
+          ListTile(
+            key: const ValueKey('settings-support'),
+            leading: const Icon(Icons.feedback_outlined),
+            title: const Text('Send feedback / Support'),
+            subtitle: const Text('Report a bug or ask a question'),
+            trailing: Icon(kIsWeb ? Icons.open_in_new : Icons.copy_outlined),
+            onTap: () {
+              if (kIsWeb) {
+                openInNewTab(supportUrl);
+                return;
+              }
+              Clipboard.setData(const ClipboardData(text: supportUrl));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Support link copied')),
+              );
+            },
+          ),
           const Divider(),
+          if (user != null)
+            ListTile(
+              key: const ValueKey('settings-account'),
+              leading: const Icon(Icons.account_circle_outlined),
+              title: Text(
+                displayName.isNotEmpty
+                    ? displayName
+                    : email.isNotEmpty
+                    ? email
+                    : 'Signed in',
+              ),
+              subtitle: Text(
+                displayName.isNotEmpty &&
+                        email.isNotEmpty &&
+                        email != displayName
+                    ? email
+                    : 'Signed in',
+              ),
+            ),
           ListTile(
             leading: const Icon(Icons.logout),
             title: const Text('Sign out'),

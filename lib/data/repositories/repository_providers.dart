@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth/auth_providers.dart';
 // sharedPreferencesProvider lives with the theme provider (both are prefs-backed).
 import '../../core/theme/theme_mode_provider.dart';
+import '../../features/common/sync_notice.dart';
 import '../../features/fridge/fridge_order.dart';
 import '../models/baby.dart';
+import '../models/baby_event.dart';
 import '../models/care_stay.dart';
 import '../models/caregiver_invite.dart';
 import '../models/daily_check.dart';
@@ -26,6 +28,7 @@ import 'babies_repository.dart';
 import 'checks_repository.dart';
 import 'stays_repository.dart';
 import 'diaper_repository.dart';
+import 'event_repository.dart';
 import 'feeding_repository.dart';
 import 'fridge_repository.dart';
 import 'growth_repository.dart';
@@ -594,4 +597,33 @@ final incomingInvitesProvider = StreamProvider<List<CaregiverInvite>>((ref) {
   final email = ref.watch(authStateProvider).value?.email;
   if (repo == null || email == null) return Stream.value(const []);
   return repo.watchIncomingInvites(email);
+});
+
+StreamProvider<SyncStatus?> _timelineSyncProvider(
+  Provider<TimelineRepository<BabyEvent>?> repoProvider,
+) => StreamProvider<SyncStatus?>((ref) {
+  final repo = ref.watch(repoProvider);
+  if (repo == null) return Stream.value(null);
+  return repo.watchSync();
+});
+
+final _feedingSyncProvider = _timelineSyncProvider(feedingRepositoryProvider);
+final _diaperSyncProvider = _timelineSyncProvider(diaperRepositoryProvider);
+final _pumpingSyncProvider = _timelineSyncProvider(pumpingRepositoryProvider);
+final _medsSyncProvider = _timelineSyncProvider(medicationRepositoryProvider);
+final _sleepSyncProvider = _timelineSyncProvider(sleepRepositoryProvider);
+final _checksSyncProvider = _timelineSyncProvider(checksRepositoryProvider);
+
+/// Whether Home's active Firestore streams are serving from local cache or
+/// holding unsent writes (#58). Null before any signed-in stream reports.
+final homeSyncProvider = Provider<SyncStatus?>((ref) {
+  return combineSyncStatuses([
+    ref.watch(_feedingSyncProvider).value,
+    ref.watch(_diaperSyncProvider).value,
+    ref.watch(_pumpingSyncProvider).value,
+    ref.watch(_medsSyncProvider).value,
+    ref.watch(_sleepSyncProvider).value,
+    ref.watch(_checksSyncProvider).value,
+    ref.watch(fridgeSyncProvider).value,
+  ]);
 });

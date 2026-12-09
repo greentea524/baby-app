@@ -17,6 +17,8 @@ import '../caregivers/incoming_invites.dart';
 import '../checklist/daily_checklist.dart';
 import '../../core/layout/app_bar_room.dart';
 import '../common/day_time_label.dart';
+import '../common/retryable_error.dart';
+import '../common/sync_notice.dart';
 import '../diaper/diaper_quick_log.dart';
 import '../insights/day_timeline_strip.dart';
 import '../insights/day_view_data.dart';
@@ -250,7 +252,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ),
       body: babiesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Something went wrong: $e')),
+        error: (_, _) => RetryableError(
+          message: 'Could not load your baby right now.',
+          onRetry: () => ref.invalidate(babiesStreamProvider),
+        ),
         data: (_) => baby == null
             ? ListView(
                 children: const [
@@ -270,6 +275,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   const SliverToBoxAdapter(child: IncomingInvitesBanner()),
                   // Only in an iPhone or iPad browser tab, until put away.
                   const SliverToBoxAdapter(child: InstallBanner()),
+                  SliverToBoxAdapter(
+                    child: SyncNotice(
+                      key: const ValueKey('home-sync-banner'),
+                      sync: ref.watch(homeSyncProvider),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                      pendingText:
+                          'Saving offline — other devices will sync once back online.',
+                      offlineText: 'Offline — showing saved entries.',
+                    ),
+                  ),
                   // Logging is what the app is opened for, and it starts
                   // here: each row's icon is its log button.
                   // "With Grandparents since 8:10 AM", and the pick-up.

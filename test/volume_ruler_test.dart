@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -114,5 +115,25 @@ void main() {
     await tester.pump();
     expect(r.text.text, '105');
     handle.dispose();
+  });
+
+  testWidgets('mouse drag moves the ruler on desktop', (tester) async {
+    final r = await pump(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(SingleChildScrollView)),
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveBy(const Offset(-40, 0));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(r.text.text, '120');
+    expect(pill(tester), '120 ml');
+  });
+
+  testWidgets('fades both edges into the surrounding surface', (tester) async {
+    await pump(tester);
+    final mask = tester.widget<ShaderMask>(find.byType(ShaderMask));
+    expect(mask.blendMode, BlendMode.dstIn);
   });
 }

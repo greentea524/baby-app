@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/appointment.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../common/event_tile.dart';
+import '../common/retryable_error.dart';
 import '../feeding/feeding_format.dart';
 import 'appointment_format.dart';
 import 'appointment_sheet.dart';
@@ -36,7 +37,10 @@ class AppointmentsScreen extends ConsumerWidget {
             )
           : appointmentsAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Could not load: $e')),
+              error: (_, _) => RetryableError(
+                message: 'Could not load visits right now.',
+                onRetry: () => ref.invalidate(appointmentsProvider),
+              ),
               data: (all) {
                 // Split on every build so an appointment that comes due while
                 // the app is open moves across on its own.

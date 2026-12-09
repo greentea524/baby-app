@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -222,28 +223,54 @@ class _VolumeRulerState extends State<VolumeRuler> {
                   child: Stack(
                     children: [
                       Positioned.fill(
-                        child: NotificationListener<ScrollNotification>(
-                          onNotification: _onScroll,
-                          child: SingleChildScrollView(
-                            controller: _scroll,
-                            scrollDirection: Axis.horizontal,
-                            physics: const ClampingScrollPhysics(),
-                            padding: EdgeInsets.symmetric(horizontal: half),
-                            child: CustomPaint(
-                              size: Size(
-                                _count * VolumeRuler.spacing + 1,
-                                VolumeRuler._height * textScaler.scale(1),
-                              ),
-                              painter: _RulerPainter(
-                                count: _count,
-                                major: _major,
-                                label: (i) => _text(i),
-                                tick: scheme.outline,
-                                text: TextStyle(
-                                  fontSize: 12,
-                                  color: scheme.onSurfaceVariant,
+                        child: ShaderMask(
+                          // Softly fade ticks into whatever background holds
+                          // the ruler, in both light and dark themes (#56).
+                          shaderCallback: (bounds) {
+                            final fade = bounds.width <= 0
+                                ? 0.0
+                                : (28.0 / bounds.width).clamp(0.0, 0.35);
+                            return LinearGradient(
+                              colors: const [
+                                Colors.transparent,
+                                Colors.black,
+                                Colors.black,
+                                Colors.transparent,
+                              ],
+                              stops: [0.0, fade, 1.0 - fade, 1.0],
+                            ).createShader(bounds);
+                          },
+                          blendMode: BlendMode.dstIn,
+                          child: ScrollConfiguration(
+                            // Desktop web mouse and trackpad pointers drag the
+                            // ruler as smoothly as touch (#56).
+                            behavior: ScrollConfiguration.of(context).copyWith(
+                              dragDevices: PointerDeviceKind.values.toSet(),
+                            ),
+                            child: NotificationListener<ScrollNotification>(
+                              onNotification: _onScroll,
+                              child: SingleChildScrollView(
+                                controller: _scroll,
+                                scrollDirection: Axis.horizontal,
+                                physics: const ClampingScrollPhysics(),
+                                padding: EdgeInsets.symmetric(horizontal: half),
+                                child: CustomPaint(
+                                  size: Size(
+                                    _count * VolumeRuler.spacing + 1,
+                                    VolumeRuler._height * textScaler.scale(1),
+                                  ),
+                                  painter: _RulerPainter(
+                                    count: _count,
+                                    major: _major,
+                                    label: (i) => _text(i),
+                                    tick: scheme.outline,
+                                    text: TextStyle(
+                                      fontSize: 12,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                    textScaler: textScaler,
+                                  ),
                                 ),
-                                textScaler: textScaler,
                               ),
                             ),
                           ),

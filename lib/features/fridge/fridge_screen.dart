@@ -7,6 +7,7 @@ import '../../core/format/volume_format.dart';
 import '../../data/models/fridge_bottle.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../common/banded_track.dart';
+import '../common/sync_notice.dart';
 import '../feeding/feeding_format.dart';
 import '../home/home_status_card.dart';
 import '../reminders/feed_prediction.dart';
@@ -471,33 +472,11 @@ class _SyncLine extends ConsumerWidget {
   const _SyncLine();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sync = ref.watch(fridgeSyncProvider).value;
-    if (sync == null) return const SizedBox.shrink();
-    final (icon, text) = switch (sync) {
-      (pending: true, fromCache: _) => (
-        Icons.cloud_upload_outlined,
-        'Not sent yet — other devices will see this once it is.',
-      ),
-      (pending: false, fromCache: true) => (
-        Icons.cloud_off_outlined,
-        'Offline — showing the fridge as it was last synced.',
-      ),
-      _ => (null, null),
-    };
-    if (icon == null || text == null) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 6),
-          Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context, WidgetRef ref) => SyncNotice(
+    sync: ref.watch(fridgeSyncProvider).value,
+    pendingText: 'Not sent yet — other devices will see this once it is.',
+    offlineText: 'Offline — showing the fridge as it was last synced.',
+  );
 }
 
 /// One bottle: how much, when it was pumped, and how old that makes it.

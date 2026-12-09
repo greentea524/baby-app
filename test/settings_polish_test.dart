@@ -1,8 +1,11 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:baby_app/core/app_info.dart';
 import 'package:baby_app/core/auth/auth_providers.dart';
 import 'package:baby_app/core/theme/theme_mode_provider.dart';
 import 'package:baby_app/data/models/baby.dart';
@@ -25,7 +28,11 @@ void main() {
     members: const {'alice': CaregiverRole.owner},
   );
 
-  Future<ProviderContainer> pump(WidgetTester tester, {int? typicalGap}) async {
+  Future<ProviderContainer> pump(
+    WidgetTester tester, {
+    int? typicalGap,
+    User? user,
+  }) async {
     SharedPreferences.setMockInitialValues({'reminder_mode': 'fixedInterval'});
     final stored = await SharedPreferences.getInstance();
     tester.view.physicalSize = const Size(390, 3000);
@@ -35,7 +42,8 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(stored),
-          authStateProvider.overrideWith((ref) => Stream.value(null)),
+          authStateProvider.overrideWith((ref) => Stream.value(user)),
+          hasAccountPrefsProvider.overrideWithValue(false),
           babiesStreamProvider.overrideWith((ref) => Stream.value([baby])),
           if (typicalGap != null)
             feedRhythmProvider.overrideWithValue(
@@ -164,4 +172,65 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('shows signed-in caregiver name and email above Sign out (#57)', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      user: _FakeUser(displayName: 'Alice Care', email: 'alice@example.com'),
+    );
+
+    final identity = find.byKey(const ValueKey('settings-account'));
+    expect(identity, findsOneWidget);
+    expect(find.text('Alice Care'), findsOneWidget);
+    expect(find.text('alice@example.com'), findsOneWidget);
+    expect(
+      tester.getTopLeft(identity).dy,
+      lessThan(tester.getTopLeft(find.text('Sign out')).dy),
+    );
+  });
+
+  testWidgets('offers feedback and support entry in Settings (#57)', (
+    tester,
+  ) async {
+    String? copied;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    await pump(tester);
+    final support = find.byKey(const ValueKey('settings-support'));
+    expect(support, findsOneWidget);
+    expect(find.text('Send feedback / Support'), findsOneWidget);
+
+    await tester.tap(support);
+    await tester.pumpAndSettle();
+    expect(copied, supportUrl);
+    expect(find.text('Support link copied'), findsOneWidget);
+  });
+}
+
+class _FakeUser implements User {
+  _FakeUser({this.displayName, this.email});
+
+  @override
+  final String? displayName;
+
+  @override
+  final String? email;
+
+  @override
+  String get uid => 'alice';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
