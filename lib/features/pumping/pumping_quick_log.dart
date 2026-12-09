@@ -15,10 +15,12 @@ import '../common/app_sheet.dart';
 import '../common/event_time_row.dart';
 import '../common/number_input.dart';
 import '../common/save_and_close.dart';
+import '../common/session_timer.dart';
 import '../common/volume_field.dart';
 import '../fridge/bottle_sheet.dart' show UpNextSwitch;
 import '../fridge/vessel_pref.dart';
 import '../home/home_prefs.dart';
+import 'pump_timer.dart';
 
 /// Opens the pumping quick-log sheet (KAN-145). Pass [existing] to edit.
 Future<void> showPumpingQuickLog(
@@ -45,8 +47,10 @@ class _PumpingSheetState extends ConsumerState<_PumpingSheet> {
   final _duration = TextEditingController();
   final _notes = TextEditingController();
   BreastSide _side = BreastSide.both;
-  late DateTime _time;
   late VolumeUnit _unit;
+  late final StopwatchController _stopwatch;
+
+  bool get _isEdit => widget.existing != null;
 
   /// Guards against a second tap landing while the sheet is closing. There
   /// is no spinner any more — the sheet goes immediately (#21) — so this is
@@ -72,25 +76,46 @@ class _PumpingSheetState extends ConsumerState<_PumpingSheet> {
   void initState() {
     super.initState();
     final e = widget.existing;
-    _time = e?.time ?? DateTime.now();
     _side = e?.side ?? BreastSide.both;
     _unit = VolumeUnit.initial;
     _storedMl = e?.amountMl;
     if (e?.amountMl != null) {
       _amount.text = _unit.fieldText(e!.amountMl!);
     }
-    if (e?.durationMinutes != null) {
-      _duration.text = e!.durationMinutes!.toString();
+    var start = DateTime.now();
+    var elapsed = Duration.zero;
+    DateTime? runningSince;
+    if (e != null) {
+      start = e.time;
+      elapsed = Duration(minutes: e.durationMinutes ?? 0);
+    } else if (ref.read(pumpTimerProvider) case final t?) {
+      // Carry on from a running or paused pump timer after closing (#70).
+      start = t.startedAt;
+      elapsed = t.elapsed;
+      runningSince = t.runningSince;
     }
+    _stopwatch = StopwatchController(
+      minutesController: _duration,
+      initialStart: start,
+      initialElapsed: elapsed,
+      initialRunningSince: runningSince,
+      onPersist: _persistTimer,
+    );
     if (e?.notes != null) _notes.text = e!.notes!;
   }
 
   @override
   void dispose() {
+    _stopwatch.dispose();
     _amount.dispose();
     _duration.dispose();
     _notes.dispose();
     super.dispose();
+  }
+
+  void _persistTimer() {
+    if (_isEdit) return;
+    ref.read(pumpTimerProvider.notifier).set(_stopwatch.toTimer());
   }
 
   void _save() {
@@ -104,7 +129,7 @@ class _PumpingSheetState extends ConsumerState<_PumpingSheet> {
     }
     final event = PumpingEvent(
       id: widget.existing?.id ?? '',
-      time: _time,
+      time: _stopwatch.startTime,
       side: _side,
       amountMl: _amountMl(),
       durationMinutes: int.tryParse(_duration.text.trim()),
@@ -167,6 +192,7 @@ class _PumpingSheetState extends ConsumerState<_PumpingSheet> {
               });
           unawaited(addedBottleId!);
         }
+        ref.read(pumpTimerProvider.notifier).set(null);
         return added;
       },
       undo: (id) {
@@ -253,18 +279,34 @@ class _PumpingSheetState extends ConsumerState<_PumpingSheet> {
             ),
         ],
         const SizedBox(height: 12),
+        SessionStopwatch(
+          compact: true,
+          displayKey: const ValueKey('pump-stopwatch'),
+          controller: _stopwatch,
+          isEdit: isEdit,
+        ),
+        const SizedBox(height: 12),
         TextField(
+          key: const ValueKey('pump-minutes'),
           controller: _duration,
           keyboardType: TextInputType.number,
           inputFormatters: wholeNumberInput,
           decoration: const InputDecoration(
             labelText: 'Duration',
             suffixText: 'min',
+            helperText: 'Or type it, for a session logged afterwards',
             border: OutlineInputBorder(),
           ),
+          onChanged: _stopwatch.setTypedMinutes,
         ),
         const SizedBox(height: 12),
-        EventTimeRow(time: _time, onChanged: (t) => setState(() => _time = t)),
+        ListenableBuilder(
+          listenable: _stopwatch,
+          builder: (context, _) => EventTimeRow(
+            time: _stopwatch.startTime,
+            onChanged: _stopwatch.setStartTime,
+          ),
+        ),
         const SizedBox(height: 12),
         TextField(
           controller: _notes,
@@ -274,11 +316,14 @@ class _PumpingSheetState extends ConsumerState<_PumpingSheet> {
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton(
-          // Only reachable by editing a record that was already stamped
-          // ahead; the row above says why the button is dead.
-          onPressed: isFutureLogTime(_time) ? null : _save,
-          child: Text(isEdit ? 'Save changes' : 'Save'),
+        ListenableBuilder(
+          listenable: _stopwatch,
+          builder: (context, _) => FilledButton(
+            // Only reachable by editing a record that was already stamped
+            // ahead; the row above says why the button is dead.
+            onPressed: isFutureLogTime(_stopwatch.startTime) ? null : _save,
+            child: Text(isEdit ? 'Save changes' : 'Save'),
+          ),
         ),
         if (isEdit)
           DeleteEntryButton(

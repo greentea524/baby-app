@@ -13,6 +13,7 @@ import '../common/event_time_row.dart';
 import '../common/milk_chooser.dart';
 import '../common/number_input.dart';
 import '../common/save_and_close.dart';
+import '../common/session_timer.dart';
 import '../common/volume_field.dart';
 import 'amount_suggestion_chips.dart';
 import 'amount_suggestions.dart';
@@ -109,6 +110,20 @@ class _QuickLogSheetState extends State<_QuickLogSheet> {
       ),
       FeedingType.solids => _SolidsForm(existing: existing),
     };
+    if (existing == null && widget.draft == null && _mode != null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _FeedModeSwitch(
+            selected: _mode!,
+            onSelected: (t) => setState(() => _mode = t),
+          ),
+          const SizedBox(height: 12),
+          form,
+        ],
+      );
+    }
     if (existing == null) return form;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -127,6 +142,31 @@ class _QuickLogSheetState extends State<_QuickLogSheet> {
           },
         ),
       ],
+    );
+  }
+}
+
+/// Lightweight mode switcher shown at the top of a new feed sheet so
+/// households using the bottle shortcut can still reach Breastfeeding or
+/// Solids without digging into Settings (#69).
+class _FeedModeSwitch extends StatelessWidget {
+  const _FeedModeSwitch({required this.selected, required this.onSelected});
+
+  final FeedingType selected;
+  final ValueChanged<FeedingType> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<FeedingType>(
+      key: const ValueKey('feed-mode-switch'),
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(value: FeedingType.bottle, label: Text('Bottle')),
+        ButtonSegment(value: FeedingType.breast, label: Text('Breast')),
+        ButtonSegment(value: FeedingType.solids, label: Text('Solids')),
+      ],
+      selected: {selected},
+      onSelectionChanged: (s) => onSelected(s.first),
     );
   }
 }
@@ -280,14 +320,10 @@ class _BreastForm extends ConsumerStatefulWidget {
 /// notes, as the other sheets do.
 class _BreastFormState extends ConsumerState<_BreastForm> {
   BreastSide _side = BreastSide.left;
-  DateTime _startTime = DateTime.now();
-  Duration _elapsed = Duration.zero;
   bool _isSnack = false;
   final _minutes = TextEditingController();
   final _notes = TextEditingController();
-
-  Timer? _ticker;
-  DateTime? _runningSince;
+  late final StopwatchController _stopwatch;
 
   bool get _isEdit => widget.existing != null;
 
@@ -295,116 +331,64 @@ class _BreastFormState extends ConsumerState<_BreastForm> {
   void initState() {
     super.initState();
     final e = widget.existing;
+    var start = DateTime.now();
+    var elapsed = Duration.zero;
+    DateTime? runningSince;
     if (e != null) {
       _side = e.side ?? BreastSide.left;
-      _startTime = e.startTime;
-      _elapsed = Duration(minutes: e.durationMinutes ?? 0);
+      start = e.startTime;
+      elapsed = Duration(minutes: e.durationMinutes ?? 0);
       _isSnack = e.isSnack;
       _notes.text = e.notes ?? '';
     } else if (ref.read(nursingTimerProvider) case final t?) {
       // A feed timed earlier and not saved: carry on from it.
       _side = t.side;
-      _startTime = t.startedAt;
-      _elapsed = t.elapsed;
-      _runningSince = t.runningSince;
-      if (t.running) _startTicker();
+      start = t.startedAt;
+      elapsed = t.elapsed;
+      runningSince = t.runningSince;
     }
-    _syncMinutes();
+    _stopwatch = StopwatchController(
+      minutesController: _minutes,
+      initialStart: start,
+      initialElapsed: elapsed,
+      initialRunningSince: runningSince,
+      onPersist: _persist,
+    );
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
+    _stopwatch.dispose();
     _minutes.dispose();
     _notes.dispose();
     super.dispose();
   }
 
-  bool get _running => _runningSince != null;
-
-  void _startTicker() {
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(_syncMinutes);
-    });
-  }
-
-  /// The minutes field follows the stopwatch.
-  void _syncMinutes() {
-    final m = _displayed.inMinutes;
-    _minutes.text = m == 0 && !_running && _elapsed == Duration.zero
-        ? ''
-        : '$m';
-  }
-
   /// Keeps a new feed's timer on the device; an edit's is its own.
   void _persist() {
     if (_isEdit) return;
-    final timer = ref.read(nursingTimerProvider.notifier);
-    if (!_running && _elapsed == Duration.zero) {
-      timer.set(null);
-      return;
-    }
-    timer.set(
-      NursingTimer(
-        startedAt: _startTime,
-        elapsed: _elapsed,
-        runningSince: _runningSince,
-        side: _side,
-      ),
-    );
+    final base = _stopwatch.toTimer();
+    ref
+        .read(nursingTimerProvider.notifier)
+        .set(
+          base == null
+              ? null
+              : NursingTimer(
+                  startedAt: base.startedAt,
+                  elapsed: base.elapsed,
+                  runningSince: base.runningSince,
+                  side: _side,
+                ),
+        );
   }
-
-  void _toggleTimer() {
-    if (_running) {
-      _ticker?.cancel();
-      setState(() {
-        _elapsed += DateTime.now().difference(_runningSince!);
-        _runningSince = null;
-        _syncMinutes();
-      });
-    } else {
-      // First start also sets the feed's start time.
-      if (_elapsed == Duration.zero) _startTime = DateTime.now();
-      _runningSince = DateTime.now();
-      _startTicker();
-      setState(_syncMinutes);
-    }
-    _persist();
-  }
-
-  void _reset() {
-    _ticker?.cancel();
-    setState(() {
-      _runningSince = null;
-      _elapsed = Duration.zero;
-      _startTime = DateTime.now();
-      _syncMinutes();
-    });
-    _persist();
-  }
-
-  /// Minutes typed: the stopwatch stops and takes them.
-  void _typedMinutes(String text) {
-    final m = int.tryParse(text.trim());
-    _ticker?.cancel();
-    setState(() {
-      _runningSince = null;
-      _elapsed = Duration(minutes: m ?? 0);
-    });
-    _persist();
-  }
-
-  Duration get _displayed => _running
-      ? _elapsed + DateTime.now().difference(_runningSince!)
-      : _elapsed;
 
   FeedingEvent? _build() {
-    final minutes = _displayed.inMinutes;
+    final minutes = _stopwatch.displayed.inMinutes;
     final notes = _notes.text.trim();
     return FeedingEvent(
       id: widget.existing?.id ?? '',
       type: FeedingType.breast,
-      startTime: _startTime,
+      startTime: _stopwatch.startTime,
       durationMinutes: minutes,
       side: _side,
       isSnack: _isSnack,
@@ -414,101 +398,75 @@ class _BreastFormState extends ConsumerState<_BreastForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Breastfeeding', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 16),
-        Center(
-          child: Text(
-            FeedingFormat.stopwatch(_displayed),
-            key: const ValueKey('nursing-stopwatch'),
-            style: Theme.of(context).textTheme.displaySmall,
+    return ListenableBuilder(
+      listenable: _stopwatch,
+      builder: (context, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Breastfeeding', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 16),
+          SessionStopwatch(
+            displayKey: const ValueKey('nursing-stopwatch'),
+            controller: _stopwatch,
+            isEdit: _isEdit,
           ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            FilledButton.tonalIcon(
-              onPressed: _toggleTimer,
-              icon: Icon(_running ? Icons.pause : Icons.play_arrow),
-              label: Text(_running ? 'Pause' : 'Start'),
-            ),
-            if (!_isEdit && (_running || _elapsed > Duration.zero)) ...[
-              const SizedBox(width: 8),
-              TextButton(onPressed: _reset, child: const Text('Reset')),
+          const SizedBox(height: 16),
+          SegmentedButton<BreastSide>(
+            segments: const [
+              ButtonSegment(value: BreastSide.left, label: Text('Left')),
+              ButtonSegment(value: BreastSide.right, label: Text('Right')),
+              ButtonSegment(value: BreastSide.both, label: Text('Both')),
             ],
-          ],
-        ),
-        if (!_isEdit && _running)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              'Keeps running if you close this',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
+            selected: {_side},
+            onSelectionChanged: (s) {
+              setState(() => _side = s.first);
+              _persist();
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('nursing-minutes'),
+            controller: _minutes,
+            keyboardType: TextInputType.number,
+            inputFormatters: wholeNumberInput,
+            decoration: const InputDecoration(
+              labelText: 'Duration',
+              suffixText: 'min',
+              helperText: 'Or type it, for a feed logged afterwards',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: _stopwatch.setTypedMinutes,
+          ),
+          const SizedBox(height: 12),
+          EventTimeRow(
+            time: _stopwatch.startTime,
+            onChanged: _stopwatch.setStartTime,
+          ),
+          _SnackToggle(
+            value: _isSnack,
+            onChanged: (v) => setState(() => _isSnack = v),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _notes,
+            decoration: const InputDecoration(
+              labelText: 'Notes (optional)',
+              border: OutlineInputBorder(),
             ),
           ),
-        const SizedBox(height: 16),
-        SegmentedButton<BreastSide>(
-          segments: const [
-            ButtonSegment(value: BreastSide.left, label: Text('Left')),
-            ButtonSegment(value: BreastSide.right, label: Text('Right')),
-            ButtonSegment(value: BreastSide.both, label: Text('Both')),
-          ],
-          selected: {_side},
-          onSelectionChanged: (s) {
-            setState(() => _side = s.first);
-            _persist();
-          },
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          key: const ValueKey('nursing-minutes'),
-          controller: _minutes,
-          keyboardType: TextInputType.number,
-          inputFormatters: wholeNumberInput,
-          decoration: const InputDecoration(
-            labelText: 'Duration',
-            suffixText: 'min',
-            helperText: 'Or type it, for a feed logged afterwards',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 16),
+          _SaveBar(
+            isEdit: _isEdit,
+            enabled: !isFutureLogTime(_stopwatch.startTime),
+            build: _build,
+            // Saved: the timer has done its job.
+            onSaved: _isEdit
+                ? null
+                : () => ref.read(nursingTimerProvider.notifier).set(null),
           ),
-          onChanged: _typedMinutes,
-        ),
-        const SizedBox(height: 12),
-        EventTimeRow(
-          time: _startTime,
-          onChanged: (t) {
-            setState(() => _startTime = t);
-            _persist();
-          },
-        ),
-        _SnackToggle(
-          value: _isSnack,
-          onChanged: (v) => setState(() => _isSnack = v),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _notes,
-          decoration: const InputDecoration(
-            labelText: 'Notes (optional)',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 16),
-        _SaveBar(
-          isEdit: _isEdit,
-          enabled: !isFutureLogTime(_startTime),
-          build: _build,
-          // Saved: the timer has done its job.
-          onSaved: _isEdit
-              ? null
-              : () => ref.read(nursingTimerProvider.notifier).set(null),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

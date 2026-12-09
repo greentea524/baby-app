@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/theme_mode_provider.dart';
 import '../../data/models/feeding_event.dart' show BreastSide;
+import '../common/session_timer.dart';
 
 const _key = 'nursing_timer';
 
@@ -13,47 +14,37 @@ const _key = 'nursing_timer';
 /// to throw the session away; now reopening Breastfeeding picks it up where
 /// it was, still running if it was running.
 class NursingTimer {
-  const NursingTimer({
-    required this.startedAt,
-    required this.elapsed,
+  NursingTimer({
+    required DateTime startedAt,
+    required Duration elapsed,
     required this.side,
-    this.runningSince,
-  });
+    DateTime? runningSince,
+  }) : session = SessionTimer(
+         startedAt: startedAt,
+         elapsed: elapsed,
+         runningSince: runningSince,
+       );
 
-  /// When the feed began: the start of its first run.
-  final DateTime startedAt;
-
-  /// Time counted before the current run.
-  final Duration elapsed;
-
-  /// When the current run started, or null while paused.
-  final DateTime? runningSince;
-
+  final SessionTimer session;
   final BreastSide side;
 
-  bool get running => runningSince != null;
+  DateTime get startedAt => session.startedAt;
+  Duration get elapsed => session.elapsed;
+  DateTime? get runningSince => session.runningSince;
+  bool get running => session.running;
 
   /// All the time counted, up to [now].
-  Duration total(DateTime now) =>
-      running ? elapsed + now.difference(runningSince!) : elapsed;
+  Duration total(DateTime now) => session.total(now);
 
-  Map<String, Object?> toJson() => {
-    'startedAt': startedAt.millisecondsSinceEpoch,
-    'elapsedMs': elapsed.inMilliseconds,
-    'runningSince': runningSince?.millisecondsSinceEpoch,
-    'side': side.name,
-  };
+  Map<String, Object?> toJson() => session.toJson({'side': side.name});
 
   static NursingTimer? fromJson(Map<String, dynamic> j) {
-    final started = j['startedAt'];
-    if (started is! int) return null;
-    final since = j['runningSince'];
+    final base = SessionTimer.fromJson(j);
+    if (base == null) return null;
     return NursingTimer(
-      startedAt: DateTime.fromMillisecondsSinceEpoch(started),
-      elapsed: Duration(milliseconds: (j['elapsedMs'] as int?) ?? 0),
-      runningSince: since is int
-          ? DateTime.fromMillisecondsSinceEpoch(since)
-          : null,
+      startedAt: base.startedAt,
+      elapsed: base.elapsed,
+      runningSince: base.runningSince,
       side: BreastSide.values.asNameMap()[j['side']] ?? BreastSide.left,
     );
   }

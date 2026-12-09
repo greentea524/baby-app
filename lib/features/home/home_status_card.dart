@@ -13,12 +13,15 @@ import '../../data/models/feeding_event.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../common/banded_track.dart';
 import '../common/detail_pill.dart';
+import '../common/session_timer.dart';
 import '../diaper/diaper_due.dart';
 import '../diaper/diaper_format.dart';
 import '../feeding/feeding_format.dart';
+import '../feeding/nursing_timer.dart';
 import '../fridge/fridge_button.dart';
 import '../fridge/fridge_order.dart';
 import '../pumping/pump_schedule.dart';
+import '../pumping/pump_timer.dart';
 import '../pumping/pumping_format.dart';
 import '../reminders/feed_prediction.dart';
 import '../reminders/reminder_providers.dart';
@@ -186,6 +189,7 @@ class HomeStatusCard extends ConsumerWidget {
     final last = ref.watch(lastMilkFeedProvider);
     final units = ref.watch(unitSystemProvider);
     final due = ref.watch(nextFeedDueProvider);
+    final nursing = ref.watch(nursingTimerProvider);
 
     DueState? state;
     var held = false;
@@ -243,7 +247,11 @@ class HomeStatusCard extends ConsumerWidget {
       alert: state,
       icon: last == null ? Icons.child_care : FeedingFormat.typeIcon(last.type),
       onLog: () => logFeed(context, ref),
-      logLabel: ref.watch(bottleShortcutProvider) ? 'Log bottle' : 'Log feed',
+      logLabel: nursing != null
+          ? 'Resume nursing'
+          : ref.watch(bottleShortcutProvider)
+          ? 'Log bottle'
+          : 'Log feed',
       label: last == null
           ? 'Feed'
           : numberedLabel(
@@ -284,6 +292,16 @@ class HomeStatusCard extends ConsumerWidget {
       // How much today, beside the clock time, as the diaper row has its
       // counts: what the line under the card used to say on its own.
       tally: _feedTotal(ref, units),
+      badge: nursing == null
+          ? null
+          : ActiveTimerPill(
+              key: const ValueKey('home-nursing-timer'),
+              verb: 'Nursing',
+              timer: nursing.session,
+              now: now,
+              onPressed: () =>
+                  showFeedingQuickLog(context, type: FeedingType.breast),
+            ),
       chips: [?next],
     );
   }
@@ -410,6 +428,7 @@ class HomeStatusCard extends ConsumerWidget {
     final last = ref.watch(lastPumpingProvider);
     final units = ref.watch(unitSystemProvider);
     final due = ref.watch(nextPumpDueProvider);
+    final pumpTimer = ref.watch(pumpTimerProvider);
 
     DueState? state;
     Widget? next;
@@ -489,6 +508,15 @@ class HomeStatusCard extends ConsumerWidget {
         final ml when ml > 0 => TodayTotal(parts: [formatVolume(ml, units)]),
         _ => null,
       },
+      badge: pumpTimer == null
+          ? null
+          : ActiveTimerPill(
+              key: const ValueKey('home-pump-timer'),
+              verb: 'Pumping',
+              timer: pumpTimer,
+              now: now,
+              onPressed: () => showPumpingQuickLog(context),
+            ),
       chips: [?next],
     );
   }
@@ -1772,9 +1800,14 @@ String numberedLabel(String label, int? n) =>
 /// shortcut, which are the same intent arriving two ways and would be a bug
 /// apart.
 void logFeed(BuildContext context, WidgetRef ref) {
+  final activeNursing = ref.read(nursingTimerProvider) != null;
   showFeedingQuickLog(
     context,
-    type: ref.read(bottleShortcutProvider) ? FeedingType.bottle : null,
+    type: activeNursing
+        ? FeedingType.breast
+        : ref.read(bottleShortcutProvider)
+        ? FeedingType.bottle
+        : null,
   );
 }
 

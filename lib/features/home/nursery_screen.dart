@@ -10,16 +10,19 @@ import '../../core/format/volume_format.dart';
 import '../../data/models/baby.dart';
 import '../../data/models/feeding_event.dart';
 import '../../data/repositories/repository_providers.dart';
+import '../common/session_timer.dart';
 import '../diaper/diaper_due.dart';
 import '../diaper/diaper_format.dart';
 import '../diaper/diaper_quick_log.dart';
 import '../feeding/feeding_format.dart';
 import '../feeding/feeding_quick_log.dart';
+import '../feeding/nursing_timer.dart';
 import '../../data/models/fridge_bottle.dart';
 import '../fridge/finish_bottle.dart';
 import '../fridge/fridge_button.dart';
 import '../medication/medicine_sheet.dart';
 import '../pumping/pump_schedule.dart';
+import '../pumping/pump_timer.dart';
 import '../pumping/pumping_format.dart';
 import '../pumping/pumping_quick_log.dart';
 import '../reminders/feed_prediction.dart';
@@ -142,7 +145,8 @@ class _NurseryScreenState extends ConsumerState<NurseryScreen> {
                       // the pump card reads.
                       final pumping =
                           ref.watch(showPumpingActionProvider) &&
-                          ref.watch(lastPumpingProvider) != null;
+                          (ref.watch(lastPumpingProvider) != null ||
+                              ref.watch(pumpTimerProvider) != null);
                       // A phone on its side: the clock has the left of the
                       // screen and the cards stand in a column on the right.
                       final short = _short(context);
@@ -168,6 +172,7 @@ class _NurseryScreenState extends ConsumerState<NurseryScreen> {
                       final lastFed = ref.watch(lastMilkFeedProvider);
                       final due = ref.watch(nextFeedDueProvider);
                       final away = ref.watch(activeStayProvider);
+                      final nursing = ref.watch(nursingTimerProvider);
                       final rawDue = due == null
                           ? null
                           : feedDueState(
@@ -259,35 +264,49 @@ class _NurseryScreenState extends ConsumerState<NurseryScreen> {
                         // saying which one it was about — and it is about
                         // this one: when they last ate, when they next need
                         // to, one thing to read.
-                        footer: !footers
-                            ? null
-                            : _nextFeed(
-                                context,
-                                clock,
-                                due,
-                                dueState,
-                                feedRemaining(
-                                  due: due,
-                                  interval: Duration(
-                                    minutes: ref
-                                        .watch(reminderSettingsProvider)
-                                        .intervalMinutes,
-                                  ),
+                        footer: _combineFooter(
+                          nursing == null
+                              ? null
+                              : ActiveTimerPill(
+                                  key: const ValueKey('nursery-nursing-timer'),
+                                  verb: 'Nursing',
+                                  timer: nursing.session,
                                   now: clock,
-                                ),
-                                dueSoonShare(
-                                  headsUp: ref
-                                      .watch(reminderSettingsProvider)
-                                      .headsUp,
-                                  interval: Duration(
-                                    minutes: ref
-                                        .watch(reminderSettingsProvider)
-                                        .intervalMinutes,
+                                  onPressed: () => showFeedingQuickLog(
+                                    context,
+                                    type: FeedingType.breast,
                                   ),
                                 ),
-                                ref,
-                                held: held,
-                              ),
+                          !footers
+                              ? null
+                              : _nextFeed(
+                                  context,
+                                  clock,
+                                  due,
+                                  dueState,
+                                  feedRemaining(
+                                    due: due,
+                                    interval: Duration(
+                                      minutes: ref
+                                          .watch(reminderSettingsProvider)
+                                          .intervalMinutes,
+                                    ),
+                                    now: clock,
+                                  ),
+                                  dueSoonShare(
+                                    headsUp: ref
+                                        .watch(reminderSettingsProvider)
+                                        .headsUp,
+                                    interval: Duration(
+                                      minutes: ref
+                                          .watch(reminderSettingsProvider)
+                                          .intervalMinutes,
+                                    ),
+                                  ),
+                                  ref,
+                                  held: held,
+                                ),
+                        ),
                         // The same escalation the chip carries, on the whole
                         // card. From a doorway the colour arrives before any
                         // of the words do, which is the point of this screen.
@@ -498,8 +517,9 @@ class _NurseryScreenState extends ConsumerState<NurseryScreen> {
     bool footer = true,
     double? headlineSize,
   }) {
-    final last = ref.watch(lastPumpingProvider)!;
+    final last = ref.watch(lastPumpingProvider);
     final due = ref.watch(nextPumpDueProvider);
+    final pumpTimer = ref.watch(pumpTimerProvider);
     final state = due == null
         ? null
         : feedDueState(
@@ -514,25 +534,51 @@ class _NurseryScreenState extends ConsumerState<NurseryScreen> {
       tight: tight,
       headlineSize: headlineSize,
       icon: PumpingFormat.icon,
-      label: numberedLabel(
-        'Last pumped',
-        numberToday(
-          ref.watch(recentPumpingProvider).value ?? const [],
-          last,
-          (e) => e.time,
-          clock,
-        ),
-      ),
+      label: last == null
+          ? 'Last pumped'
+          : numberedLabel(
+              'Last pumped',
+              numberToday(
+                ref.watch(recentPumpingProvider).value ?? const [],
+                last,
+                (e) => e.time,
+                clock,
+              ),
+            ),
       event: last,
       timeOf: (e) => e.time,
       now: clock,
       // The measure, not the full detail: notes are sentences, and this line
       // is read from a doorway.
-      detail: PumpingFormat.measure(last, ref.watch(unitSystemProvider)),
-      footer: footer ? _nextPump(context, clock, due, state, ref) : null,
+      detail: last == null
+          ? null
+          : PumpingFormat.measure(last, ref.watch(unitSystemProvider)),
+      footer: _combineFooter(
+        pumpTimer == null
+            ? null
+            : ActiveTimerPill(
+                key: const ValueKey('nursery-pump-timer'),
+                verb: 'Pumping',
+                timer: pumpTimer,
+                now: clock,
+                onPressed: () => showPumpingQuickLog(context),
+              ),
+        footer ? _nextPump(context, clock, due, state, ref) : null,
+      ),
       dueState: state,
     );
   }
+
+  Widget? _combineFooter(Widget? a, Widget? b) => switch ((a, b)) {
+    (null, null) => null,
+    (final only?, null) || (null, final only?) => only,
+    (final first?, final second?) => Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [first, second],
+    ),
+  };
 
   /// The pump countdown, worded like the feed one and flipped the same way.
   Widget? _nextPump(
