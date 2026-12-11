@@ -111,8 +111,9 @@ void main() {
     expect(onCard(find.textContaining('1h 50m ago')), findsOneWidget);
     expect(onCard(find.text('After a 1h 25m nap')), findsOneWidget);
     expect(find.byKey(const ValueKey('sleep-start-now')), findsOneWidget);
-    // Today's total, with the nap counted.
-    expect(find.textContaining('1h 25m · 1 nap'), findsOneWidget);
+    // Today's total, with the nap counted, and the dot held to the figure
+    // before it, so a wrap never opens a line with it (#80).
+    expect(find.textContaining('1h 25m · 1 nap'), findsOneWidget);
   });
 
   testWidgets('a timer left running all day asks for the wake time', (

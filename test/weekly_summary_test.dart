@@ -266,8 +266,12 @@ void main() {
   });
 
   group('the card', () {
-    Future<void> pump(WidgetTester tester, WeeklySummary? s) async {
-      SharedPreferences.setMockInitialValues({'unit_system': 'metric'});
+    Future<void> pump(
+      WidgetTester tester,
+      WeeklySummary? s, {
+      String units = 'metric',
+    }) async {
+      SharedPreferences.setMockInitialValues({'unit_system': units});
       final stored = await SharedPreferences.getInstance();
       tester.view.physicalSize = const Size(390, 1200);
       tester.view.devicePixelRatio = 1;
@@ -310,6 +314,20 @@ void main() {
       expect(find.byIcon(Icons.arrow_upward), findsWidgets);
       // 6 × 100 → 7 × 120 a day: up 240 ml.
       expect(find.text('240 ml'), findsOneWidget);
+    });
+
+    testWidgets('with US units, leads with ml and puts ounces under (#81)', (
+      tester,
+    ) async {
+      // Every other screen leads with ml, the unit typed and the one on the
+      // bottle. This card alone used to give only ounces.
+      await pump(tester, sample(), units: 'us');
+      // 7 × 120 ml a day.
+      expect(find.text('840 ml'), findsOneWidget);
+      expect(find.text('28.4 fl oz'), findsOneWidget);
+      // The change stays in the unit the figure is in.
+      expect(find.text('240 ml'), findsOneWidget);
+      expect(find.textContaining('fl oz', findRichText: true), findsOneWidget);
     });
 
     testWidgets('is not shown with nothing logged', (tester) async {

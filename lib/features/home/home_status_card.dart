@@ -266,17 +266,11 @@ class HomeStatusCard extends ConsumerWidget {
                 same: (e) => e.type != FeedingType.solids,
               ),
             ),
-      // A bottle says what was in it in place of the word "Bottle" —
-      // "Breast milk · 120 ml" — rather than on a line of its own under
-      // it: the volume already says it was a bottle, and the line was
-      // most of the row's height.
       empty: last == null,
       headline: last == null
           ? 'No feeds yet'
           : _join(
-              last.type == FeedingType.bottle && last.milk != null
-                  ? [last.milk!.label, if (last.isSnack) 'Snack'].join(' · ')
-                  : FeedingFormat.eventLabel(last),
+              _feedWhat(last),
               _keep(FeedingFormat.measure(last, _headlineUnits) ?? ''),
             ),
       when: last?.startTime,
@@ -288,6 +282,8 @@ class HomeStatusCard extends ConsumerWidget {
               units,
               // Said in the headline already, for a bottle.
               milk: last.type != FeedingType.bottle,
+              // And for a breastfeed, the side.
+              side: last.type != FeedingType.breast,
             ),
       // How much today, beside the clock time, as the diaper row has its
       // counts: what the line under the card used to say on its own.
@@ -844,6 +840,27 @@ class HomeStatusCard extends ConsumerWidget {
   /// [text] held together on one line: "1h 25m", which [_keep] would let
   /// break, since its space follows a letter rather than a number.
   static String _whole(String text) => text.replaceAll(' ', '\u00a0');
+
+  /// What the last feed was, for the feed row's headline, with what used to
+  /// take a line of its own under it folded in.
+  ///
+  /// A bottle by what was in it — "Breast milk · 120 ml" — in place of the
+  /// word "Bottle", since the volume already says it was one. A breastfeed
+  /// by its side — "Breast · Right · 18 min" — as the pump row gives its
+  /// own: "Breastfeeding · 18 min" over a line saying "Right" made the feed
+  /// row the tallest on Home (#80).
+  static String _feedWhat(FeedingEvent last) => switch (last) {
+    FeedingEvent(type: FeedingType.bottle, :final milk?) => [
+      milk.label,
+      if (last.isSnack) 'Snack',
+    ].join(' · '),
+    FeedingEvent(type: FeedingType.breast) => [
+      'Breast',
+      if (last.isSnack) 'Snack',
+      if (last.side case final side?) FeedingFormat.sideLabel(side),
+    ].join(' · '),
+    _ => FeedingFormat.eventLabel(last),
+  };
 
   static String _join(String label, String details) =>
       details.isEmpty ? label : '$label · $details';
@@ -1756,8 +1773,16 @@ class TodayTotal extends StatelessWidget {
             text: 'Today: ',
             style: TextStyle(color: theme.colorScheme.primary),
           ),
-          // Each figure kept whole, so a wrap falls between them.
-          TextSpan(text: parts.join(' · ')),
+          // Each figure held together and the dot held to the one before it,
+          // so a wrap falls after a dot, or before a figure's ounces: never
+          // inside "(8.1 fl oz)", and never before a dot, where the next line
+          // would open "· 49 min breast" as a fragment (#80).
+          TextSpan(
+            text: [
+              for (final p in parts)
+                p.replaceAll(' ', '\u00a0').replaceAll('\u00a0(', ' ('),
+            ].join('\u00a0· '),
+          ),
         ],
       ),
     );

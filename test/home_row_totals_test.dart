@@ -86,6 +86,50 @@ void main() {
     expect(totalOn(tester), '120 ml · 15 min breast');
   });
 
+  testWidgets('and wraps between figures, never before a dot (#80)', (
+    tester,
+  ) async {
+    await pumpCard(
+      tester,
+      feeds: [breast('f2', ago(1), 15), bottle('f1', ago(4), 120)],
+    );
+    final line = tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byType(TodayTotal),
+            matching: find.byType(Text),
+          ),
+        )
+        .textSpan!
+        .toPlainText();
+    // Each figure whole, and the dot held to the figure before it, so a
+    // wrap can only fall after a dot: "Today: 120 ml ·" over
+    // "15 min breast".
+    expect(line, 'Today: 120\u00a0ml\u00a0· 15\u00a0min\u00a0breast');
+  });
+
+  testWidgets('a breastfeed gives its side in the headline (#80)', (
+    tester,
+  ) async {
+    // "Breastfeeding · 18 min" over a line of its own saying "Right" made
+    // the feed row the tallest on Home. The pump row already said
+    // "Both · 130 ml".
+    await pumpCard(
+      tester,
+      feeds: [
+        FeedingEvent(
+          id: 'f1',
+          type: FeedingType.breast,
+          startTime: ago(1),
+          durationMinutes: 18,
+          side: BreastSide.right,
+        ),
+      ],
+    );
+    expect(find.text('Breast · Right · 18\u00a0min'), findsOneWidget);
+    expect(find.text('Right'), findsNothing);
+  });
+
   testWidgets('or only the breast, when that is all', (tester) async {
     await pumpCard(tester, feeds: [breast('f1', ago(1), 20)]);
     expect(totalOn(tester), '20 min breast');

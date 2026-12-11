@@ -601,7 +601,9 @@ void main() {
       );
       expect(find.text('2 feeds'), findsOneWidget, reason: 'legend only');
       expect(find.text('1 diapers'), findsNothing);
-      expect(find.textContaining('fl oz'), findsWidgets);
+      // Any space: a row's Today total holds each figure together with
+      // non-breaking ones (#80).
+      expect(find.textContaining(RegExp(r'fl\soz')), findsWidgets);
     });
 
     testWidgets('and the day\'s totals are on the rows, not a line of '
