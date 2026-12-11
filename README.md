@@ -242,6 +242,36 @@ URL for Google Cloud → OAuth consent screen → *Privacy policy link*, and
 page. The service worker serves it like the rest of the app, so it opens
 offline; it loads nothing external.
 
+## The marketing page and its screenshots
+
+`web/website.html` is a static page served at `/website.html`: what the app
+does, for a store listing or anyone deciding whether to try it. It shows real
+screenshots, in `web/screenshots/`, and they are generated rather than
+taken by hand:
+
+```bash
+dart run tool/screenshots/run.dart
+```
+
+That draws the real screens (Home in light and dark, Insights, Growth, the
+timeline, the fridge, nursery mode on a tablet) through the app's own router
+and theme, over a demo household in `tool/screenshots/demo_household.dart`,
+and writes the PNGs. Nothing touches Firebase. Re-run it after a UI change and
+commit the new images.
+
+- **The time of day is fixed** at 3:40 pm by running in a time zone where it
+  is that now, so "today" always has an afternoon in it. The demo data is
+  relative to the clock, so it never goes stale.
+- **It lives in `tool/`, not `test/`**, so the suite and CI never run it; it
+  writes files and checks nothing.
+- **Fonts** are Roboto and the Material icons from the Flutter SDK, and the
+  system's colour emoji font for the baby's avatar: Segoe UI Emoji on
+  Windows, where this was made. It looks for Apple's and Noto's on macOS and
+  Linux too; without one, the avatar draws as a box.
+- **The service worker leaves `screenshots/` out** of the offline copy
+  (`tool/stamp_service_worker.dart`): the app never shows them, and
+  re-taking them should not look like a new version of the app.
+
 ## Native mobile builds (Android / iOS)
 
 The `android/` and `ios/` projects are scaffolded and the auth code already
