@@ -13,10 +13,13 @@ import 'dart:io';
 ///
 /// CanvasKit comes from Google's CDN, which the worker caches separately,
 /// so the local copy (37 MB of variants for every browser) is not wanted.
-/// The licences are a megabyte read by almost nobody. The rest are workers
-/// and build bookkeeping.
+/// The licences are a megabyte read by almost nobody. The screenshots are the
+/// marketing page's (website.html), a megabyte the app never shows, and
+/// re-taking them should not count as a new version of the app. The rest
+/// are workers and build bookkeeping.
 bool isShellFile(String path) {
   if (path.startsWith('canvaskit/')) return false;
+  if (path.startsWith('screenshots/')) return false;
   if (path.endsWith('.symbols')) return false;
   const skip = {
     'app_sw.js',

@@ -16,7 +16,9 @@
 <style>
 /* Baby App — marketing site.
    One file, no build step, no external requests. Colours follow the app's
-   seed (#7E9BD0) so the site and the product look like the same thing. */
+   seed (#7E9BD0) so the site and the product look like the same thing.
+   The screenshots in screenshots/ are the app's own screens over a demo
+   household, drawn by tool/screenshots: dart run tool/screenshots/run.dart */
 
 :root {
   --bg: #f7f8fc;
@@ -35,6 +37,7 @@
   --shadow-lg: 0 2px 6px rgba(21, 27, 45, .06), 0 30px 60px rgba(21, 27, 45, .16);
   --radius: 16px;
   --wrap: 1120px;
+  --gutter: 24px;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
 }
@@ -84,7 +87,7 @@ p { margin: 0 0 16px; }
 a { color: inherit; }
 img { max-width: 100%; height: auto; }
 
-.wrap { width: 100%; max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
+.wrap { width: 100%; max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); }
 
 .skip {
   position: absolute; left: -9999px;
@@ -164,9 +167,9 @@ h1 em {
 .cta-row.center { justify-content: center; }
 .micro { font-size: .85rem; color: var(--muted); margin: 0; }
 
-/* Phone illustration ---------------------------------------------------- */
+/* Device frames -------------------------------------------------------- */
 
-.hero-art { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.hero-art { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 0; }
 .phone {
   width: min(330px, 100%);
   border-radius: 44px;
@@ -174,16 +177,17 @@ h1 em {
   background: linear-gradient(155deg, #2b3140, #12151c);
   box-shadow: var(--shadow-lg);
 }
-.phone-screen {
-  background: #f4f6fb;
-  color: #1b1d23;
-  border-radius: 34px;
-  padding: 16px 14px 10px;
-  display: grid; gap: 10px;
-  font-size: 12px; line-height: 1.35;
+.phone img { display: block; width: 100%; height: auto; border-radius: 33px; }
+
+.tablet {
+  border-radius: 30px;
+  padding: 14px;
+  background: linear-gradient(155deg, #2b3140, #12151c);
+  box-shadow: var(--shadow-lg);
 }
-.app-bar { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 4px; }
-.app-bar-title { font-weight: 650; font-size: 15px; }
+.tablet img { display: block; width: 100%; height: auto; border-radius: 17px; }
+
+/* The caregiver cards' initials. */
 .avatar {
   width: 26px; height: 26px; border-radius: 50%;
   background: #7e9bd0; color: #fff;
@@ -199,57 +203,7 @@ h1 em {
   box-shadow: var(--shadow);
 }
 
-/* The cards inside the phone stay light: the illustration shows the app in
-   its light theme, whatever the visitor's system setting is. */
-.phone-screen .card { background: #fff; box-shadow: 0 1px 3px rgba(21, 27, 45, .07); }
-
-.label { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: #6b7284; margin: 0 0 2px; }
-.status-card .big { font-size: 21px; font-weight: 700; letter-spacing: -.02em; margin: 0 0 8px; }
-.value { font-size: 13px; font-weight: 600; margin: 0; }
-.split { display: flex; gap: 18px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e9f2; }
-.pill-row { margin: 0 0 2px; }
-.chip {
-  display: inline-block; padding: 4px 10px; border-radius: 999px;
-  font-size: 10.5px; font-weight: 600; background: #eef1f8; color: #4a5162;
-}
-.chip-accent { background: #e2eaf9; color: #33518c; }
-
-.quick-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.quick {
-  background: #fff; border-radius: 14px; padding: 9px 4px;
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  font-size: 10.5px; font-weight: 600; color: #3a4252;
-  box-shadow: 0 1px 3px rgba(21, 27, 45, .07);
-}
-.quick-icon {
-  width: 24px; height: 24px; border-radius: 50%;
-  background: #e2eaf9; color: #3d5c96;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 13px; font-weight: 700;
-}
-
-.tick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.tick {
-  padding: 5px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 600;
-  background: #eef1f8; color: #4a5162;
-}
-.tick.done { background: #e3f1e6; color: #2f6b41; }
-
-.recent { display: grid; gap: 6px; }
-.recent-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #3a4252; }
-.recent-row .time { margin-left: auto; color: #77809a; font-size: 10.5px; }
-.dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
-.dot-feed { background: #7e9bd0; }
-.dot-diaper { background: #d0a97e; }
-.dot-sleep { background: #9b8ad0; }
-
-.tab-bar {
-  display: flex; justify-content: space-around; padding: 8px 0 2px;
-  font-size: 10.5px; font-weight: 600; color: #7a8297;
-}
-.tab.active { color: #33518c; }
-
-.art-caption { font-size: .8rem; color: var(--muted); margin: 0; }
+.art-caption { font-size: .8rem; color: var(--muted); margin: 0; text-align: center; }
 
 /* Facts ----------------------------------------------------------------- */
 
@@ -287,6 +241,42 @@ h1 em {
   width: 22px; height: 22px; fill: none; stroke: currentColor;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
+
+/* Screens -------------------------------------------------------------- */
+
+/* A strip of phones that scrolls sideways, the full width of the window.
+   It starts in line with the text, and runs on to the edge, so the next
+   phone peeks in and says "there is more". Padding and snapping both
+   measure against the window-wide strip, so they agree on where that is. */
+.shots {
+  --edge: max(var(--gutter), calc((100% - var(--wrap)) / 2 + var(--gutter)));
+  display: flex; gap: 26px;
+  overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-padding-inline: var(--edge);
+  margin: 0; padding: 10px var(--edge) 22px;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.shots > li { flex: 0 0 250px; scroll-snap-align: start; }
+.shot { margin: 0; }
+.shot .phone { width: 100%; border-radius: 38px; padding: 9px; box-shadow: var(--shadow); }
+.shot .phone img { border-radius: 30px; }
+.shot figcaption { margin-top: 16px; padding-right: 8px; }
+.shot figcaption strong { display: block; font-size: 1rem; letter-spacing: -.01em; }
+.shot figcaption span { display: block; color: var(--muted); font-size: .9rem; line-height: 1.45; margin-top: 2px; }
+.shots-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.shots-nav { display: flex; gap: 10px; }
+.shots-nav .btn { width: 44px; height: 44px; padding: 0; font-size: 1.1rem; }
+.shots-nav .btn:disabled { opacity: .4; cursor: default; transform: none; }
+
+/* Nursery --------------------------------------------------------------- */
+
+.nursery-grid {
+  display: grid; grid-template-columns: .8fr 1.2fr;
+  gap: clamp(28px, 5vw, 64px); align-items: center;
+}
+.nursery-grid figure { margin: 0; }
+.nursery-grid .checks { margin-top: 8px; }
 
 /* Caregivers ------------------------------------------------------------ */
 
@@ -386,7 +376,7 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
 /* Small screens --------------------------------------------------------- */
 
 @media (max-width: 900px) {
-  .hero-grid, .split-grid, .privacy-wrap { grid-template-columns: 1fr; }
+  .hero-grid, .split-grid, .privacy-wrap, .nursery-grid { grid-template-columns: 1fr; }
   .hero-art { margin-top: 8px; }
   .facts-grid { grid-template-columns: repeat(2, 1fr); gap: 20px 16px; }
   .site-nav { display: none; }
@@ -396,12 +386,13 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
 
 @media (max-width: 520px) {
   body { font-size: 16px; }
-  .wrap { padding: 0 18px; }
+  :root { --gutter: 18px; }
   .btn { width: 100%; }
   .cta-row { gap: 10px; }
   .header-inner > .btn { width: auto; }
-  .phone { border-radius: 36px; }
-  .phone-screen { border-radius: 26px; }
+  .shots > li { flex-basis: 230px; }
+  .tablet { border-radius: 20px; padding: 8px; }
+  .tablet img { border-radius: 12px; }
   .store-row .store-badge { width: 100%; justify-content: center; }
 }
 </style>
@@ -417,7 +408,9 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
       <span>Baby App</span>
     </a>
     <nav class="site-nav" aria-label="Main">
+      <a href="#screens">Screens</a>
       <a href="#features">Features</a>
+      <a href="#nursery">Nursery mode</a>
       <a href="#caregivers">Caregivers</a>
       <a href="#privacy">Privacy</a>
       <a href="#faq">Questions</a>
@@ -446,64 +439,17 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
         <p class="micro">Free · Works offline · No ads · No tracking</p>
       </div>
 
-      <!-- A drawn preview of the Home screen, not a screenshot. -->
-      <div class="hero-art">
-        <div class="phone" role="img" aria-label="Illustration of the Baby App Home screen: last feed 2 hr 10 min ago, last change 45 min ago, quick log buttons, today's checklist and recent activity.">
-          <div class="phone-screen">
-            <div class="app-bar">
-              <span class="app-bar-title">Home</span>
-              <span class="avatar">A</span>
-            </div>
-
-            <div class="card status-card">
-              <p class="label">Last feed</p>
-              <p class="big">2 hr 10 min ago</p>
-              <p class="pill-row">
-                <span class="chip chip-accent">Next feed around 4:30 PM</span>
-              </p>
-              <div class="split">
-                <div>
-                  <p class="label">Last change</p>
-                  <p class="value">45 min ago</p>
-                </div>
-                <div>
-                  <p class="label">Today</p>
-                  <p class="value">7 feeds · 5 wet</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="quick-row">
-              <span class="quick"><span class="quick-icon">＋</span>Feed</span>
-              <span class="quick"><span class="quick-icon">＋</span>Diaper</span>
-              <span class="quick"><span class="quick-icon">＋</span>Sleep</span>
-              <span class="quick"><span class="quick-icon">＋</span>Pump</span>
-            </div>
-
-            <div class="card">
-              <p class="label">Today's checklist</p>
-              <div class="tick-row">
-                <span class="tick done">Vitamin D ✓</span>
-                <span class="tick">Tummy time 8/30 min</span>
-              </div>
-            </div>
-
-            <div class="card recent">
-              <p class="label">Recent</p>
-              <div class="recent-row"><span class="dot dot-feed"></span>Bottle · 120 ml<span class="time">2:10 PM</span></div>
-              <div class="recent-row"><span class="dot dot-diaper"></span>Diaper · wet<span class="time">1:35 PM</span></div>
-              <div class="recent-row"><span class="dot dot-sleep"></span>Sleep · 1 hr 05<span class="time">12:20 PM</span></div>
-            </div>
-
-            <div class="tab-bar">
-              <span class="tab active">Home</span>
-              <span class="tab">Insights</span>
-              <span class="tab">Growth</span>
-            </div>
-          </div>
+      <!-- The Home screen, in the visitor's own light or dark. -->
+      <figure class="hero-art">
+        <div class="phone">
+          <picture>
+            <source srcset="screenshots/home-dark.png" media="(prefers-color-scheme: dark)">
+            <img src="screenshots/home.png" width="780" height="1688"
+                 alt="The Home screen for Ada, four months old: last feed 2 hours ago with the next one due in 40 minutes, solids, diapers, pumping, five bottles in the fridge and the day's sleep.">
+          </picture>
         </div>
-        <p class="art-caption">Illustration of the Home screen</p>
-      </div>
+        <figcaption class="art-caption">The Home screen. Every row is also its log button.</figcaption>
+      </figure>
     </div>
   </section>
 
@@ -514,6 +460,83 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
       <div><strong>No signal?</strong><span>it keeps logging and syncs later</span></div>
       <div><strong>Everyone</strong><span>sees the same timeline</span></div>
       <div><strong>Free</strong><span>no ads, no tracking, ever</span></div>
+    </div>
+  </section>
+
+  <!-- Screens ---------------------------------------------------------- -->
+  <section id="screens" class="section section-tint">
+    <div class="wrap">
+      <p class="eyebrow">A look inside</p>
+      <h2>Two weeks of a baby, read at a glance</h2>
+      <p class="section-lead">
+        Everything logged turns into the charts a tired parent, and a
+        pediatrician, actually wants: when she slept, how much she took,
+        where she sits on the growth curve.
+      </p>
+    </div>
+
+    <ul class="shots" aria-label="Screens from the app">
+      <li>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/insights-sleep.png" width="780" height="1688" loading="lazy"
+            alt="Insights, Sleep: a bar chart of sleep per day split into night and naps, and one row a day showing when the baby slept over the week."></div>
+          <figcaption><strong>Sleep, a row a day</strong><span>Nights and naps across the week, so a pattern shows before anyone has to spot it.</span></figcaption>
+        </figure>
+      </li>
+      <li>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/insights-feeds.png" width="780" height="1688" loading="lazy"
+            alt="Insights, Feeds: feeds per day for the week, bottles split by breast milk and formula, and feeds by hour of the day."></div>
+          <figcaption><strong>Feeds by the day and the hour</strong><span>How many, how much, and breast milk against formula.</span></figcaption>
+        </figure>
+      </li>
+      <li>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/growth.png" width="780" height="1688" loading="lazy"
+            alt="Growth: weight plotted against the WHO 3rd to 97th percentile curves, at the 68th percentile, above a list of measurements."></div>
+          <figcaption><strong>Growth on the WHO curves</strong><span>Weight, length and head, and the percentile each one sits on.</span></figcaption>
+        </figure>
+      </li>
+      <li>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/insights.png" width="780" height="1688" loading="lazy"
+            alt="Insights, Overview: this week's feeds, milk, diapers, sleep and pumping per day, each with the change from the week before."></div>
+          <figcaption><strong>This week against last</strong><span>The numbers the doctor asks for, with what changed since the week before.</span></figcaption>
+        </figure>
+      </li>
+      <li>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/timeline.png" width="780" height="1688" loading="lazy"
+            alt="Timeline for today: totals for feeds, breast and bottle, pumping, diapers and sleep, then every entry in order."></div>
+          <figcaption><strong>The whole day, totalled</strong><span>Every entry in order, the day's sums on top, and search across the weeks before.</span></figcaption>
+        </figure>
+      </li>
+      <li>
+        <figure class="shot">
+          <div class="phone"><img src="screenshots/fridge.png" width="780" height="1688" loading="lazy"
+            alt="The fridge: five bottles of pumped milk and formula, oldest on the left, each with its amount and a drink-by date."></div>
+          <figcaption><strong>What's in the fridge</strong><span>Pumped milk and formula, oldest first, each with a drink-by date.</span></figcaption>
+        </figure>
+      </li>
+      <li>
+        <figure class="shot">
+          <!-- The other theme from the hero's: whichever one the visitor is not in. -->
+          <div class="phone"><picture>
+            <source srcset="screenshots/home.png" media="(prefers-color-scheme: dark)">
+            <img src="screenshots/home-dark.png" width="780" height="1688" loading="lazy"
+              alt="The Home screen in the other colour theme.">
+          </picture></div>
+          <figcaption><strong>Light or dark</strong><span>Follows the phone, so a 3am feed is not lit like noon.</span></figcaption>
+        </figure>
+      </li>
+    </ul>
+
+    <div class="wrap shots-foot">
+      <p class="micro">Screens from the app, over a demo baby's log.</p>
+      <div class="shots-nav" hidden>
+        <button type="button" class="btn btn-ghost" data-step="-1" aria-label="Previous screens">←</button>
+        <button type="button" class="btn btn-ghost" data-step="1" aria-label="More screens">→</button>
+      </div>
     </div>
   </section>
 
@@ -610,7 +633,7 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
         <article class="card feature">
           <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span>
           <h3>Nursery mode</h3>
-          <p>Put a tablet on the shelf. Big readouts, three buttons, no menus — readable from across the room, tappable while you hold a baby.</p>
+          <p>Put a tablet on the shelf. Big readouts, big buttons, no menus — readable from across the room, tappable while you hold a baby.</p>
         </article>
 
         <article class="card feature">
@@ -620,6 +643,31 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
         </article>
 
       </div>
+    </div>
+  </section>
+
+  <!-- Nursery mode ----------------------------------------------------- -->
+  <section id="nursery" class="section">
+    <div class="wrap nursery-grid">
+      <div>
+        <p class="eyebrow">Nursery mode</p>
+        <h2>Readable from across the room</h2>
+        <p class="section-lead">
+          Prop a tablet on the shelf and switch it to nursery mode: the time,
+          how long since the last feed, change and pump, and a row of big
+          buttons to log the next one with a baby in your other arm.
+        </p>
+        <ul class="checks">
+          <li><strong>Set per device.</strong> The tablet stays in nursery mode; your phone keeps the whole app.</li>
+          <li><strong>The same log.</strong> A bottle logged on the shelf is on everyone's phone a moment later.</li>
+        </ul>
+      </div>
+      <figure>
+        <div class="tablet">
+          <img src="screenshots/nursery.png" width="1800" height="1320" loading="lazy"
+               alt="Nursery mode on a tablet: a large clock reading 3:41 PM, cards for last fed, last changed and last pumped, and big Bottle, Diaper, Pump and Asleep buttons.">
+        </div>
+      </figure>
     </div>
   </section>
 
@@ -671,7 +719,7 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
   </section>
 
   <!-- Privacy ---------------------------------------------------------- -->
-  <section id="privacy" class="section">
+  <section id="privacy" class="section section-tint">
     <div class="wrap privacy-wrap">
       <div>
         <p class="eyebrow">Privacy</p>
@@ -768,6 +816,35 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
     <p class="micro">Not medical advice. Talk to your pediatrician about your baby's care.</p>
   </div>
 </footer>
+
+<script>
+  // Arrows for the strip of screens, for a mouse that cannot scroll sideways.
+  // Without script the strip still scrolls; the arrows just stay hidden.
+  (() => {
+    const strip = document.querySelector('.shots');
+    const nav = document.querySelector('.shots-nav');
+    if (!strip || !nav) return;
+    const [prev, next] = nav.querySelectorAll('button');
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => {
+      prev.disabled = strip.scrollLeft < 4;
+      next.disabled = strip.scrollLeft + strip.clientWidth > strip.scrollWidth - 4;
+      nav.hidden = prev.disabled && next.disabled;
+    };
+    nav.addEventListener('click', (e) => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      const phone = strip.querySelector('li').offsetWidth + 26;
+      strip.scrollBy({
+        left: Number(button.dataset.step) * phone * 2,
+        behavior: still.matches ? 'auto' : 'smooth',
+      });
+    });
+    strip.addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    update();
+  })();
+</script>
 
 </body>
 </html>

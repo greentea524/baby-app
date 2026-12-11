@@ -16,7 +16,8 @@ void main() {
   });
 
   group('the shell', () {
-    test('is the app, not CanvasKit, the licences or the workers', () {
+    test('is the app, not CanvasKit, the licences, the screenshots or the '
+        'workers', () {
       for (final path in [
         'index.html',
         'main.dart.js',
@@ -34,6 +35,7 @@ void main() {
         'canvaskit/chromium/canvaskit.js',
         'main.dart.js.symbols',
         'assets/NOTICES',
+        'screenshots/home.png',
         'app_sw.js',
         'firebase-messaging-sw.js',
         'flutter_service_worker.js',

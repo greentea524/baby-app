@@ -30,14 +30,26 @@ class ChartText {
 
   /// Reads the reader's text size from [context] and clamps it to
   /// [chartMaxTextScale].
+  ///
+  /// A [style] that names no font is set in the font of the text around the
+  /// chart. Painted text inherits nothing, and a [TextPainter] left to choose
+  /// gets the engine's default, which need not be the font the page is in.
   factory ChartText.of(
     BuildContext context, {
     required TextStyle style,
     double maxScale = chartMaxTextScale,
-  }) => ChartText(
-    style: style,
-    scaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxScale),
-  );
+  }) {
+    final around = DefaultTextStyle.of(context).style;
+    return ChartText(
+      style: style.fontFamily != null
+          ? style
+          : style.copyWith(
+              fontFamily: around.fontFamily,
+              fontFamilyFallback: around.fontFamilyFallback,
+            ),
+      scaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxScale),
+    );
+  }
 
   final TextStyle style;
   final TextScaler scaler;
