@@ -14,14 +14,40 @@ import '../sleep/sleep_format.dart';
 import '../sleep/sleep_stats.dart';
 import 'day_stats.dart';
 import 'timeline_format.dart';
+import 'timeline_search.dart';
 
 /// Daily timeline with day navigation, a stats summary, and a chronological
 /// list of feeds + diaper changes (KAN-132).
-class TimelineScreen extends ConsumerWidget {
+class TimelineScreen extends ConsumerStatefulWidget {
   const TimelineScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TimelineScreen> createState() => _TimelineScreenState();
+}
+
+class _TimelineScreenState extends ConsumerState<TimelineScreen> {
+  final _searchController = TextEditingController();
+  bool _searching = false;
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _openSearch() => setState(() => _searching = true);
+
+  void _closeSearch() {
+    _searchController.clear();
+    setState(() {
+      _searching = false;
+      _query = '';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final day = ref.watch(selectedDayProvider);
     final feedsAsync = ref.watch(feedingsForDayProvider);
     final diapersAsync = ref.watch(diapersForDayProvider);
@@ -74,8 +100,28 @@ class TimelineScreen extends ConsumerWidget {
       // own beneath it. The bar was showing the word "Timeline" — which the
       // tab underneath already says — and spending a whole row to do it,
       // while the list below fought for what was left.
-      appBar: _DayAppBar(day: day),
-      body: baby == null
+      appBar: _searching
+          ? TimelineSearchAppBar(
+              controller: _searchController,
+              onChanged: (value) => setState(() => _query = value),
+              onClear: () {
+                _searchController.clear();
+                setState(() => _query = '');
+              },
+              onClose: _closeSearch,
+            )
+          : _DayAppBar(day: day, onSearch: _openSearch),
+      body: _searching
+          ? TimelineSearchBody(
+              query: _query,
+              currentDayEntries: entries,
+              checklist: baby?.checklist ?? const [],
+              onJumpToDay: (time) {
+                ref.read(selectedDayProvider.notifier).setDay(time);
+                _closeSearch();
+              },
+            )
+          : baby == null
           ? const Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
@@ -186,9 +232,10 @@ class _PinnedFilterBar extends SliverPersistentHeaderDelegate {
 
 /// The app bar, carrying the day and the way to move between days.
 class _DayAppBar extends ConsumerWidget implements PreferredSizeWidget {
-  const _DayAppBar({required this.day});
+  const _DayAppBar({required this.day, required this.onSearch});
 
   final DateTime day;
+  final VoidCallback onSearch;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -245,6 +292,12 @@ class _DayAppBar extends ConsumerWidget implements PreferredSizeWidget {
                 ref.read(selectedDayProvider.notifier).setDay(DateTime.now()),
             child: const Text('Today'),
           ),
+        IconButton(
+          key: const ValueKey('timeline-search-button'),
+          icon: const Icon(Icons.search),
+          onPressed: onSearch,
+          tooltip: 'Search',
+        ),
         IconButton(
           icon: const Icon(Icons.chevron_left),
           onPressed: () => _shift(ref, -1),

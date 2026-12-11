@@ -11,6 +11,7 @@ import '../common/delete_entry_button.dart';
 import '../common/app_sheet.dart';
 import '../common/event_time_row.dart';
 import '../common/milk_chooser.dart';
+import '../common/note_chips.dart';
 import '../common/number_input.dart';
 import '../common/save_and_close.dart';
 import '../common/session_timer.dart';
@@ -19,6 +20,7 @@ import 'amount_suggestion_chips.dart';
 import 'amount_suggestions.dart';
 import 'feeding_format.dart';
 import 'nursing_timer.dart';
+import 'solid_suggestions.dart';
 
 /// Opens the feeding quick-log sheet. Pass [existing] to edit an entry
 /// (KAN-147); omit it to log a new feed (KAN-143/144/145).
@@ -728,16 +730,16 @@ class _BottleFormState extends ConsumerState<_BottleForm> {
 
 // --- Solids (KAN-145) -------------------------------------------------------
 
-class _SolidsForm extends StatefulWidget {
+class _SolidsForm extends ConsumerStatefulWidget {
   const _SolidsForm({this.existing});
 
   final FeedingEvent? existing;
 
   @override
-  State<_SolidsForm> createState() => _SolidsFormState();
+  ConsumerState<_SolidsForm> createState() => _SolidsFormState();
 }
 
-class _SolidsFormState extends State<_SolidsForm> {
+class _SolidsFormState extends ConsumerState<_SolidsForm> {
   final _notesController = TextEditingController();
   late DateTime _time;
 
@@ -768,6 +770,9 @@ class _SolidsFormState extends State<_SolidsForm> {
 
   @override
   Widget build(BuildContext context) {
+    final recentFoods = recentSolidFoods(
+      ref.watch(recentFeedingsProvider).value ?? const [],
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -782,6 +787,10 @@ class _SolidsFormState extends State<_SolidsForm> {
             border: OutlineInputBorder(),
           ),
         ),
+        if (recentFoods.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          NoteChips(controller: _notesController, notes: recentFoods),
+        ],
         const SizedBox(height: 12),
         EventTimeRow(time: _time, onChanged: (t) => setState(() => _time = t)),
         const SizedBox(height: 16),
