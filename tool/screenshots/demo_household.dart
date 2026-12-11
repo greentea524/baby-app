@@ -70,9 +70,8 @@ class DemoHousehold {
   }
 
   /// [hours] into the day [days] before today.
-  DateTime _daysAgo(int days, {int hours = 0}) => _midnight
-      .subtract(Duration(days: days))
-      .add(Duration(hours: hours));
+  DateTime _daysAgo(int days, {int hours = 0}) =>
+      _midnight.subtract(Duration(days: days)).add(Duration(hours: hours));
 
   int _id = 0;
   String _next(String prefix) => '$prefix${_id++}';
@@ -228,7 +227,11 @@ class DemoHousehold {
       sleep(17, 20, 17, 55);
 
       // Pumping, three times a day.
-      for (final (h, m, ml) in const [(7, 40, 130), (12, 10, 110), (21, 0, 100)]) {
+      for (final (h, m, ml) in const [
+        (7, 40, 130),
+        (12, 10, 110),
+        (21, 0, 100),
+      ]) {
         final t = _at(d, h, m);
         if (t == null) continue;
         pumps.add(

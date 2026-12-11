@@ -293,9 +293,8 @@ Future<void> _loadFonts() async {
   ]) {
     final file = File(path);
     if (!file.existsSync()) continue;
-    await (FontLoader(_emoji)..addFont(
-          Future.value(ByteData.sublistView(file.readAsBytesSync())),
-        ))
+    await (FontLoader(_emoji)
+          ..addFont(Future.value(ByteData.sublistView(file.readAsBytesSync()))))
         .load();
     break;
   }
