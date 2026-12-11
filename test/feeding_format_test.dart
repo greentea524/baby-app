@@ -285,6 +285,11 @@ void main() {
       );
       expect(FeedingFormat.measure(breast, UnitSystem.metric), '18 min');
       expect(FeedingFormat.extras(breast, UnitSystem.metric), 'Left');
+      // Home says the side in the headline instead (#80).
+      expect(
+        FeedingFormat.extras(breast, UnitSystem.metric, side: false),
+        isEmpty,
+      );
     });
   });
 }

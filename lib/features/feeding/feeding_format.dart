@@ -57,13 +57,19 @@ abstract final class FeedingFormat {
   /// For Home, which puts the measure in the row's headline beside what
   /// the feed was, and these on the muted line underneath.
   ///
-  /// [milk] false leaves the milk out, for a caller that says it elsewhere.
-  static String extras(FeedingEvent e, UnitSystem units, {bool milk = true}) {
+  /// [milk] false leaves the milk out, and [side] false the side, for a
+  /// caller that says them elsewhere.
+  static String extras(
+    FeedingEvent e,
+    UnitSystem units, {
+    bool milk = true,
+    bool side = true,
+  }) {
     final notes = e.notes?.trim() ?? '';
     return [
       if (e.durationMinutes != null && e.amountMl != null)
         '${e.durationMinutes} min',
-      if (e.side != null) sideLabel(e.side!),
+      if (side && e.side != null) sideLabel(e.side!),
       if (milk && e.milk != null) e.milk!.label,
       if (notes.isNotEmpty) notes,
     ].join(' · ');

@@ -32,9 +32,14 @@ class WeeklySummaryCard extends ConsumerWidget {
     final compare = !before.isEmpty;
     final theme = Theme.of(context);
 
-    String volume(double ml) => units.isMetric
-        ? '${formatMl(ml.roundToDouble())} ml'
-        : '${formatFlOz(ml)} fl oz';
+    // Millilitres whatever the units, as on every other screen: the unit an
+    // amount is typed in and the one printed on the bottle (see
+    // `VolumeUnit.initial`). With US units the ounces go under the figure,
+    // as on the Insights tiles. This card alone used to give only ounces,
+    // so a week logged as "120 ml" came back as "17.3 fl oz" (#81).
+    String volume(double ml) => '${formatMl(ml.roundToDouble())} ml';
+    String? ounces(double ml) =>
+        units.isMetric ? null : '${formatFlOz(ml)} fl oz';
     String perDay(double v) => v.toStringAsFixed(1);
     final last = DateTime(now.end.year, now.end.month, now.end.day - 1);
 
@@ -72,6 +77,7 @@ class WeeklySummaryCard extends ConsumerWidget {
               _Row(
                 label: 'Milk a day',
                 value: volume(now.mlPerDay),
+                aside: ounces(now.mlPerDay),
                 detail: milkSplit.length > 1 ? milkSplit.join(' · ') : null,
                 change: compare ? now.mlPerDay - before.mlPerDay : null,
                 changeText: (d) => volume(d.abs()),
@@ -152,6 +158,7 @@ class WeeklySummaryCard extends ConsumerWidget {
               _Row(
                 label: 'Pumped a day',
                 value: volume(now.pumpedMlPerDay),
+                aside: ounces(now.pumpedMlPerDay),
                 detail: '${perDay(now.pumpsPerDay)} sessions a day',
                 change: compare
                     ? now.pumpedMlPerDay - before.pumpedMlPerDay
@@ -181,6 +188,7 @@ class _Row extends StatelessWidget {
   const _Row({
     required this.label,
     required this.value,
+    this.aside,
     this.detail,
     this.change,
     this.changeText,
@@ -189,6 +197,10 @@ class _Row extends StatelessWidget {
 
   final String label;
   final String value;
+
+  /// The value again in other units, under it in small type: "17.3 fl oz".
+  final String? aside;
+
   final String? detail;
 
   /// This week less last week, or null with nothing to compare against.
@@ -233,7 +245,9 @@ class _Row extends StatelessWidget {
     };
 
     return Semantics(
-      label: '$label: $value$spoken${detail == null ? '' : '. $detail'}',
+      label:
+          '$label: $value${aside == null ? '' : ' ($aside)'}$spoken'
+          '${detail == null ? '' : '. $detail'}',
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -263,6 +277,11 @@ class _Row extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                if (aside != null)
+                  Text(
+                    aside!,
+                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                  ),
                 ?trend,
               ],
             ),
