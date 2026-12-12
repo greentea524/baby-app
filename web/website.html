@@ -348,19 +348,37 @@ h1 em {
 .get-wrap { text-align: center; display: flex; flex-direction: column; align-items: center; }
 .app-icon { border-radius: 22px; margin-bottom: 22px; box-shadow: 0 18px 36px rgba(0, 0, 0, .4); }
 .get-wrap h2 { color: var(--dark-text); }
-.store-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 26px; }
-.store-badge {
-  display: inline-flex; align-items: center; gap: 10px;
-  padding: 9px 18px 9px 14px; border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, .22);
-  background: rgba(255, 255, 255, .06);
-  color: #dfe3ee; cursor: default;
+.install-grid {
+  width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px; margin-top: 32px; text-align: left;
 }
-.store-glyph svg { width: 24px; height: 24px; display: block; }
-.store-text { display: flex; flex-direction: column; line-height: 1.15; text-align: left; }
-.store-text small { font-size: .66rem; letter-spacing: .04em; text-transform: uppercase; opacity: .8; }
-.store-text strong { font-size: .95rem; }
-.dark-micro { color: #8f95a6; margin-top: 18px; }
+.install-card {
+  display: flex; flex-direction: column;
+  padding: 22px 22px 20px; border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .05);
+}
+.install-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.install-icon {
+  width: 38px; height: 38px; border-radius: 11px; flex: none;
+  background: rgba(169, 195, 240, .14); color: #b9d0f8;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.install-icon svg { width: 20px; height: 20px; }
+.install-head h3 { margin: 0; font-size: 1.04rem; color: var(--dark-text); }
+.install-head span { display: block; font-size: .8rem; color: #9ea6bc; }
+.install-steps {
+  margin: 0 0 16px; padding: 0 0 0 18px;
+  display: grid; gap: 8px;
+  color: #cfd5e4; font-size: .92rem; line-height: 1.5;
+}
+.install-steps strong { color: #fff; font-weight: 600; }
+.install-tip {
+  margin: auto 0 0; padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, .1);
+  font-size: .84rem; line-height: 1.5; color: #9ea6bc;
+}
+.dark-micro { color: #8f95a6; margin-top: 22px; }
 .dark-micro a { color: #c6d7f5; text-underline-offset: 3px; }
 .dark-micro a:hover { color: #fff; }
 
@@ -397,7 +415,7 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
 /* Small screens --------------------------------------------------------- */
 
 @media (max-width: 900px) {
-  .hero-grid, .split-grid, .split-grid.split-flip, .privacy-pillars, .nursery-grid { grid-template-columns: 1fr; }
+  .hero-grid, .split-grid, .split-grid.split-flip, .privacy-pillars, .nursery-grid, .install-grid { grid-template-columns: 1fr; }
   .split-grid.split-flip figure { order: 2; }
   .hero-art { margin-top: 8px; }
   .phone-pair { margin-inline: auto; }
@@ -420,7 +438,6 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
   .shots > li { flex-basis: 230px; }
   .tablet { border-radius: 20px; padding: 8px; }
   .tablet img { border-radius: 12px; }
-  .store-row .store-badge { width: 100%; justify-content: center; }
 }
 </style>
 </head>
@@ -440,6 +457,7 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
       <a href="#nursery">Nursery mode</a>
       <a href="#caregivers">Caregivers</a>
       <a href="#privacy">Privacy</a>
+      <a href="#get">Install</a>
       <a href="#faq">Questions</a>
     </nav>
     <a class="btn btn-primary btn-sm" href="https://baby-6f5b0.web.app">Open the app</a>
@@ -840,26 +858,73 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
   <section id="get" class="section section-dark">
     <div class="wrap get-wrap">
       <img class="app-icon" src="icons/Icon-192.png" alt="Baby App icon" width="88" height="88">
-      <h2>Start with the web app</h2>
+      <h2>Install it like an app — no app store needed</h2>
       <p class="section-lead">
-        It runs in the browser today and installs to the home screen on iPhone
-        and Android. Native App Store and Google Play versions are in
-        preparation.
+        Baby App runs straight from your browser and installs to your Home Screen
+        or Dock in seconds. It opens full screen, works offline, and stays synced
+        across phones, tablets, and laptops.
       </p>
       <div class="cta-row center">
         <a class="btn btn-light" href="https://baby-6f5b0.web.app">Open Baby App</a>
       </div>
-      <div class="store-row">
-        <div class="store-badge" aria-disabled="true">
-          <span class="store-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M16.4 12.7c0-2 1.6-2.9 1.7-3-1-1.4-2.4-1.6-2.9-1.6-1.2-.1-2.4.7-3 .7-.6 0-1.6-.7-2.6-.7-1.3 0-2.6.8-3.3 2-1.4 2.4-.4 6 1 8 .7 1 1.5 2.1 2.6 2 1-.1 1.4-.7 2.7-.7 1.2 0 1.6.7 2.7.6 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.2-2.3-.1 0-2.5-1-2.6-3zM14.5 6.6c.5-.7.9-1.6.8-2.6-.8 0-1.8.5-2.4 1.2-.5.6-1 1.6-.8 2.5.9.1 1.8-.4 2.4-1.1z"/></svg></span>
-          <span class="store-text"><small>Coming to the</small><strong>App Store</strong></span>
-        </div>
-        <div class="store-badge" aria-disabled="true">
-          <span class="store-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M3.6 2.3c-.2.2-.3.5-.3 1v17.4c0 .5.1.8.3 1l.1.1 9.7-9.8v-.2L3.6 2.3zM16.8 15.9l-3.2-3.3v-.2l3.2-3.3.1.1 3.8 2.2c1.1.6 1.1 1.6 0 2.2l-3.9 2.3zM6.5 21.3l9.4-5.4-2.3-2.3-7.1 7.7zM15.9 9.1L6.5 3.7l-1.2.7 7.1 7.6 2.3-2.3z" opacity=".9"/></svg></span>
-          <span class="store-text"><small>Coming to</small><strong>Google Play</strong></span>
-        </div>
+      <div class="install-grid" aria-label="How to install Baby App on each device">
+        <article class="install-card">
+          <div class="install-head">
+            <span class="install-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
+            </span>
+            <div>
+              <h3>iPhone &amp; iPad</h3>
+              <span>Safari, Chrome, or Edge</span>
+            </div>
+          </div>
+          <ol class="install-steps">
+            <li>Open Baby App in <strong>Safari</strong> (or Chrome / Edge on iOS 16.4+). If a link opened inside Mail or Instagram, tap its menu and choose <strong>Open in Safari</strong> first.</li>
+            <li>Tap the <strong>Share</strong> button (square with an up arrow — bottom bar on iPhone, top bar on iPad).</li>
+            <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+            <li>Leave <strong>Open as Web App</strong> on, tap <strong>Add</strong>, then open Baby App from its new icon.</li>
+          </ol>
+          <p class="install-tip">Tip: Add to Home Screen before signing in so you don't have to sign in twice.</p>
+        </article>
+
+        <article class="install-card">
+          <div class="install-head">
+            <span class="install-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M12 7v7"/><path d="m9 11 3 3 3-3"/><path d="M9 18h6"/></svg>
+            </span>
+            <div>
+              <h3>Android</h3>
+              <span>Chrome, Edge, or Samsung Internet</span>
+            </div>
+          </div>
+          <ol class="install-steps">
+            <li>Open Baby App in <strong>Chrome</strong> (or Edge / Samsung Internet).</li>
+            <li>Tap the <strong>Install</strong> banner if it pops up, or open the browser menu (<strong>⋮</strong> in Chrome/Firefox, <strong>≡</strong> in Samsung Internet).</li>
+            <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>, then confirm <strong>Install</strong>.</li>
+            <li>Launch Baby App right from your Home Screen or app drawer.</li>
+          </ol>
+          <p class="install-tip">Tip: Long-press the installed icon anytime for a one-tap Log feed shortcut.</p>
+        </article>
+
+        <article class="install-card">
+          <div class="install-head">
+            <span class="install-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>
+            </span>
+            <div>
+              <h3>Mac, Windows &amp; Chromebook</h3>
+              <span>Chrome, Edge, or Safari on Mac</span>
+            </div>
+          </div>
+          <ol class="install-steps">
+            <li>In <strong>Chrome</strong> or <strong>Edge</strong>, click the <strong>Install</strong> icon on the right side of the address bar (or open the browser menu and pick <strong>Install Baby App</strong>).</li>
+            <li>In <strong>Safari on Mac</strong>, choose <strong>File → Add to Dock…</strong> in the top menu bar.</li>
+            <li>Confirm <strong>Install</strong> or <strong>Add</strong> to open Baby App in its own standalone window.</li>
+          </ol>
+          <p class="install-tip">Great for keeping Nursery Mode open on a kitchen laptop or shared tablet.</p>
+        </article>
       </div>
-      <p class="micro dark-micro">Access is by invitation. Want to join closed testing? <a href="mailto:mybabyapp.support@gmail.com?subject=Baby%20App%20Invite">Request an invite</a>.</p>
+      <p class="micro dark-micro">Access is by invitation. <a href="mailto:mybabyapp.support@gmail.com?subject=Baby%20App%20Invite">Request an invite</a>.</p>
     </div>
   </section>
 
@@ -869,8 +934,8 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
       <h2>Questions</h2>
 
       <details>
-        <summary>Do I need to install anything?</summary>
-        <p>No. Open it in the browser and sign in with Google. On iPhone, tap Share, then <em>Add to Home Screen</em>; the app shows the steps on the login screen. On Android, the browser offers to install it.</p>
+        <summary>Do I need to install anything from an app store?</summary>
+        <p>No — Baby App installs directly from your web browser on iPhone, iPad, Android, Mac, Windows, and Chromebook. See the step-by-step instructions right above, on the sign-in screen, or anytime inside <strong>Settings → Install app</strong>.</p>
       </details>
 
       <details>

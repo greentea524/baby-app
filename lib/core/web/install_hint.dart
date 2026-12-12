@@ -95,6 +95,47 @@ IosBrowser _browser(String ua) {
   return IosBrowser.inApp;
 }
 
+/// Device family shown in the install guide so everyone sees the steps for
+/// their own phone, tablet, or computer first — and can still switch tabs to
+/// read steps for another caregiver's device.
+enum InstallPlatform { ios, android, desktop }
+
+/// Android browsers whose install menu differs enough to call out by name.
+enum AndroidBrowser { chromeOrEdge, samsung, firefox, inApp }
+
+/// Which device family [userAgent] belongs to.
+InstallPlatform detectInstallPlatform({
+  required String userAgent,
+  required int maxTouchPoints,
+}) {
+  final iPhoneOrOldIPad = RegExp(r'iPhone|iPad|iPod').hasMatch(userAgent);
+  final desktopIPad = userAgent.contains('Macintosh') && maxTouchPoints > 1;
+  if (iPhoneOrOldIPad || desktopIPad) return InstallPlatform.ios;
+  if (userAgent.contains('Android')) return InstallPlatform.android;
+  return InstallPlatform.desktop;
+}
+
+/// Which Android browser [userAgent] looks like.
+AndroidBrowser detectAndroidBrowser(String userAgent) {
+  if (RegExp(
+    r'FBAN|FBAV|Instagram|GSA/|LinkedInApp|Line/|Twitter|Snapchat|; wv\)',
+  ).hasMatch(userAgent)) {
+    return AndroidBrowser.inApp;
+  }
+  if (userAgent.contains('SamsungBrowser')) return AndroidBrowser.samsung;
+  if (userAgent.contains('Firefox')) return AndroidBrowser.firefox;
+  return AndroidBrowser.chromeOrEdge;
+}
+
+/// Whether [userAgent] is Safari on macOS (which installs via File → Add to Dock).
+bool isDesktopSafari(String userAgent, {required int maxTouchPoints}) {
+  if (!userAgent.contains('Macintosh') || maxTouchPoints > 1) return false;
+  if (RegExp(r'Chrome|CriOS|Edg|Firefox|OPR').hasMatch(userAgent)) {
+    return false;
+  }
+  return userAgent.contains('Safari/') && userAgent.contains('Version/');
+}
+
 /// Web push for Home Screen apps arrived in iOS 16.4.
 ///
 /// The iPhone's user agent says "OS 16_4"; a desktop-mode iPad's does not

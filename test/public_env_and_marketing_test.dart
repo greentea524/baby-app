@@ -103,6 +103,11 @@ void main() {
       expect(rendered, contains('href="/privacy.html#delete-account"'));
       expect(rendered, isNot(contains('Access is by invitation.')));
       expect(rendered, contains('Sign in with Google to start your household'));
+      expect(rendered, isNot(contains('store-badge')));
+      expect(rendered, isNot(contains('Coming to the')));
+      expect(rendered, contains('iPhone &amp; iPad'));
+      expect(rendered, contains('Android'));
+      expect(rendered, contains('Mac, Windows &amp; Chromebook'));
     });
   });
 }

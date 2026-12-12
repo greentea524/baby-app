@@ -244,20 +244,29 @@ class _SectionHeader extends StatelessWidget {
 /// left under them (#47).
 const _indent = SizedBox(width: 24);
 
-/// The way back to the install guide once Home's banner is put away. Only
-/// where there is something to install: an iPhone or iPad browser tab.
+/// Opens the multi-device PWA install guide so caregivers can install the app
+/// on this device — or read steps to help another caregiver install it on
+/// their phone, tablet, or computer.
 class _InstallTile extends ConsumerWidget {
   const _InstallTile();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(iosInstallHintProvider) == null) {
-      return const SizedBox.shrink();
-    }
+    final hasIosHint = ref.watch(iosInstallHintProvider) != null;
+    final standalone = ref.watch(isStandaloneAppProvider);
+    final title = hasIosHint
+        ? 'Add to Home Screen'
+        : standalone
+        ? 'Install on another device'
+        : 'Install app';
+    final subtitle = hasIosHint
+        ? 'Full screen, offline, and feed reminders'
+        : 'Steps for iPhone, iPad, Android, and desktop';
     return ListTile(
+      key: const ValueKey('settings-install-guide'),
       leading: const Icon(Icons.add_to_home_screen),
-      title: const Text('Add to Home Screen'),
-      subtitle: const Text('Full screen, offline, and feed reminders'),
+      title: Text(title),
+      subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => openInstallGuide(context),
     );

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_env.dart';
 import '../../core/app_info.dart';
 import '../../core/auth/auth_providers.dart';
+import '../../core/web/install_hint.dart';
 import '../install/install_guide.dart';
 import '../legal/privacy_link.dart';
 import 'sign_in_message.dart';
@@ -70,6 +71,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final theme = Theme.of(context);
     final appleEnabled = ref.watch(appleSignInEnabledProvider);
     final inviteOnly = ref.watch(inviteOnlyProvider);
+    final hasIosBanner = ref.watch(iosInstallHintProvider) != null;
+    final standalone = ref.watch(isStandaloneAppProvider);
+    final installPlatform = ref.watch(installPlatformProvider);
     return Scaffold(
       body: Center(
         // Scrolls so the install banner, on a small iPhone at a large text
@@ -149,6 +153,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         : () => _signIn(chooseAccount: true),
                     child: const Text('Use a different account'),
                   ),
+                  if (!hasIosBanner && !standalone) ...[
+                    const SizedBox(height: 4),
+                    TextButton.icon(
+                      key: const ValueKey('login-install-guide'),
+                      onPressed: () => openInstallGuide(context),
+                      icon: const Icon(Icons.add_to_home_screen, size: 18),
+                      label: Text(switch (installPlatform) {
+                        InstallPlatform.android =>
+                          'Install on Android Home Screen',
+                        InstallPlatform.desktop =>
+                          'Install on your phone or computer',
+                        InstallPlatform.ios => 'How to install on your device',
+                      }),
+                    ),
+                  ],
                   if (_error != null) ...[
                     const SizedBox(height: 16),
                     Text(

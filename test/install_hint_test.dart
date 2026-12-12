@@ -1,7 +1,11 @@
+import 'package:baby_app/core/auth/auth_providers.dart';
 import 'package:baby_app/core/theme/theme_mode_provider.dart';
+import 'package:baby_app/core/web/browser_env.dart';
 import 'package:baby_app/core/web/install_hint.dart';
+import 'package:baby_app/data/repositories/repository_providers.dart';
 import 'package:baby_app/features/auth/login_screen.dart';
 import 'package:baby_app/features/install/install_guide.dart';
+import 'package:baby_app/features/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +36,16 @@ const _mac =
 const _android =
     'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 '
     '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const _androidSamsung =
+    'Mozilla/5.0 (Linux; Android 14; SM-S928U) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile '
+    'Safari/537.36';
+const _androidWebView =
+    'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36';
+const _macChrome =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 IosInstallHint? _hint(String ua, {int touch = 5, bool standalone = false}) =>
     iosInstallHint(
@@ -162,5 +176,125 @@ void main() {
       expect(find.text('Add to Home Screen'), findsOneWidget);
       expect(find.textContaining('Open in Safari'), findsOneWidget);
     });
+  });
+
+  group('multi-device PWA install guide (#67)', () {
+    test('detects platform, Android browser, and macOS Safari accurately', () {
+      expect(
+        detectInstallPlatform(userAgent: _iPhoneSafari, maxTouchPoints: 5),
+        InstallPlatform.ios,
+      );
+      expect(
+        detectInstallPlatform(userAgent: _mac, maxTouchPoints: 5),
+        InstallPlatform.ios,
+      );
+      expect(
+        detectInstallPlatform(userAgent: _android, maxTouchPoints: 5),
+        InstallPlatform.android,
+      );
+      expect(
+        detectInstallPlatform(userAgent: _mac, maxTouchPoints: 0),
+        InstallPlatform.desktop,
+      );
+      expect(detectAndroidBrowser(_android), AndroidBrowser.chromeOrEdge);
+      expect(detectAndroidBrowser(_androidSamsung), AndroidBrowser.samsung);
+      expect(detectAndroidBrowser(_androidWebView), AndroidBrowser.inApp);
+      expect(isDesktopSafari(_mac, maxTouchPoints: 0), isTrue);
+      expect(isDesktopSafari(_mac, maxTouchPoints: 5), isFalse);
+      expect(isDesktopSafari(_macChrome, maxTouchPoints: 0), isFalse);
+    });
+
+    testWidgets(
+      'LoginScreen shows Android install link in browser and hides standalone',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              browserEnvProvider.overrideWithValue(
+                const BrowserEnv(
+                  userAgent: _android,
+                  maxTouchPoints: 5,
+                  standalone: false,
+                ),
+              ),
+            ],
+            child: const MaterialApp(home: LoginScreen()),
+          ),
+        );
+
+        final link = find.byKey(const ValueKey('login-install-guide'));
+        expect(link, findsOneWidget);
+        expect(find.text('Install on Android Home Screen'), findsOneWidget);
+
+        await tester.tap(link);
+        await tester.pumpAndSettle();
+
+        // Pre-selects Android steps, and user can switch to Desktop.
+        expect(find.textContaining('Install app'), findsOneWidget);
+        await tester.tap(find.text('Desktop'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Add to Dock'), findsOneWidget);
+
+        // Already installed as standalone PWA: hides the login install button.
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              browserEnvProvider.overrideWithValue(
+                const BrowserEnv(
+                  userAgent: _android,
+                  maxTouchPoints: 5,
+                  standalone: true,
+                ),
+              ),
+            ],
+            child: const MaterialApp(home: LoginScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('login-install-guide')), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'SettingsScreen always provides the multi-device install guide',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final sp = await SharedPreferences.getInstance();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(sp),
+              authStateProvider.overrideWith((ref) => Stream.value(null)),
+              hasAccountPrefsProvider.overrideWithValue(false),
+              babiesStreamProvider.overrideWith(
+                (ref) => Stream.value(const []),
+              ),
+              browserEnvProvider.overrideWithValue(
+                const BrowserEnv(
+                  userAgent: _android,
+                  maxTouchPoints: 5,
+                  standalone: true,
+                ),
+              ),
+            ],
+            child: const MaterialApp(home: SettingsScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final tile = find.byKey(const ValueKey('settings-install-guide'));
+        await tester.scrollUntilVisible(tile, 300);
+        expect(find.text('Install on another device'), findsOneWidget);
+
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('install-platform-selector')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Samsung Internet'), findsOneWidget);
+      },
+    );
   });
 }

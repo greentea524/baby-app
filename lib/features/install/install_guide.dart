@@ -6,13 +6,16 @@ import '../../core/theme/theme_mode_provider.dart';
 import '../../core/web/browser_env.dart';
 import '../../core/web/install_hint.dart';
 
+/// Browser facts read once for this session. Overridden in tests.
+final browserEnvProvider = Provider<BrowserEnv?>((ref) => readBrowserEnv());
+
 /// The Add to Home Screen hint for this device, or null when there is
 /// none to give — anywhere but an iPhone or iPad browser tab.
 ///
 /// Read once: whether the page was opened from the Home Screen does not
 /// change while it is open. Overridden in tests.
 final iosInstallHintProvider = Provider<IosInstallHint?>((ref) {
-  final env = readBrowserEnv();
+  final env = ref.watch(browserEnvProvider);
   if (env == null) return null;
   return iosInstallHint(
     userAgent: env.userAgent,
@@ -20,6 +23,22 @@ final iosInstallHintProvider = Provider<IosInstallHint?>((ref) {
     standalone: env.standalone,
   );
 });
+
+/// Device family detected for the current browser, used to pick the initial
+/// tab in [InstallGuideScreen] and tailor the login-screen install button.
+final installPlatformProvider = Provider<InstallPlatform>((ref) {
+  final env = ref.watch(browserEnvProvider);
+  if (env == null) return InstallPlatform.ios;
+  return detectInstallPlatform(
+    userAgent: env.userAgent,
+    maxTouchPoints: env.maxTouchPoints,
+  );
+});
+
+/// Whether the web app is already running in standalone (installed) mode.
+final isStandaloneAppProvider = Provider<bool>(
+  (ref) => ref.watch(browserEnvProvider)?.standalone ?? false,
+);
 
 const _dismissedKey = 'install_hint_dismissed';
 
@@ -127,102 +146,250 @@ class InstallBanner extends ConsumerWidget {
   }
 }
 
-/// Step by step, with the icons the person will be looking for.
+/// Step-by-step browser install guide for iPhone & iPad, Android, and desktop.
 ///
-/// Written for whichever browser they are in: Safari and the others put
-/// Share in different places, and an in-app browser (opened from a link in
-/// Gmail or Instagram) has no Add to Home Screen at all.
-class InstallGuideScreen extends ConsumerWidget {
-  const InstallGuideScreen({super.key});
+/// Opens on whichever device the person is currently using, and lets them
+/// switch tabs to see instructions for another caregiver's phone or tablet.
+class InstallGuideScreen extends ConsumerStatefulWidget {
+  const InstallGuideScreen({super.key, this.initialPlatform});
+
+  final InstallPlatform? initialPlatform;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final hint =
+  ConsumerState<InstallGuideScreen> createState() => _InstallGuideScreenState();
+}
+
+class _InstallGuideScreenState extends ConsumerState<InstallGuideScreen> {
+  late InstallPlatform _platform;
+
+  @override
+  void initState() {
+    super.initState();
+    _platform =
+        widget.initialPlatform ??
+        (ref.read(iosInstallHintProvider) != null
+            ? InstallPlatform.ios
+            : ref.read(installPlatformProvider));
+  }
+
+  List<_Step> _iosSteps(IosInstallHint hint) => switch (hint.browser) {
+    IosBrowser.inApp => const [
+      _Step(
+        icon: Icons.open_in_new,
+        text:
+            'This page is open inside another app, which cannot add it to '
+            'your Home Screen. Tap that app\'s menu (often ••• or the '
+            'compass) and choose Open in Safari.',
+      ),
+      _Step(
+        icon: Icons.ios_share,
+        text: 'In Safari, tap the Share button in the toolbar.',
+      ),
+      _addStep,
+      _confirmStep,
+      _openStep,
+    ],
+    IosBrowser.otherBrowser => const [
+      _Step(
+        icon: Icons.ios_share,
+        text:
+            'Tap the Share button — in Chrome and Edge it is at the top '
+            'right, next to the address. In Firefox, open the menu first.',
+      ),
+      _addStep,
+      _confirmStep,
+      _openStep,
+    ],
+    IosBrowser.safari => const [
+      _Step(
+        icon: Icons.ios_share,
+        text:
+            'Tap the Share button: the square with an arrow pointing up. '
+            'On iPhone it is in the bar at the bottom (tap ••• first if '
+            'you only see the address); on iPad, at the top.',
+      ),
+      _addStep,
+      _confirmStep,
+      _openStep,
+    ],
+  };
+
+  List<_Step> _androidSteps(AndroidBrowser browser) => switch (browser) {
+    AndroidBrowser.inApp => const [
+      _Step(
+        icon: Icons.open_in_new,
+        text:
+            'This page is open inside another app. Tap the menu (⋮) in the '
+            'corner and choose Open in Chrome first.',
+      ),
+      _androidMenuStep,
+      _androidInstallStep,
+      _androidOpenStep,
+    ],
+    AndroidBrowser.samsung => const [
+      _Step(
+        icon: Icons.menu,
+        text:
+            'In Samsung Internet, tap the Install icon in the address bar, '
+            'or open the menu (≡) at the bottom right.',
+      ),
+      _Step(
+        icon: Icons.add_to_home_screen,
+        text: 'Tap Add page to, then choose Home screen and confirm Add.',
+      ),
+      _androidOpenStep,
+    ],
+    AndroidBrowser.firefox => const [
+      _Step(
+        icon: Icons.more_vert,
+        text: 'In Firefox, tap the menu button (⋮) next to the address bar.',
+      ),
+      _Step(
+        icon: Icons.install_mobile,
+        text: 'Tap Install (or Add to Home screen) and confirm Add.',
+      ),
+      _androidOpenStep,
+    ],
+    AndroidBrowser.chromeOrEdge => const [
+      _Step(
+        icon: Icons.language,
+        text: 'Open $appName in Chrome, Edge, or Samsung Internet.',
+      ),
+      _androidMenuStep,
+      _androidInstallStep,
+      _androidOpenStep,
+    ],
+  };
+
+  List<_Step> _desktopSteps({required bool safariFirst}) {
+    const chromeEdge = _Step(
+      icon: Icons.install_desktop,
+      text:
+          'In Chrome or Edge (Mac, Windows, or Chromebook), click the '
+          'Install icon on the right side of the address bar — or open the '
+          'browser menu (⋮ / ⋯) and choose Install $appName.',
+    );
+    const macSafari = _Step(
+      icon: Icons.dock,
+      text:
+          'In Safari on Mac, open File → Add to Dock… in the top menu bar, '
+          'then click Add.',
+    );
+    const launch = _Step(
+      icon: Icons.child_care,
+      text:
+          'Confirm Install, then open $appName from your Dock, Start menu, '
+          'or desktop shortcut in its own window.',
+    );
+    return safariFirst
+        ? const [macSafari, chromeEdge, launch]
+        : const [chromeEdge, macSafari, launch];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final env = ref.watch(browserEnvProvider);
+    final iosHint =
         ref.watch(iosInstallHintProvider) ??
         // Reached from somewhere that is not an iOS tab — Settings on an
-        // app already added, say. Safari's steps are the useful default.
+        // app already added, or someone checking steps for a partner's iPhone.
         const IosInstallHint(
           browser: IosBrowser.safari,
           notificationsSupported: true,
         );
+    final androidBrowser = env != null && env.userAgent.contains('Android')
+        ? detectAndroidBrowser(env.userAgent)
+        : AndroidBrowser.chromeOrEdge;
+    final safariDesktop =
+        env != null &&
+        isDesktopSafari(env.userAgent, maxTouchPoints: env.maxTouchPoints);
     final theme = Theme.of(context);
 
-    final steps = switch (hint.browser) {
-      IosBrowser.inApp => const [
-        _Step(
-          icon: Icons.open_in_new,
-          text:
-              'This page is open inside another app, which cannot add it to '
-              'your Home Screen. Tap that app\'s menu (often ••• or the '
-              'compass) and choose Open in Safari.',
-        ),
-        _Step(
-          icon: Icons.ios_share,
-          text: 'In Safari, tap the Share button in the toolbar.',
-        ),
-        _addStep,
-        _confirmStep,
-        _openStep,
+    final steps = switch (_platform) {
+      InstallPlatform.ios => _iosSteps(iosHint),
+      InstallPlatform.android => _androidSteps(androidBrowser),
+      InstallPlatform.desktop => _desktopSteps(safariFirst: safariDesktop),
+    };
+
+    final notes = switch (_platform) {
+      InstallPlatform.ios => [
+        iosHint.notificationsSupported
+            ? 'Feed reminders only work in the app opened from the Home '
+                  'Screen. Turn them on there, in Settings.'
+            : 'This iPhone is on a version of iOS before 16.4, which '
+                  'cannot send notifications from a web app. Update iOS '
+                  'to get feed reminders.',
+        'The Home Screen app is kept separate from Safari, so you sign '
+            'in once more there. Everything you have logged is already '
+            'saved to your account and will be waiting.',
+        if (iosHint.browser == IosBrowser.safari)
+          'Using Chrome or Edge on iPhone? Tap the Share icon at the top '
+              'right next to the address bar instead.',
+        'If you don\'t see Add to Home Screen, scroll down the Share '
+            'menu, or tap Edit Actions to add it.',
       ],
-      IosBrowser.otherBrowser => const [
-        _Step(
-          icon: Icons.ios_share,
-          text:
-              'Tap the Share button — in Chrome and Edge it is at the top '
-              'right, next to the address. In Firefox, open the menu first.',
-        ),
-        _addStep,
-        _confirmStep,
-        _openStep,
+      InstallPlatform.android => const [
+        'Opens full screen with its own icon and keeps working offline '
+            'after the first load.',
+        'Long-press the $appName icon on your Home Screen anytime for a '
+            'one-tap Log feed shortcut.',
+        'Using Samsung Internet or Firefox? Open the browser menu (≡ or ⋮) '
+            'and choose Add page to → Home screen, or Install.',
       ],
-      IosBrowser.safari => const [
-        _Step(
-          icon: Icons.ios_share,
-          text:
-              'Tap the Share button: the square with an arrow pointing up. '
-              'On iPhone it is in the bar at the bottom (tap ••• first if '
-              'you only see the address); on iPad, at the top.',
-        ),
-        _addStep,
-        _confirmStep,
-        _openStep,
+      InstallPlatform.desktop => const [
+        'Runs in its own standalone window without browser tabs — handy '
+            'for keeping Nursery Mode up on a laptop or shared screen.',
+        'Works offline and stays synced with phones and tablets signed '
+            'into the same household.',
       ],
     };
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Add to Home Screen')),
+      appBar: AppBar(
+        title: Text(
+          _platform == InstallPlatform.desktop
+              ? 'Install $appName'
+              : 'Add to Home Screen',
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            '$appName installs from the browser — there is nothing to '
-            'download from the App Store.',
+            '$appName installs straight from your browser — there is nothing '
+            'to download from the App Store or Google Play.',
             style: theme.textTheme.bodyLarge,
           ),
           const SizedBox(height: 16),
+          SegmentedButton<InstallPlatform>(
+            key: const ValueKey('install-platform-selector'),
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(
+                value: InstallPlatform.ios,
+                label: Text('iPhone & iPad'),
+              ),
+              ButtonSegment(
+                value: InstallPlatform.android,
+                label: Text('Android'),
+              ),
+              ButtonSegment(
+                value: InstallPlatform.desktop,
+                label: Text('Desktop'),
+              ),
+            ],
+            selected: {_platform},
+            onSelectionChanged: (selection) =>
+                setState(() => _platform = selection.first),
+          ),
+          const SizedBox(height: 20),
           for (final (i, step) in steps.indexed) step.build(context, i + 1),
           const SizedBox(height: 8),
           const Divider(),
           const SizedBox(height: 8),
           Text('Good to know', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
-          _Note(
-            hint.notificationsSupported
-                ? 'Feed reminders only work in the app opened from the Home '
-                      'Screen. Turn them on there, in Settings.'
-                : 'This iPhone is on a version of iOS before 16.4, which '
-                      'cannot send notifications from a web app. Update iOS '
-                      'to get feed reminders.',
-          ),
-          const _Note(
-            'The Home Screen app is kept separate from Safari, so you sign '
-            'in once more there. Everything you have logged is already '
-            'saved to your account and will be waiting.',
-          ),
-          const _Note(
-            'If you don\'t see Add to Home Screen, scroll down the Share '
-            'menu, or tap Edit Actions to add it.',
-          ),
+          for (final note in notes) _Note(note),
         ],
       ),
     );
@@ -246,6 +413,23 @@ const _openStep = _Step(
   text:
       'Close the browser and open $appName from its new icon on your Home '
       'Screen.',
+);
+
+const _androidMenuStep = _Step(
+  icon: Icons.more_vert,
+  text:
+      'Tap the Install prompt if the browser offers it, or tap the menu '
+      'button (⋮) in the top right.',
+);
+
+const _androidInstallStep = _Step(
+  icon: Icons.add_to_home_screen,
+  text: 'Tap Install app (or Add to Home screen), then confirm Install.',
+);
+
+const _androidOpenStep = _Step(
+  icon: Icons.child_care,
+  text: 'Open $appName from its new icon on your Home Screen or app drawer.',
 );
 
 class _Step {
