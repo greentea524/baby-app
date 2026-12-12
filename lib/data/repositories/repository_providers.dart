@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_env.dart';
 import '../../core/auth/auth_providers.dart';
+import '../../core/local_mode.dart';
 // sharedPreferencesProvider lives with the theme provider (both are prefs-backed).
 import '../../core/theme/theme_mode_provider.dart';
 import '../../features/common/sync_notice.dart';
 import '../../features/fridge/fridge_order.dart';
+import '../local/local_repositories.dart';
 import '../models/baby.dart';
 import '../models/baby_event.dart';
 import '../models/care_stay.dart';
@@ -42,12 +44,21 @@ final firestoreProvider = Provider<FirebaseFirestore>((ref) {
   return FirebaseFirestore.instance;
 });
 
-/// Null until a user is signed in. Downstream providers guard on this so
-/// no query ever runs without an authenticated, scoped uid.
+/// Null until a user is signed in (or local-only mode is active). Downstream
+/// providers guard on this so no Firestore query ever runs without an
+/// authenticated, scoped uid.
 final babiesRepositoryProvider = Provider<BabiesRepository?>((ref) {
   final user = ref.watch(authStateProvider).value;
-  if (user == null) return null;
-  return BabiesRepository(ref.watch(firestoreProvider), user.uid);
+  if (user != null) {
+    return BabiesRepository(ref.watch(firestoreProvider), user.uid);
+  }
+  if (ref.watch(isLocalModeProvider)) {
+    return LocalBabiesRepository(
+      ref.watch(localDocumentStoreProvider),
+      localCaregiverUid,
+    );
+  }
+  return null;
 });
 
 final babiesStreamProvider = StreamProvider<List<Baby>>((ref) {
@@ -92,10 +103,20 @@ final currentBabyProvider = Provider<Baby?>((ref) {
 /// Feeding repository scoped to the current uid + current baby. Null when
 /// signed out or no baby exists yet, so UI can guard cleanly.
 final feedingRepositoryProvider = Provider<FeedingRepository?>((ref) {
-  final user = ref.watch(authStateProvider).value;
   final baby = ref.watch(currentBabyProvider);
-  if (user == null || baby == null) return null;
-  return FeedingRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  if (baby == null) return null;
+  final user = ref.watch(authStateProvider).value;
+  if (user != null) {
+    return FeedingRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  }
+  if (ref.watch(isLocalModeProvider)) {
+    return LocalFeedingRepository(
+      ref.watch(localDocumentStoreProvider),
+      baby.id,
+      localCaregiverUid,
+    );
+  }
+  return null;
 });
 
 final recentFeedingsProvider = StreamProvider<List<FeedingEvent>>((ref) {
@@ -150,10 +171,20 @@ final lastSolidsProvider = Provider<FeedingEvent?>((ref) {
 
 /// Diaper repository scoped to the current uid + current baby.
 final diaperRepositoryProvider = Provider<DiaperRepository?>((ref) {
-  final user = ref.watch(authStateProvider).value;
   final baby = ref.watch(currentBabyProvider);
-  if (user == null || baby == null) return null;
-  return DiaperRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  if (baby == null) return null;
+  final user = ref.watch(authStateProvider).value;
+  if (user != null) {
+    return DiaperRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  }
+  if (ref.watch(isLocalModeProvider)) {
+    return LocalDiaperRepository(
+      ref.watch(localDocumentStoreProvider),
+      baby.id,
+      localCaregiverUid,
+    );
+  }
+  return null;
 });
 
 final recentDiapersProvider = StreamProvider<List<DiaperEvent>>((ref) {
@@ -203,10 +234,20 @@ final diapersForDayProvider = StreamProvider<List<DiaperEvent>>((ref) {
 // --- Pumping (KAN-145) -----------------------------------------------------
 
 final pumpingRepositoryProvider = Provider<PumpingRepository?>((ref) {
-  final user = ref.watch(authStateProvider).value;
   final baby = ref.watch(currentBabyProvider);
-  if (user == null || baby == null) return null;
-  return PumpingRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  if (baby == null) return null;
+  final user = ref.watch(authStateProvider).value;
+  if (user != null) {
+    return PumpingRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  }
+  if (ref.watch(isLocalModeProvider)) {
+    return LocalPumpingRepository(
+      ref.watch(localDocumentStoreProvider),
+      baby.id,
+      localCaregiverUid,
+    );
+  }
+  return null;
 });
 
 final recentPumpingProvider = StreamProvider<List<PumpingEvent>>((ref) {
@@ -234,10 +275,24 @@ final pumpingForDayProvider = StreamProvider<List<PumpingEvent>>((ref) {
 // --- Medication (#37) -------------------------------------------------------
 
 final medicationRepositoryProvider = Provider<MedicationRepository?>((ref) {
-  final user = ref.watch(authStateProvider).value;
   final baby = ref.watch(currentBabyProvider);
-  if (user == null || baby == null) return null;
-  return MedicationRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  if (baby == null) return null;
+  final user = ref.watch(authStateProvider).value;
+  if (user != null) {
+    return MedicationRepository(
+      ref.watch(firestoreProvider),
+      baby.id,
+      user.uid,
+    );
+  }
+  if (ref.watch(isLocalModeProvider)) {
+    return LocalMedicationRepository(
+      ref.watch(localDocumentStoreProvider),
+      baby.id,
+      localCaregiverUid,
+    );
+  }
+  return null;
 });
 
 final recentMedsProvider = StreamProvider<List<MedicationEvent>>((ref) {
@@ -261,10 +316,20 @@ final medsForDayProvider = StreamProvider<List<MedicationEvent>>((ref) {
 // --- Sleep -----------------------------------------------------------------
 
 final sleepRepositoryProvider = Provider<SleepRepository?>((ref) {
-  final user = ref.watch(authStateProvider).value;
   final baby = ref.watch(currentBabyProvider);
-  if (user == null || baby == null) return null;
-  return SleepRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  if (baby == null) return null;
+  final user = ref.watch(authStateProvider).value;
+  if (user != null) {
+    return SleepRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  }
+  if (ref.watch(isLocalModeProvider)) {
+    return LocalSleepRepository(
+      ref.watch(localDocumentStoreProvider),
+      baby.id,
+      localCaregiverUid,
+    );
+  }
+  return null;
 });
 
 /// The latest sleeps, by when they began, most recent first.
@@ -316,10 +381,20 @@ final sleepsAroundDayProvider = StreamProvider<List<SleepEvent>>((ref) {
 // --- The daily checklist ---------------------------------------------------
 
 final checksRepositoryProvider = Provider<ChecksRepository?>((ref) {
-  final user = ref.watch(authStateProvider).value;
   final baby = ref.watch(currentBabyProvider);
-  if (user == null || baby == null) return null;
-  return ChecksRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  if (baby == null) return null;
+  final user = ref.watch(authStateProvider).value;
+  if (user != null) {
+    return ChecksRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  }
+  if (ref.watch(isLocalModeProvider)) {
+    return LocalChecksRepository(
+      ref.watch(localDocumentStoreProvider),
+      baby.id,
+      localCaregiverUid,
+    );
+  }
+  return null;
 });
 
 /// Every tick from the midnight [start] on, earliest first.
@@ -350,10 +425,20 @@ final checksForDayProvider = StreamProvider<List<DailyCheck>>((ref) {
 // --- Time in someone else's care -------------------------------------------
 
 final staysRepositoryProvider = Provider<StaysRepository?>((ref) {
-  final user = ref.watch(authStateProvider).value;
   final baby = ref.watch(currentBabyProvider);
-  if (user == null || baby == null) return null;
-  return StaysRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  if (baby == null) return null;
+  final user = ref.watch(authStateProvider).value;
+  if (user != null) {
+    return StaysRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  }
+  if (ref.watch(isLocalModeProvider)) {
+    return LocalStaysRepository(
+      ref.watch(localDocumentStoreProvider),
+      baby.id,
+      localCaregiverUid,
+    );
+  }
+  return null;
 });
 
 /// The latest drop-offs, newest first.
@@ -375,10 +460,20 @@ final activeStayProvider = Provider<CareStay?>((ref) {
 // --- The fridge -------------------------------------------------------------
 
 final fridgeRepositoryProvider = Provider<FridgeRepository?>((ref) {
-  final user = ref.watch(authStateProvider).value;
   final baby = ref.watch(currentBabyProvider);
-  if (user == null || baby == null) return null;
-  return FridgeRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  if (baby == null) return null;
+  final user = ref.watch(authStateProvider).value;
+  if (user != null) {
+    return FridgeRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  }
+  if (ref.watch(isLocalModeProvider)) {
+    return LocalFridgeRepository(
+      ref.watch(localDocumentStoreProvider),
+      baby.id,
+      localCaregiverUid,
+    );
+  }
+  return null;
 });
 
 /// The fridge's history, newest first. Only while the history is open.
@@ -418,10 +513,20 @@ final fridgeShelfProvider = Provider<List<FridgeBottle>>(
 // --- Growth (KAN-136) ------------------------------------------------------
 
 final growthRepositoryProvider = Provider<GrowthRepository?>((ref) {
-  final user = ref.watch(authStateProvider).value;
   final baby = ref.watch(currentBabyProvider);
-  if (user == null || baby == null) return null;
-  return GrowthRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  if (baby == null) return null;
+  final user = ref.watch(authStateProvider).value;
+  if (user != null) {
+    return GrowthRepository(ref.watch(firestoreProvider), baby.id, user.uid);
+  }
+  if (ref.watch(isLocalModeProvider)) {
+    return LocalGrowthRepository(
+      ref.watch(localDocumentStoreProvider),
+      baby.id,
+      localCaregiverUid,
+    );
+  }
+  return null;
 });
 
 final growthMeasurementsProvider = StreamProvider<List<GrowthMeasurement>>((
@@ -435,14 +540,24 @@ final growthMeasurementsProvider = StreamProvider<List<GrowthMeasurement>>((
 // --- Appointments (KAN-176) ------------------------------------------------
 
 final appointmentsRepositoryProvider = Provider<AppointmentsRepository?>((ref) {
-  final user = ref.watch(authStateProvider).value;
   final baby = ref.watch(currentBabyProvider);
-  if (user == null || baby == null) return null;
-  return AppointmentsRepository(
-    ref.watch(firestoreProvider),
-    baby.id,
-    user.uid,
-  );
+  if (baby == null) return null;
+  final user = ref.watch(authStateProvider).value;
+  if (user != null) {
+    return AppointmentsRepository(
+      ref.watch(firestoreProvider),
+      baby.id,
+      user.uid,
+    );
+  }
+  if (ref.watch(isLocalModeProvider)) {
+    return LocalAppointmentsRepository(
+      ref.watch(localDocumentStoreProvider),
+      baby.id,
+      localCaregiverUid,
+    );
+  }
+  return null;
 });
 
 /// Every appointment in date order. The screen splits it around "now" so the
@@ -460,11 +575,19 @@ final appointmentsProvider = StreamProvider<List<Appointment>>((ref) {
 final notificationPrefsRepositoryProvider =
     Provider<NotificationPrefsRepository?>((ref) {
       final user = ref.watch(authStateProvider).value;
-      if (user == null) return null;
-      return NotificationPrefsRepository(
-        ref.watch(firestoreProvider),
-        user.uid,
-      );
+      if (user != null) {
+        return NotificationPrefsRepository(
+          ref.watch(firestoreProvider),
+          user.uid,
+        );
+      }
+      if (ref.watch(isLocalModeProvider)) {
+        return LocalNotificationPrefsRepository(
+          ref.watch(localDocumentStoreProvider),
+          localCaregiverUid,
+        );
+      }
+      return null;
     });
 
 /// Falls back to defaults while loading or when signed out, so the settings
@@ -479,9 +602,12 @@ final notificationPrefsProvider = StreamProvider<NotificationPrefs>((ref) {
 ///
 /// Not tied to a baby the way the event repositories are: the screen that
 /// uses it is given the baby to delete, which may not be the current one.
-final babyDataProvider = Provider<BabyData>(
-  (ref) => BabyData(ref.watch(firestoreProvider)),
-);
+final babyDataProvider = Provider<BabyData>((ref) {
+  if (ref.watch(isLocalModeProvider)) {
+    return LocalBabyData(ref.watch(localDocumentStoreProvider));
+  }
+  return BabyData(ref.watch(firestoreProvider));
+});
 
 /// Empties collections the app no longer uses — see [BabyData.retired] —
 /// for every baby the signed-in caregiver can reach. Run once a session from
@@ -581,6 +707,7 @@ final currentBabyInvitesProvider = StreamProvider<List<CaregiverInvite>>((ref) {
 /// Loading while it is still being fetched, so the UI can wait rather than
 /// accusing someone of not being invited during a round trip.
 final mayStartHouseholdProvider = FutureProvider<bool>((ref) async {
+  if (ref.watch(isLocalModeProvider)) return true;
   if (!ref.watch(inviteOnlyProvider)) return true;
   final email = ref.watch(authStateProvider).value?.email;
   if (email == null) return false;
@@ -595,6 +722,7 @@ final mayStartHouseholdProvider = FutureProvider<bool>((ref) async {
 /// Invitations addressed to the signed-in user, across all babies. Powers
 /// the "you've been invited" acceptance prompt.
 final incomingInvitesProvider = StreamProvider<List<CaregiverInvite>>((ref) {
+  if (ref.watch(isLocalModeProvider)) return Stream.value(const []);
   final repo = ref.watch(babiesRepositoryProvider);
   final email = ref.watch(authStateProvider).value?.email;
   if (repo == null || email == null) return Stream.value(const []);
@@ -619,6 +747,7 @@ final _checksSyncProvider = _timelineSyncProvider(checksRepositoryProvider);
 /// Whether Home's active Firestore streams are serving from local cache or
 /// holding unsent writes (#58). Null before any signed-in stream reports.
 final homeSyncProvider = Provider<SyncStatus?>((ref) {
+  if (ref.watch(isLocalModeProvider)) return null;
   return combineSyncStatuses([
     ref.watch(_feedingSyncProvider).value,
     ref.watch(_diaperSyncProvider).value,

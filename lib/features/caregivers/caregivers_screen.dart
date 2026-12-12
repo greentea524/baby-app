@@ -9,7 +9,9 @@ import '../../data/models/baby.dart';
 import '../../data/models/caregiver_invite.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../../core/auth/auth_providers.dart';
+import '../../core/local_mode.dart';
 import '../common/save_and_close.dart';
+import '../local/local_migration_banner.dart';
 import 'invite_message.dart';
 
 /// Manage who can log for the current baby (KAN-134): view caregivers,
@@ -23,6 +25,53 @@ class CaregiversScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(isLocalModeProvider)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Caregivers')),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.cloud_outlined,
+                    size: 48,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Caregiver sharing needs cloud sync',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'You are storing data on this device only. Turn on cloud '
+                    'sync to back up your log and invite partners, '
+                    'grandparents, or sitters.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    key: const ValueKey('caregivers-enable-cloud-sync'),
+                    onPressed: () => startCloudSyncUpgrade(context, ref),
+                    icon: const Icon(Icons.cloud_upload_outlined),
+                    label: const Text('Turn on cloud sync'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final baby = ref.watch(currentBabyProvider);
     final myUid = ref.watch(authStateProvider).value?.uid;
     final invitesAsync = ref.watch(currentBabyInvitesProvider);

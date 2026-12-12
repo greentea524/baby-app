@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_env.dart';
 import '../../core/app_info.dart';
 import '../../core/auth/auth_providers.dart';
+import '../../core/local_mode.dart';
 import '../../core/web/install_hint.dart';
 import '../install/install_guide.dart';
 import '../legal/privacy_link.dart';
@@ -48,6 +49,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _signInWithApple() =>
       _runSignIn(() => ref.read(authRepositoryProvider).signInWithApple());
+
+  Future<void> _useLocalOnly() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(localDocumentStoreProvider).ensureLoaded();
+      await ref.read(localModeProvider.notifier).enable();
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not start local mode: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _runSignIn(Future<void> Function() action) async {
     setState(() {
@@ -153,6 +169,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         : () => _signIn(chooseAccount: true),
                     child: const Text('Use a different account'),
                   ),
+                  const SizedBox(height: 8),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const ValueKey('local-mode-button'),
+                    onPressed: _busy ? null : _useLocalOnly,
+                    icon: const Icon(Icons.phone_android_outlined),
+                    label: const Text('Use on this device only (no account)'),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Stored locally on this device — turn on cloud sync '
+                    'anytime in Settings.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                   if (!hasIosBanner && !standalone) ...[
                     const SizedBox(height: 4),
                     TextButton.icon(
@@ -177,6 +211,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ],
                   const SizedBox(height: 16),
                   const LegalLinks(),
+                  const SizedBox(height: 8),
+                  const RecaptchaNotice(),
                 ],
               ),
             ),

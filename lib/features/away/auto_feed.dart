@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_providers.dart';
 import '../../core/format/unit_system.dart';
+import '../../core/local_mode.dart';
+import '../../data/local/local_repositories.dart';
 import '../../data/models/care_stay.dart';
 import '../../data/models/feeding_event.dart';
 import '../../data/repositories/repository_providers.dart';
@@ -206,9 +208,11 @@ class AutoFeeder {
   Future<int> run({DateTime? until, CareStay? stay}) async {
     if (_running) return 0;
     final current = stay ?? _ref.read(activeStayProvider);
+    final isLocal = _ref.read(isLocalModeProvider);
     final user = _ref.read(authStateProvider).value;
+    final uid = user?.uid ?? (isLocal ? localCaregiverUid : null);
     final baby = _ref.read(currentBabyProvider);
-    if (current == null || !current.autoFeed || user == null || baby == null) {
+    if (current == null || !current.autoFeed || uid == null || baby == null) {
       return 0;
     }
     final all = _ref.read(recentFeedingsProvider).value;
@@ -236,10 +240,20 @@ class AutoFeeder {
     }
     _running = true;
     try {
+      if (isLocal) {
+        return await localLogAutoFeeds(
+          store: _ref.read(localDocumentStoreProvider),
+          babyId: baby.id,
+          uid: uid,
+          stayId: current.id,
+          lastFeed: lastClockFeed(feeds),
+          until: end,
+        );
+      }
       return await logAutoFeeds(
         firestore: _ref.read(firestoreProvider),
         babyId: baby.id,
-        uid: user.uid,
+        uid: uid,
         stayId: current.id,
         lastFeed: lastClockFeed(feeds),
         until: end,

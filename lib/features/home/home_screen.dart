@@ -25,6 +25,7 @@ import '../insights/day_view_data.dart';
 import '../insights/diaper_mix_bar.dart';
 import '../install/install_guide.dart';
 import '../legal/privacy_link.dart';
+import '../local/local_migration_banner.dart';
 import 'add_baby_dialog.dart';
 import 'baby_switcher.dart';
 import 'home_access.dart';
@@ -260,6 +261,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         data: (_) => baby == null
             ? ListView(
                 children: const [
+                  LocalMigrationBanner(),
                   IncomingInvitesBanner(),
                   InstallBanner(),
                   _EmptyHome(),
@@ -273,6 +275,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             // nothing has to be given up.
             : CustomScrollView(
                 slivers: [
+                  const SliverToBoxAdapter(child: LocalMigrationBanner()),
                   const SliverToBoxAdapter(child: IncomingInvitesBanner()),
                   // Only in an iPhone or iPad browser tab, until put away.
                   const SliverToBoxAdapter(child: InstallBanner()),

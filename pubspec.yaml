@@ -44,6 +44,7 @@ dependencies:
   file_saver: ^0.4.0
   firebase_messaging: ^16.4.3
   url_launcher: ^6.3.3
+  firebase_app_check: ^0.4.9
 
 dev_dependencies:
   flutter_test:

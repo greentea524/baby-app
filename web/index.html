@@ -141,6 +141,14 @@
         animation: app-loading-appear 200ms ease-out 600ms forwards;
       }
     }
+
+    /* Firebase App Check uses Google reCAPTCHA on public web builds (#78).
+     * Keep the floating badge from covering the bottom navigation bar; the
+     * required Google Privacy Policy & Terms attribution is displayed on the
+     * sign-in screen whenever App Check is configured. */
+    .grecaptcha-badge {
+      visibility: hidden;
+    }
   </style>
 </head>
 <body>

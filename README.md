@@ -563,3 +563,37 @@ notification ever arrives, check step 3.
 The in-app "next feed" chip works with none of this: it is computed on the
 device from the last feed plus your chosen interval. The above only adds
 notifications when the app isn't open.
+
+## Security & billing protection (#78)
+
+Public web deployments (`a-baby-app` / `a-babyapp.web.app`) are self-serve, so
+enable **Firebase App Check** before sharing the URL widely to stop automated
+scripts from hammering Firestore:
+
+1. **Create a free reCAPTCHA v3 key** at
+   <https://www.google.com/recaptcha/admin/create>:
+   - Choose **Score based (v3)** (free, works on Firebase Spark without billing).
+   - Add domain `a-babyapp.web.app` (plus any custom app domain).
+   - Copy both the **Site Key** (public) and **Secret Key** (private).
+2. **Register it in Firebase Console** (`a-baby-app`):
+   - **Build → App Check → Apps** → select your web app → **reCAPTCHA v3** →
+     paste the **Secret Key** → Save.
+3. **Add the public Site Key to GitHub Actions Variables** (not Secrets — site
+   keys ship in the browser bundle):
+   - Repo **Settings → Secrets and variables → Actions → Variables → New
+     repository variable**:
+     - Name: `PUBLIC_APP_CHECK_RECAPTCHA_SITE_KEY`
+     - Value: `<your reCAPTCHA v3 Site Key>`
+   - *(Optional)* Set `PUBLIC_APP_CHECK_RECAPTCHA_PROVIDER` to `enterprise` if
+     using reCAPTCHA Enterprise instead of v3.
+4. **Deploy and verify before enforcing:**
+   - Run **Actions → Deploy Public → Run workflow**.
+   - Sign in on `https://a-babyapp.web.app` and log an entry.
+   - In **Firebase Console → App Check → APIs → Cloud Firestore**, confirm
+     verified requests appear in the metrics, then click **Enforce** on **Cloud
+     Firestore** (and **Authentication** if shown).
+5. **Billing guardrails (if you ever upgrade off Spark to Blaze):**
+   - In **Google Cloud Console → Billing → Budgets & alerts**, create email
+     budget alerts at **$5, $20, and $50**.
+   - Keep **SMS Phone Auth** disabled and **Cloud Storage** media uploads off
+     (emoji avatars + JSON-only Firestore records keep costs near zero).

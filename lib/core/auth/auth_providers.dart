@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../local_mode.dart';
 import 'auth_repository.dart';
 
 final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
@@ -22,9 +23,11 @@ final authStateProvider = StreamProvider<User?>((ref) {
 /// Split from [authStateProvider] because a `User` cannot be constructed
 /// without Firebase, so anything that only needs the uid was untestable
 /// while it had to go through one. Ownership checks are exactly that (#28).
-final currentUidProvider = Provider<String?>(
-  (ref) => ref.watch(authStateProvider).value?.uid,
-);
+final currentUidProvider = Provider<String?>((ref) {
+  final uid = ref.watch(authStateProvider).value?.uid;
+  if (uid != null) return uid;
+  return ref.watch(isLocalModeProvider) ? localCaregiverUid : null;
+});
 
 /// Whether Sign in with Apple is offered on [LoginScreen].
 ///

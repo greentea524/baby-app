@@ -8,6 +8,7 @@ import '../../core/app_info.dart';
 import '../../core/build/build_info.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/format/unit_system.dart';
+import '../../core/local_mode.dart';
 import '../../core/theme/app_accent.dart';
 import '../../core/theme/theme_mode_provider.dart';
 import '../../core/web/browser_env.dart';
@@ -25,6 +26,7 @@ import '../feeding/feeding_format.dart';
 import '../home/home_prefs.dart';
 import '../install/install_guide.dart';
 import '../legal/privacy_link.dart';
+import '../local/local_migration_banner.dart';
 import '../notifications/push_service.dart';
 import '../pumping/pump_schedule.dart';
 import '../pumping/pumping_format.dart';
@@ -40,6 +42,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
     final user = ref.watch(authStateProvider).value;
+    final isLocalMode = ref.watch(isLocalModeProvider);
     final displayName = user?.displayName?.trim() ?? '';
     final email = user?.email?.trim() ?? '';
     return Scaffold(
@@ -202,30 +205,60 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: Text(medicalDisclaimerText),
           ),
           const Divider(),
-          if (user != null)
-            ListTile(
-              key: const ValueKey('settings-account'),
-              leading: const Icon(Icons.account_circle_outlined),
-              title: Text(
-                displayName.isNotEmpty
-                    ? displayName
-                    : email.isNotEmpty
-                    ? email
-                    : 'Signed in',
-              ),
+          if (isLocalMode) ...[
+            const ListTile(
+              key: ValueKey('settings-local-mode'),
+              leading: Icon(Icons.phone_android_outlined),
+              title: Text('On this device only'),
               subtitle: Text(
-                displayName.isNotEmpty &&
-                        email.isNotEmpty &&
-                        email != displayName
-                    ? email
-                    : 'Signed in',
+                'Data stays in this browser — export CSV/PDF for backups, or '
+                'turn on cloud sync below.',
               ),
             ),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Sign out'),
-            onTap: () => ref.read(authRepositoryProvider).signOut(),
-          ),
+            ListTile(
+              key: const ValueKey('settings-enable-cloud-sync'),
+              leading: const Icon(Icons.cloud_upload_outlined),
+              title: const Text('Turn on cloud sync'),
+              subtitle: const Text(
+                'Sign in with Google to back up and share with caregivers',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => startCloudSyncUpgrade(context, ref),
+            ),
+            ListTile(
+              key: const ValueKey('settings-exit-local-mode'),
+              leading: const Icon(Icons.login),
+              title: const Text('Back to sign-in'),
+              subtitle: const Text('Your local data stays on this device'),
+              onTap: () => ref.read(localModeProvider.notifier).disable(),
+            ),
+          ] else ...[
+            const LocalMigrationBanner(),
+            if (user != null)
+              ListTile(
+                key: const ValueKey('settings-account'),
+                leading: const Icon(Icons.account_circle_outlined),
+                title: Text(
+                  displayName.isNotEmpty
+                      ? displayName
+                      : email.isNotEmpty
+                      ? email
+                      : 'Signed in',
+                ),
+                subtitle: Text(
+                  displayName.isNotEmpty &&
+                          email.isNotEmpty &&
+                          email != displayName
+                      ? email
+                      : 'Signed in',
+                ),
+              ),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Sign out'),
+              onTap: () => ref.read(authRepositoryProvider).signOut(),
+            ),
+          ],
           const Divider(),
           const _DangerZone(),
           // Last, small, and out of the way: it is only for comparing two
@@ -951,22 +984,32 @@ class _PushToggle extends ConsumerWidget {
 /// Not a lock or a second confirmation — the screens behind it already ask
 /// for more than a tap, and a guard in front of a guard teaches people to
 /// tap through both.
-class _DangerZone extends StatelessWidget {
+class _DangerZone extends ConsumerWidget {
   const _DangerZone();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isLocalMode = ref.watch(isLocalModeProvider);
     final error = Theme.of(context).colorScheme.error;
 
     return ExpansionTile(
       leading: Icon(Icons.delete_outline, color: error),
-      title: Text('Delete data or account', style: TextStyle(color: error)),
+      title: Text(
+        isLocalMode ? 'Delete local data' : 'Delete data or account',
+        style: TextStyle(color: error),
+      ),
       subtitle: const Text('Nothing in here can be undone'),
       // Shut on every visit, including one straight after it was opened: a
       // section that remembers being expanded is one that is open the next
       // time somebody scrolls past looking for something else.
       initiallyExpanded: false,
-      children: const [_DeleteDataTile(), _DeleteAccountTile()],
+      children: [
+        const _DeleteDataTile(),
+        if (isLocalMode)
+          const _ClearAllLocalTile()
+        else
+          const _DeleteAccountTile(),
+      ],
     );
   }
 }
@@ -1026,6 +1069,50 @@ class _DeleteAccountTile extends StatelessWidget {
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const DeleteAccountScreen()),
       ),
+    );
+  }
+}
+
+/// Wipes all local-only babies and logs stored in this browser (#85).
+class _ClearAllLocalTile extends ConsumerWidget {
+  const _ClearAllLocalTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final error = Theme.of(context).colorScheme.error;
+    return ListTile(
+      key: const ValueKey('settings-clear-local'),
+      leading: Icon(Icons.delete_sweep_outlined, color: error),
+      title: Text('Delete all local data', style: TextStyle(color: error)),
+      subtitle: const Text('Remove every baby and entry stored on this device'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () async {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Delete all local data?'),
+            content: const Text(
+              'Every baby profile and logged entry saved on this device will '
+              'be permanently deleted. Export CSV/PDF first if you want a '
+              'copy.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: error),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Delete all'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+        await ref.read(localDocumentStoreProvider).clearAll();
+        await ref.read(localModeProvider.notifier).disable();
+      },
     );
   }
 }

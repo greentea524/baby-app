@@ -1,7 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/app_check.dart';
 import '../../core/app_info.dart';
 import '../../core/web/browser_env.dart';
 
@@ -126,6 +129,83 @@ class MedicalNotice extends StatelessWidget {
       style: theme.textTheme.bodySmall?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,
       ),
+    );
+  }
+}
+
+/// Google reCAPTCHA attribution required when hiding `.grecaptcha-badge` (#78).
+///
+/// Renders nothing unless Web App Check is active for this build.
+class RecaptchaNotice extends ConsumerStatefulWidget {
+  const RecaptchaNotice({super.key});
+
+  @override
+  ConsumerState<RecaptchaNotice> createState() => _RecaptchaNoticeState();
+}
+
+class _RecaptchaNoticeState extends ConsumerState<RecaptchaNotice> {
+  static const _googlePrivacyUrl = 'https://policies.google.com/privacy';
+  static const _googleTermsUrl = 'https://policies.google.com/terms';
+
+  late final TapGestureRecognizer _privacyTap;
+  late final TapGestureRecognizer _termsTap;
+
+  @override
+  void initState() {
+    super.initState();
+    _privacyTap = TapGestureRecognizer()
+      ..onTap = () => _openExternal(_googlePrivacyUrl);
+    _termsTap = TapGestureRecognizer()
+      ..onTap = () => _openExternal(_googleTermsUrl);
+  }
+
+  @override
+  void dispose() {
+    _privacyTap.dispose();
+    _termsTap.dispose();
+    super.dispose();
+  }
+
+  void _openExternal(String url) {
+    if (kIsWeb) {
+      openInNewTab(url);
+      return;
+    }
+    launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ref.watch(webAppCheckActiveProvider)) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final baseStyle = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final linkStyle = baseStyle?.copyWith(
+      decoration: TextDecoration.underline,
+      color: theme.colorScheme.primary,
+    );
+    return Text.rich(
+      TextSpan(
+        style: baseStyle,
+        children: [
+          const TextSpan(text: 'Protected by reCAPTCHA · Google '),
+          TextSpan(
+            text: 'Privacy Policy',
+            style: linkStyle,
+            recognizer: _privacyTap,
+          ),
+          const TextSpan(text: ' and '),
+          TextSpan(
+            text: 'Terms of Service',
+            style: linkStyle,
+            recognizer: _termsTap,
+          ),
+          const TextSpan(text: ' apply.'),
+        ],
+      ),
+      key: const ValueKey('recaptcha-notice'),
+      textAlign: TextAlign.center,
     );
   }
 }

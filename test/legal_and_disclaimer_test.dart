@@ -50,11 +50,15 @@ void main() {
       const ProviderScope(child: MaterialApp(home: LoginScreen())),
     );
 
-    expect(find.widgetWithText(TextButton, 'Privacy policy'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Terms of use'), findsOneWidget);
+    final privacy = find.widgetWithText(TextButton, 'Privacy policy');
+    final terms = find.widgetWithText(TextButton, 'Terms of use');
+    expect(privacy, findsOneWidget);
+    expect(terms, findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Privacy policy'));
-    await tester.tap(find.widgetWithText(TextButton, 'Terms of use'));
+    await tester.ensureVisible(privacy);
+    await tester.tap(privacy);
+    await tester.ensureVisible(terms);
+    await tester.tap(terms);
     await tester.pump();
 
     expect(launched, [

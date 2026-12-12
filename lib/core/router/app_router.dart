@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../auth/auth_providers.dart';
+import '../local_mode.dart';
 import '../../features/appointments/appointments_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/fridge/fridge_screen.dart';
@@ -35,10 +36,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final auth = ref.read(authStateProvider);
-      // Wait for the first auth emission before redirecting.
-      if (auth.isLoading || auth.hasError) return null;
+      final localMode = ref.read(localModeProvider);
+      // Wait for the first auth emission before redirecting unless already
+      // running in local-only mode.
+      if (!localMode && (auth.isLoading || auth.hasError)) return null;
 
-      final loggedIn = auth.value != null;
+      final loggedIn = auth.value != null || localMode;
       final loggingIn = state.matchedLocation == AppRoutes.login;
 
       if (!loggedIn) return loggingIn ? null : AppRoutes.login;
@@ -112,21 +115,27 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-/// Bridges the Riverpod auth stream to a [Listenable] for go_router.
+/// Bridges auth and local-mode state to a [Listenable] for go_router.
 class _AuthRefresh extends ChangeNotifier {
   _AuthRefresh(Ref ref) {
-    _sub = ref.listen(
+    _authSub = ref.listen(
       authStateProvider,
       (previous, next) => notifyListeners(),
       fireImmediately: true,
     );
+    _localSub = ref.listen(
+      localModeProvider,
+      (previous, next) => notifyListeners(),
+    );
   }
 
-  late final ProviderSubscription _sub;
+  late final ProviderSubscription _authSub;
+  late final ProviderSubscription _localSub;
 
   @override
   void dispose() {
-    _sub.close();
+    _authSub.close();
+    _localSub.close();
     super.dispose();
   }
 }

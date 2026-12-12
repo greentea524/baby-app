@@ -4,15 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/app_check.dart';
 import 'core/app_info.dart';
 import 'core/auth/auth_domain.dart';
 import 'core/launch_action.dart';
 import 'core/layout/content_width.dart';
+import 'core/local_mode.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_accent.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
 import 'core/web/loading_screen.dart';
+import 'data/local/local_document_store.dart';
+import 'data/local/local_persistence.dart';
 import 'data/repositories/repository_providers.dart';
 import 'features/away/auto_feed.dart';
 import 'features/common/app_update_prompt.dart';
@@ -24,6 +28,10 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: sameOriginAuth(DefaultFirebaseOptions.currentPlatform),
   );
+
+  // Attaches App Check attestation tokens to Firestore/Auth requests when a
+  // site key is supplied at build time (#78); clean no-op otherwise.
+  await activateAppCheck();
 
   // Offline persistence: caches Firestore data locally (IndexedDB on web)
   // so the PWA works offline and syncs on reconnect.
@@ -37,6 +45,8 @@ Future<void> main() async {
   );
 
   final prefs = await SharedPreferences.getInstance();
+  final localStore = LocalDocumentStore(createLocalPersistence(prefs));
+  await localStore.ensureLoaded();
 
   // A PWA shortcut launches at e.g. /?action=feed (KAN-166).
   final launchAction = Uri.base.queryParameters['action'];
@@ -45,6 +55,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        localDocumentStoreProvider.overrideWithValue(localStore),
         initialLaunchActionProvider.overrideWithValue(launchAction),
       ],
       child: const BabyApp(),

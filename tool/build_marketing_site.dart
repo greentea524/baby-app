@@ -49,8 +49,8 @@ String renderMarketingHtml(
     }
     html = html.replaceFirst(
       inviteLine,
-      '<p class="micro dark-micro">Sign in with Google to start your '
-      'household — invite partners or grandparents anytime. Questions? '
+      '<p class="micro dark-micro">Use on your own device with no account, or '
+      'sign in with Google for cloud sync across caregivers. Questions? '
       '<a href="mailto:mybabyapp.support@gmail.com">'
       'mybabyapp.support@gmail.com</a>.</p>',
     );

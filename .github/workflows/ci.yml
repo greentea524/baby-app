@@ -56,8 +56,13 @@ jobs:
       # web build. Stamped with the commit and time, which Settings shows, so
       # two devices can be checked for running the same build.
       - name: Build web (release)
+        env:
+          APP_CHECK_RECAPTCHA_SITE_KEY: ${{ vars.PRIVATE_APP_CHECK_RECAPTCHA_SITE_KEY }}
+          APP_CHECK_RECAPTCHA_PROVIDER: ${{ vars.PRIVATE_APP_CHECK_RECAPTCHA_PROVIDER || 'v3' }}
         run: >-
           flutter build web --release
+          "--dart-define=APP_CHECK_RECAPTCHA_SITE_KEY=${APP_CHECK_RECAPTCHA_SITE_KEY}"
+          "--dart-define=APP_CHECK_RECAPTCHA_PROVIDER=${APP_CHECK_RECAPTCHA_PROVIDER}"
           --dart-define=APP_BUILD=${GITHUB_SHA::7}
           "--dart-define=APP_BUILT_AT=$(date -u '+%Y-%m-%d %H:%M UTC')"
 

@@ -481,7 +481,7 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
           <a class="btn btn-primary" href="https://baby-6f5b0.web.app">Open the web app</a>
           <a class="btn btn-ghost" href="#features">See what it does</a>
         </div>
-        <p class="micro">Free right now · Works offline · No ads · No tracking</p>
+        <p class="micro">No account needed · Optional cloud sync · Works offline · No ads</p>
       </div>
 
       <!-- Two upright screens side by side: Home and Insights Sleep. -->
@@ -734,8 +734,8 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
 
         <article class="card feature">
           <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span>
-          <h3>Works with no signal</h3>
-          <p>Once opened, it starts in a basement or on a plane. What you log queues on the phone and reaches the others when the signal comes back.</p>
+          <h3>Local-only or cloud sync</h3>
+          <p>Start on your own device with no account required — everything stays in your browser and works offline anywhere. Turn on optional Firebase cloud sync in Settings anytime to back up and share across caregivers.</p>
         </article>
 
         <article class="card feature">
@@ -841,13 +841,14 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
           <h2>Health notes about your child are not ad space</h2>
           <p class="section-lead">
             There is no advertising code, no analytics and no tracking anywhere in
-            Baby App. Data lives in Google Firebase under your household's security rules.
+            Baby App. Keep everything locally on your device with no account, or turn
+            on optional Firebase cloud sync under your household's security rules.
           </p>
         </div>
         <a class="btn btn-ghost" href="https://baby-6f5b0.web.app/privacy.html">Read the privacy policy</a>
       </div>
       <ul class="privacy-pillars">
-        <li><strong>Invite only</strong>A baby's records are readable only by its owner and the caregivers they invite. Database rules enforce this on every request, with zero public profiles or directory search.</li>
+        <li><strong>Local-first or invite-only sync</strong>Track completely on-device without signing in, or turn on optional cloud sync where a baby's records are readable only by its owner and invited caregivers—enforced by database rules on every request.</li>
         <li><strong>Zero ads, zero trackers</strong>No advertising SDKs, third-party analytics, or behavioral profiling—not in the app, and not on this website.</li>
         <li><strong>Yours to export or delete</strong>Export everything as CSV or PDF anytime. Deleting a baby or your account removes its records from the live database straight away.</li>
       </ul>
@@ -939,18 +940,23 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
       </details>
 
       <details>
+        <summary>Do I have to create an account?</summary>
+        <p>No. Tap <strong>Use on this device only (no account)</strong> on the sign-in screen to store everything locally in your browser with zero cloud usage. Whenever you want backups or live sharing with a partner or caregiver, sign in with Google under <strong>Settings → Turn on cloud sync</strong> and your local history moves over automatically.</p>
+      </details>
+
+      <details>
         <summary>Does it work without a connection?</summary>
-        <p>After the first launch on a device, yes. The app opens, the synced data is there, and anything you log waits on the device until the signal returns. Seeing what another caregiver added since your last connection needs signal.</p>
+        <p>After the first launch on a device, yes. In local-only mode everything stays on your device permanently; with cloud sync on, anything you log offline queues on your phone and syncs once signal returns.</p>
       </details>
 
       <details>
         <summary>Who can see my baby's data?</summary>
-        <p>You and the caregivers you invite. Signing in without an invite gets you no access to any baby. The database rules that enforce this are tested on every change.</p>
+        <p>In local-only mode, only you on that device. With cloud sync on, only you and the caregivers you invite—database security rules enforce this on every request and are tested on every change.</p>
       </details>
 
       <details>
         <summary>How much does it cost?</summary>
-        <p>It's free right now, with no ads or tracking. Running cloud sync for families has real server costs, so we can't promise it will stay free forever—if pricing changes later, we'll give advance notice and you can always export your data anytime. Reminders while the app is closed are the one part not switched on yet; the in-app "next feed" time works already.</p>
+        <p>Local-only mode runs on your own device for free, with no ads or tracking. Optional Firebase cloud sync is also free right now; because syncing across families has real server costs, we can't promise hosted cloud sync will stay free forever—if pricing changes later, we'll give advance notice and you can always export your data or stay on local mode. Reminders while the app is closed are the one part not switched on yet; the in-app "next feed" time works already.</p>
       </details>
 
       <details>
