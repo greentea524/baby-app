@@ -10,3 +10,11 @@ const String supportUrl = String.fromEnvironment(
   'SUPPORT_URL',
   defaultValue: 'https://github.com/greentea524/baby-app/issues',
 );
+
+/// Hosting origin for static legal pages (`privacy.html`, `terms.html`) opened
+/// from native Android/iOS builds (#51, #77). Web builds always open relative
+/// paths on the current origin so they work offline from the app shell.
+const String legalBaseUrl = String.fromEnvironment(
+  'LEGAL_BASE_URL',
+  defaultValue: 'https://baby-6f5b0.web.app',
+);

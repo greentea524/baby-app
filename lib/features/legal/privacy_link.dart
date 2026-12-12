@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/app_info.dart';
 import '../../core/web/browser_env.dart';
 
 /// The privacy policy, a static page beside the app: `web/privacy.html`.
@@ -17,13 +19,41 @@ const termsOfUsePath = '/terms.html';
 const medicalDisclaimerText =
     'For personal tracking only — not medical advice.';
 
-void openPrivacyPolicy() => openInNewTab(privacyPolicyPath);
+/// Resolves a relative legal page [path] against [baseUrl] for native builds
+/// that have no local web origin (#51, #77).
+Uri legalDocumentUri(String path, {String baseUrl = legalBaseUrl}) {
+  final normalizedBase = baseUrl.replaceFirst(RegExp(r'/+$'), '');
+  final normalizedPath = path.startsWith('/') ? path : '/$path';
+  return Uri.parse('$normalizedBase$normalizedPath');
+}
 
-void openTermsOfUse() => openInNewTab(termsOfUsePath);
+/// Optional test hook overriding native external URL launches.
+@visibleForTesting
+Future<bool> Function(Uri uri)? debugLegalUrlLauncher;
 
-/// Only on the web for now: that is where the pages are served, and the app
-/// has no way to open a link off the web until it carries url_launcher (#51).
-bool get privacyPolicyAvailable => kIsWeb;
+/// Opens a static legal page: relative in a new tab on web (so the PWA service
+/// worker serves it offline), or in the system browser on native builds (#51).
+Future<bool> openLegalDocument(String path) async {
+  if (kIsWeb) {
+    openInNewTab(path);
+    return true;
+  }
+  final uri = legalDocumentUri(path);
+  final launcher = debugLegalUrlLauncher;
+  if (launcher != null) return launcher(uri);
+  try {
+    return await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<bool> openPrivacyPolicy() => openLegalDocument(privacyPolicyPath);
+
+Future<bool> openTermsOfUse() => openLegalDocument(termsOfUsePath);
+
+/// Legal links are available across both web and native builds (#51, #77).
+bool get privacyPolicyAvailable => true;
 
 class _LegalLinkButton extends StatelessWidget {
   const _LegalLinkButton({required this.label, required this.onPressed});
