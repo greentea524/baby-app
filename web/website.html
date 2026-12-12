@@ -179,6 +179,18 @@ h1 em {
 }
 .phone img { display: block; width: 100%; height: auto; border-radius: 33px; }
 
+.phone-pair {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px; align-items: start; width: 100%; max-width: 470px;
+}
+.phone-pair .phone {
+  width: 100%; border-radius: 36px; padding: 9px; box-shadow: var(--shadow);
+}
+.phone-pair .phone img { border-radius: 27px; }
+.phone-pair .phone-step { margin-top: 24px; }
+.phone-pair.pair-flip .phone:first-child { margin-top: 24px; }
+.phone-pair.pair-flip .phone-step { margin-top: 0; }
+
 .tablet {
   border-radius: 30px;
   padding: 14px;
@@ -281,9 +293,12 @@ h1 em {
 /* Caregivers ------------------------------------------------------------ */
 
 .split-grid {
-  display: grid; grid-template-columns: 1fr .85fr;
+  display: grid; grid-template-columns: 1fr .92fr;
   gap: clamp(28px, 5vw, 64px); align-items: center;
 }
+.split-grid.split-flip { grid-template-columns: .92fr 1fr; }
+.split-grid figure { margin: 0; }
+.split-grid .checks { margin-top: 8px; }
 .checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
 .checks li {
   position: relative; padding-left: 30px; color: var(--muted); font-size: .97rem;
@@ -307,17 +322,21 @@ h1 em {
 
 /* Privacy --------------------------------------------------------------- */
 
-.privacy-wrap {
-  display: grid; grid-template-columns: 1fr 1fr;
-  gap: clamp(28px, 5vw, 64px); align-items: start;
+.privacy-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: 18px 32px; margin-bottom: 36px;
 }
-.privacy-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
-.privacy-list li {
-  border-left: 3px solid var(--accent-soft);
-  padding: 4px 0 4px 16px;
+.privacy-head .section-lead { margin-bottom: 0; }
+.privacy-pillars {
+  list-style: none; padding: 0; margin: 0;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px 28px;
+}
+.privacy-pillars li {
+  border-top: 3px solid var(--accent-soft);
+  padding-top: 16px;
   color: var(--muted); font-size: .96rem;
 }
-.privacy-list strong { color: var(--text); display: block; }
+.privacy-pillars strong { color: var(--text); display: block; margin-bottom: 6px; font-size: 1.02rem; }
 
 /* Get it ---------------------------------------------------------------- */
 
@@ -342,6 +361,8 @@ h1 em {
 .store-text small { font-size: .66rem; letter-spacing: .04em; text-transform: uppercase; opacity: .8; }
 .store-text strong { font-size: .95rem; }
 .dark-micro { color: #8f95a6; margin-top: 18px; }
+.dark-micro a { color: #c6d7f5; text-underline-offset: 3px; }
+.dark-micro a:hover { color: #fff; }
 
 /* FAQ ------------------------------------------------------------------- */
 
@@ -376,8 +397,10 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
 /* Small screens --------------------------------------------------------- */
 
 @media (max-width: 900px) {
-  .hero-grid, .split-grid, .privacy-wrap, .nursery-grid { grid-template-columns: 1fr; }
+  .hero-grid, .split-grid, .split-grid.split-flip, .privacy-pillars, .nursery-grid { grid-template-columns: 1fr; }
+  .split-grid.split-flip figure { order: 2; }
   .hero-art { margin-top: 8px; }
+  .phone-pair { margin-inline: auto; }
   .facts-grid { grid-template-columns: repeat(2, 1fr); gap: 20px 16px; }
   .site-nav { display: none; }
   .header-inner > .btn { margin-left: auto; }
@@ -390,6 +413,10 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
   .btn { width: 100%; }
   .cta-row { gap: 10px; }
   .header-inner > .btn { width: auto; }
+  .phone, .phone-pair .phone, .shot .phone { border-radius: 26px; padding: 7px; }
+  .phone img, .phone-pair .phone img, .shot .phone img { border-radius: 19px; }
+  .phone-pair { gap: 10px; }
+  .phone-pair .phone-step, .phone-pair.pair-flip .phone:first-child { margin-top: 12px; }
   .shots > li { flex-basis: 230px; }
   .tablet { border-radius: 20px; padding: 8px; }
   .tablet img { border-radius: 12px; }
@@ -439,16 +466,22 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
         <p class="micro">Free right now · Works offline · No ads · No tracking</p>
       </div>
 
-      <!-- The Home screen, in the visitor's own light or dark. -->
+      <!-- Two upright screens side by side: Home and Insights Sleep. -->
       <figure class="hero-art">
-        <div class="phone">
-          <picture>
-            <source srcset="screenshots/home-dark.png" media="(prefers-color-scheme: dark)">
-            <img src="screenshots/home.png" width="780" height="1688"
-                 alt="The Home screen for Ada, four months old: last feed 2 hours ago with the next one due in 40 minutes, solids, diapers, pumping, five bottles in the fridge and the day's sleep.">
-          </picture>
+        <div class="phone-pair">
+          <div class="phone">
+            <picture>
+              <source srcset="screenshots/home-dark.png" media="(prefers-color-scheme: dark)">
+              <img src="screenshots/home.png" width="780" height="1688"
+                   alt="The Home screen for Ada, four months old: last feed 2 hours ago with the next one due in 40 minutes, solids, diapers, pumping, five bottles in the fridge and the day's sleep.">
+            </picture>
+          </div>
+          <div class="phone phone-step">
+            <img src="screenshots/insights-sleep.png" width="780" height="1688"
+                 alt="Insights Sleep view: daily sleep bars and patterns across the week.">
+          </div>
         </div>
-        <figcaption class="art-caption">The Home screen. Every row is also its log button.</figcaption>
+        <figcaption class="art-caption">Home in light or dark, beside the week's patterns.</figcaption>
       </figure>
     </div>
   </section>
@@ -460,6 +493,69 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
       <div><strong>No signal?</strong><span>it keeps logging and syncs later</span></div>
       <div><strong>Everyone</strong><span>sees the same timeline</span></div>
       <div><strong>Free for now</strong><span>no ads, no tracking, ever</span></div>
+    </div>
+  </section>
+
+  <!-- One-handed spotlight --------------------------------------------- -->
+  <section id="one-handed" class="section section-tint">
+    <div class="wrap split-grid">
+      <div>
+        <p class="eyebrow">Zero guesswork</p>
+        <h2>Fast with one thumb, forgiving when you miss</h2>
+        <p class="section-lead">
+          Built for half-asleep nights and busy mornings: big tap targets, dark mode
+          that follows your phone, and instant recovery if you tap the wrong tile.
+        </p>
+        <ul class="checks">
+          <li><strong>One-tap Undo & search.</strong> Tapped the wrong button? Undo brings it back immediately—and Timeline search finds past foods, notes, and medicines in seconds.</li>
+          <li><strong>Home-screen shortcut.</strong> Long-press the app icon to jump straight into Log feed without opening Home first.</li>
+          <li><strong>Live timers & dose spacing.</strong> Nursing and pumping stopwatches keep your side across interruptions, and medicine logs count down safe wait hours.</li>
+          <li><strong>Fridge bottles, oldest first.</strong> Every pumped or prepared bottle lands on the shelf with its drink-by date, next-to-use on the left.</li>
+        </ul>
+      </div>
+      <figure>
+        <div class="phone-pair">
+          <div class="phone">
+            <img src="screenshots/timeline.png" width="780" height="1688" loading="lazy"
+                 alt="Timeline for today: totals for feeds, pumping, diapers and sleep above every logged entry in order.">
+          </div>
+          <div class="phone phone-step">
+            <img src="screenshots/fridge.png" width="780" height="1688" loading="lazy"
+                 alt="The fridge shelf: pumped milk and formula bottles sorted oldest first with drink-by dates.">
+          </div>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Pediatrician spotlight ------------------------------------------- -->
+  <section id="pediatrician" class="section">
+    <div class="wrap split-grid split-flip">
+      <figure>
+        <div class="phone-pair pair-flip">
+          <div class="phone">
+            <img src="screenshots/growth.png" width="780" height="1688" loading="lazy"
+                 alt="Growth screen: weight plotted on the WHO 3rd to 97th percentile curves above logged measurements.">
+          </div>
+          <div class="phone phone-step">
+            <img src="screenshots/insights.png" width="780" height="1688" loading="lazy"
+                 alt="Weekly overview comparing feeds, milk, diapers, sleep and pumping against the week before.">
+          </div>
+        </div>
+      </figure>
+      <div>
+        <p class="eyebrow">Pediatrician visits</p>
+        <h2>The answers the doctor asks for, ready in the waiting room</h2>
+        <p class="section-lead">
+          No more flipping through notes to remember how many wet diapers or ounces
+          happened last week. Charts, curves, and comparisons update as you log.
+        </p>
+        <ul class="checks">
+          <li><strong>WHO 3rd–97th percentile curves.</strong> Track weight, length, and head circumference with each measurement's exact percentile right beside it.</li>
+          <li><strong>This week against last week.</strong> Automatic daily averages for feeds, milk intake, diapers, sleep, and pumping—plus what changed week over week.</li>
+          <li><strong>CSV or PDF in one tap.</strong> Export any timeframe from Settings for pediatric checkups or your own records.</li>
+        </ul>
+      </div>
     </div>
   </section>
 
@@ -647,7 +743,7 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
   </section>
 
   <!-- Nursery mode ----------------------------------------------------- -->
-  <section id="nursery" class="section">
+  <section id="nursery" class="section section-tint">
     <div class="wrap nursery-grid">
       <div>
         <p class="eyebrow">Nursery mode</p>
@@ -672,7 +768,7 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
   </section>
 
   <!-- Caregivers ------------------------------------------------------- -->
-  <section id="caregivers" class="section section-tint">
+  <section id="caregivers" class="section">
     <div class="wrap split-grid">
       <div>
         <p class="eyebrow">Built for more than one pair of hands</p>
@@ -720,23 +816,22 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
 
   <!-- Privacy ---------------------------------------------------------- -->
   <section id="privacy" class="section section-tint">
-    <div class="wrap privacy-wrap">
-      <div>
-        <p class="eyebrow">Privacy</p>
-        <h2>Health notes about your child are not ad space</h2>
-        <p class="section-lead">
-          There is no advertising code, no analytics and no tracking in the
-          app. Your data is stored in Google Firebase, under your account, and
-          security rules on the database decide who may read it.
-        </p>
-        <div class="cta-row">
-          <a class="btn btn-ghost" href="https://baby-6f5b0.web.app/privacy.html">Read the privacy policy</a>
+    <div class="wrap">
+      <div class="privacy-head">
+        <div>
+          <p class="eyebrow">Privacy by design</p>
+          <h2>Health notes about your child are not ad space</h2>
+          <p class="section-lead">
+            There is no advertising code, no analytics and no tracking anywhere in
+            Baby App. Data lives in Google Firebase under your household's security rules.
+          </p>
         </div>
+        <a class="btn btn-ghost" href="https://baby-6f5b0.web.app/privacy.html">Read the privacy policy</a>
       </div>
-      <ul class="privacy-list">
-        <li><strong>Only invited people.</strong> A baby's records are readable by its owner and the caregivers the owner invited. Not by anyone else who signs in.</li>
-        <li><strong>Sign in with Google or Apple.</strong> We get a name and an email address. We never see a password.</li>
-        <li><strong>Yours to take and to remove.</strong> Export everything as CSV or PDF. Deleting a baby or an account removes its records from the live database at once.</li>
+      <ul class="privacy-pillars">
+        <li><strong>Invite only</strong>A baby's records are readable only by its owner and the caregivers they invite. Database rules enforce this on every request, with zero public profiles or directory search.</li>
+        <li><strong>Zero ads, zero trackers</strong>No advertising SDKs, third-party analytics, or behavioral profiling—not in the app, and not on this website.</li>
+        <li><strong>Yours to export or delete</strong>Export everything as CSV or PDF anytime. Deleting a baby or your account removes its records from the live database straight away.</li>
       </ul>
     </div>
   </section>
@@ -764,7 +859,7 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
           <span class="store-text"><small>Coming to</small><strong>Google Play</strong></span>
         </div>
       </div>
-      <p class="micro dark-micro">The web app needs an invite from a household that already uses it.</p>
+      <p class="micro dark-micro">Access is by invitation. Want to join closed testing? <a href="https://github.com/greentea524/baby-app/issues">Request an invite via Support</a>.</p>
     </div>
   </section>
 
@@ -811,6 +906,7 @@ details p { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
     <nav class="footer-nav" aria-label="Footer">
       <a href="https://baby-6f5b0.web.app">Open the app</a>
       <a href="https://baby-6f5b0.web.app/privacy.html">Privacy</a>
+      <a href="https://baby-6f5b0.web.app/privacy.html#delete-account">Delete account</a>
       <a href="https://github.com/greentea524/baby-app/issues">Support</a>
     </nav>
     <p class="micro">Not medical advice. Talk to your pediatrician about your baby's care.</p>
