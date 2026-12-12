@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_info.dart';
 import '../../core/build/build_info.dart';
@@ -149,16 +150,48 @@ class SettingsScreen extends ConsumerWidget {
             key: const ValueKey('settings-support'),
             leading: const Icon(Icons.feedback_outlined),
             title: const Text('Send feedback / Support'),
-            subtitle: const Text('Report a bug or ask a question'),
-            trailing: Icon(kIsWeb ? Icons.open_in_new : Icons.copy_outlined),
+            subtitle: Text(
+              supportUrl.startsWith('mailto:')
+                  ? supportEmail
+                  : 'Report a bug or ask a question',
+            ),
+            trailing: IconButton(
+              key: const ValueKey('settings-support-copy'),
+              icon: const Icon(Icons.copy_outlined),
+              tooltip: supportUrl.startsWith('mailto:')
+                  ? 'Copy email'
+                  : 'Copy support link',
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: supportContactCopyText));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      supportUrl.startsWith('mailto:')
+                          ? 'Support email copied'
+                          : 'Support link copied',
+                    ),
+                  ),
+                );
+              },
+            ),
             onTap: () {
               if (kIsWeb) {
-                openInNewTab(supportUrl);
+                if (supportUrl.startsWith('mailto:')) {
+                  launchUrl(Uri.parse(supportUrl));
+                } else {
+                  openInNewTab(supportUrl);
+                }
                 return;
               }
-              Clipboard.setData(const ClipboardData(text: supportUrl));
+              Clipboard.setData(ClipboardData(text: supportContactCopyText));
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Support link copied')),
+                SnackBar(
+                  content: Text(
+                    supportUrl.startsWith('mailto:')
+                        ? 'Support email copied'
+                        : 'Support link copied',
+                  ),
+                ),
               );
             },
           ),

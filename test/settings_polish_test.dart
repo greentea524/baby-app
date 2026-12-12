@@ -211,11 +211,12 @@ void main() {
     final support = find.byKey(const ValueKey('settings-support'));
     expect(support, findsOneWidget);
     expect(find.text('Send feedback / Support'), findsOneWidget);
+    expect(find.text(supportEmail), findsOneWidget);
 
-    await tester.tap(support);
+    await tester.tap(find.byKey(const ValueKey('settings-support-copy')));
     await tester.pumpAndSettle();
-    expect(copied, supportUrl);
-    expect(find.text('Support link copied'), findsOneWidget);
+    expect(copied, supportEmail);
+    expect(find.text('Support email copied'), findsOneWidget);
   });
 }
 
