@@ -57,8 +57,8 @@ jobs:
       # two devices can be checked for running the same build.
       - name: Build web (release)
         env:
-          APP_CHECK_RECAPTCHA_SITE_KEY: ${{ vars.PRIVATE_APP_CHECK_RECAPTCHA_SITE_KEY }}
-          APP_CHECK_RECAPTCHA_PROVIDER: ${{ vars.PRIVATE_APP_CHECK_RECAPTCHA_PROVIDER || 'v3' }}
+          APP_CHECK_RECAPTCHA_SITE_KEY: ${{ vars.PRIVATE_APP_CHECK_RECAPTCHA_SITE_KEY || secrets.PRIVATE_APP_CHECK_RECAPTCHA_SITE_KEY }}
+          APP_CHECK_RECAPTCHA_PROVIDER: ${{ vars.PRIVATE_APP_CHECK_RECAPTCHA_PROVIDER || secrets.PRIVATE_APP_CHECK_RECAPTCHA_PROVIDER || 'v3' }}
         run: >-
           flutter build web --release
           "--dart-define=APP_CHECK_RECAPTCHA_SITE_KEY=${APP_CHECK_RECAPTCHA_SITE_KEY}"

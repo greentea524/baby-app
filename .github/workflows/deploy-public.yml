@@ -61,8 +61,8 @@ jobs:
       - name: Build public web app (release)
         env:
           APPLE_SIGN_IN: ${{ inputs.enable_apple_sign_in == true || vars.PUBLIC_APPLE_SIGN_IN == 'true' }}
-          APP_CHECK_RECAPTCHA_SITE_KEY: ${{ vars.PUBLIC_APP_CHECK_RECAPTCHA_SITE_KEY }}
-          APP_CHECK_RECAPTCHA_PROVIDER: ${{ vars.PUBLIC_APP_CHECK_RECAPTCHA_PROVIDER || 'v3' }}
+          APP_CHECK_RECAPTCHA_SITE_KEY: ${{ vars.PUBLIC_APP_CHECK_RECAPTCHA_SITE_KEY || secrets.PUBLIC_APP_CHECK_RECAPTCHA_SITE_KEY }}
+          APP_CHECK_RECAPTCHA_PROVIDER: ${{ vars.PUBLIC_APP_CHECK_RECAPTCHA_PROVIDER || secrets.PUBLIC_APP_CHECK_RECAPTCHA_PROVIDER || 'v3' }}
         run: >-
           flutter build web --release
           --dart-define=APP_ENV=public
