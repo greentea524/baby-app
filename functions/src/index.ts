@@ -129,32 +129,92 @@ async function isAway(
   return !latest.empty && latest.docs[0].get("pickedUpAt") == null;
 }
 
+/** Splits [items] into chunks of at most [size] (for `array-contains-any`). */
+export function chunkIds<T>(items: readonly T[], size: number): T[][] {
+  if (size <= 0) return [];
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+/**
+ * Keeps only caregivers who have reminders enabled (`enabled && !remindersOff`)
+ * and whose local time is outside quiet hours right now (#84).
+ */
+export function filterActiveReminderUids(
+  uids: readonly string[],
+  prefsByUid: ReadonlyMap<string, NotificationPrefs>,
+  nowMs: number,
+): string[] {
+  return uids.filter((uid) => {
+    const prefs = prefsByUid.get(uid) ?? DEFAULT_PREFS;
+    if (!prefs.enabled || prefs.remindersOff) return false;
+    return !isQuietAt(prefs, localMinutesAt(nowMs, prefs.timezoneOffsetMinutes));
+  });
+}
+
 /**
  * Scheduled feed reminder (KAN-156, preferences in KAN-167). Every 15 minutes,
- * for each baby, this takes the last feed that resets the clock and adds each
- * caregiver's own reminder interval — the same rule as the in-app card
- * (`fixedIntervalDue`) — then pushes anyone now overdue who hasn't already
- * been told about that feed.
- *
- * It used to derive its own due time from a rolling average of recent gaps,
- * duplicating the app's prediction engine. That engine is gone: one statistic
- * can't describe a rhythm that is 3-hourly by day and 6-hourly at night, and
- * keeping two implementations of it in step by hand was a standing hazard.
- *
- * A baby is skipped while dropped off (see `isAway`). A caregiver is skipped
- * when they have turned reminders off, when their local
- * time falls inside their quiet hours, or when their personal grace period has
- * not elapsed yet.
+ * checks caregivers holding registered FCM tokens, skips anyone who turned
+ * reminders off or is in quiet hours *before* reading any `babies` documents,
+ * and queries only households belonging to those active caregivers (#84).
  *
  * Deploy: requires the Blaze plan. `cd functions && npm i && npm run deploy`.
  */
 export const feedReminder = onSchedule("every 15 minutes", async () => {
-  const babies = await db.collection("babies").get();
-  const now = Date.now();
+  const tokensSnap = await db.collection("fcmTokens").get();
+  if (tokensSnap.empty) return;
 
-  for (const babyDoc of babies.docs) {
+  const tokensByUid = new Map<string, string[]>();
+  for (const doc of tokensSnap.docs) {
+    const uid = doc.get("uid");
+    if (typeof uid !== "string" || uid.length === 0) continue;
+    const list = tokensByUid.get(uid);
+    if (list) {
+      list.push(doc.id);
+    } else {
+      tokensByUid.set(uid, [doc.id]);
+    }
+  }
+  const tokenUids = [...tokensByUid.keys()];
+  if (tokenUids.length === 0) return;
+
+  const now = Date.now();
+  const prefsSnaps = await db.getAll(
+    ...tokenUids.map((uid) => db.collection("notificationPrefs").doc(uid)),
+  );
+  const prefsByUid = new Map<string, NotificationPrefs>();
+  tokenUids.forEach((uid, i) => {
+    prefsByUid.set(uid, readPrefs(prefsSnaps[i]?.data()));
+  });
+
+  const activeUids = filterActiveReminderUids(tokenUids, prefsByUid, now);
+  if (activeUids.length === 0) return;
+  const activeSet = new Set(activeUids);
+
+  const babiesById = new Map<
+    string,
+    FirebaseFirestore.QueryDocumentSnapshot<DocumentData>
+  >();
+  for (const chunk of chunkIds(activeUids, IN_QUERY_LIMIT)) {
+    const snap = await db
+      .collection("babies")
+      .where("memberUids", "array-contains-any", chunk)
+      .get();
+    for (const babyDoc of snap.docs) {
+      babiesById.set(babyDoc.id, babyDoc);
+    }
+  }
+
+  for (const babyDoc of babiesById.values()) {
     const baby = babyDoc.data();
     try {
+      const memberUids: string[] = baby.memberUids ?? [];
+      const activeMembers = memberUids.filter((uid) => activeSet.has(uid));
+      if (activeMembers.length === 0) continue;
+
       // Not while the baby is dropped off: nobody at home can feed them,
       // and the app logs those feeds by itself (lib/features/away/).
       if (await isAway(babyDoc.ref)) continue;
@@ -179,9 +239,6 @@ export const feedReminder = onSchedule("every 15 minutes", async () => {
       const anchorDoc = milkFeeds[0] ?? feedsSnap.docs[0];
       const lastFedAt = (anchorDoc.get("startTime") as Timestamp).toMillis();
 
-      const memberUids: string[] = baby.memberUids ?? [];
-      if (memberUids.length === 0) continue;
-
       // Per-caregiver, because the interval is a per-caregiver setting: two
       // caregivers on the same baby can be due at different times.
       const notifiedByUid: Record<string, string> =
@@ -190,33 +247,26 @@ export const feedReminder = onSchedule("every 15 minutes", async () => {
       // deploy doesn't re-notify for a feed already covered.
       const legacyNotified: string | undefined = baby.lastNotifiedFeedId;
 
-      // Keep only caregivers who want this notification now.
-      const prefsDocs = await db.getAll(
-        ...memberUids.map((uid) => db.collection("notificationPrefs").doc(uid)),
-      );
-      const wanted = memberUids.filter((uid, i) => {
-        const prefs = readPrefs(prefsDocs[i]?.data());
-        if (!prefs.enabled || prefs.remindersOff) return false;
+      const wanted = activeMembers.filter((uid) => {
         if ((notifiedByUid[uid] ?? legacyNotified) === anchorDoc.id) {
           return false;
         }
+        const prefs = prefsByUid.get(uid) ?? DEFAULT_PREFS;
         const due = lastFedAt + prefs.reminderIntervalMinutes * MS_PER_MINUTE;
-        if (now < due + prefs.overdueThresholdMinutes * MS_PER_MINUTE) {
-          return false;
-        }
-        return !isQuietAt(prefs, localMinutesAt(now, prefs.timezoneOffsetMinutes));
+        return now >= due + prefs.overdueThresholdMinutes * MS_PER_MINUTE;
       });
       if (wanted.length === 0) continue;
 
-      const tokensSnap = await db
-        .collection("fcmTokens")
-        .where("uid", "in", wanted.slice(0, IN_QUERY_LIMIT))
-        .get();
-      const tokens = tokensSnap.docs.map((d) => d.id);
-      if (tokens.length === 0) continue;
+      const targets: Array<{ token: string; uid: string }> = [];
+      for (const uid of wanted) {
+        for (const token of tokensByUid.get(uid) ?? []) {
+          targets.push({ token, uid });
+        }
+      }
+      if (targets.length === 0) continue;
 
       const res = await getMessaging().sendEachForMulticast({
-        tokens,
+        tokens: targets.map((t) => t.token),
         notification: {
           title: `${baby.name ?? "Baby"} may be due for a feed`,
           body: "It's been a while since the last full feed.",
@@ -224,23 +274,23 @@ export const feedReminder = onSchedule("every 15 minutes", async () => {
       });
       // Prune tokens FCM reports as no longer valid.
       const stale: Promise<unknown>[] = [];
+      const reached = new Set<string>();
       res.responses.forEach((r, i) => {
-        if (
-          !r.success &&
+        const target = targets[i];
+        if (r.success) {
+          reached.add(target.uid);
+        } else if (
           r.error?.code === "messaging/registration-token-not-registered"
         ) {
-          stale.push(tokensSnap.docs[i].ref.delete());
+          stale.push(db.collection("fcmTokens").doc(target.token).delete());
         }
       });
       await Promise.all(stale);
 
       // Only mark the feed as notified once something actually went out —
-      // otherwise a caregiver silenced by quiet hours would never be told
-      // about this feed after their quiet window ends. Marked per caregiver,
-      // so one whose longer interval isn't up yet still gets told later.
-      const reached = new Set(
-        tokensSnap.docs.map((d) => d.get("uid") as string),
-      );
+      // otherwise a caregiver who did not receive a push would never be told
+      // about this feed on a later run. Marked per caregiver, so one whose
+      // longer interval isn't up yet still gets told later.
       if (reached.size > 0) {
         const marks: Record<string, string> = {};
         for (const uid of reached) {

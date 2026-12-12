@@ -153,7 +153,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  const PrivacyPolicyLink(),
+                  const LegalLinks(),
                 ],
               ),
             ),

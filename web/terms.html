@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terms of Use · Baby App</title>
+  <meta name="description" content="Terms of Use for Baby App: personal tracking only, caregiver access, and service changes.">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <!--
+    A static page beside the app so it opens without signing in, without
+    JavaScript, and offline from the app's cache (web/app_sw.js).
+  -->
+  <style>
+    :root {
+      --bg: #f7f8fc;
+      --surface: #ffffff;
+      --text: #1b1d23;
+      --muted: #5a5f6b;
+      --accent: #4f6fae;
+      --border: #dde1ea;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121418;
+        --surface: #1b1e24;
+        --text: #e5e7ec;
+        --muted: #a2a8b4;
+        --accent: #9fb6e6;
+        --border: #2c3039;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-text-size-adjust: 100%;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 32px 16px 64px;
+    }
+    header { margin-bottom: 24px; }
+    h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 4px; }
+    h2 {
+      font-size: 1.2rem;
+      margin: 36px 0 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    p, li { margin: 0 0 10px; }
+    ul { padding-left: 22px; margin: 0 0 12px; }
+    a { color: var(--accent); }
+    .muted { color: var(--muted); }
+    .summary {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+    }
+    .summary ul { margin: 0; }
+    footer { margin-top: 48px; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Terms of Use</h1>
+    <p class="muted">Baby App · Effective 12 December 2026</p>
+  </header>
+
+  <div class="summary">
+    <p><strong>In short</strong></p>
+    <ul>
+      <li>Baby App is a personal log for parents and caregivers—not medical advice or a safety monitor.</li>
+      <li>You choose which caregivers see or edit a baby's records.</li>
+      <li>The app is free right now with no ads or tracking, though paid cloud plans or limits could be added later with advance notice.</li>
+      <li>You can export your data as CSV or PDF, or delete it, at any time.</li>
+    </ul>
+  </div>
+
+  <h2>1. Not medical advice</h2>
+  <p>
+    Baby App is for personal informational tracking only. Growth percentiles
+    (based on World Health Organization reference standards), feed predictions,
+    timers, reminders, and medicine wait-hour countdowns depend on what you
+    enter and do not constitute medical diagnosis, treatment, or advice.
+  </p>
+  <p>
+    Never rely on this app as a medical monitor or emergency alert, and never
+    delay seeking advice from your pediatrician or emergency services because
+    of something shown or not shown in the app.
+  </p>
+
+  <h2>2. Who may use the app</h2>
+  <p>
+    You must be at least 18 years old (or the age of majority where you live)
+    to create an account or use Baby App. The app is designed for parents and
+    adult caregivers recording information about children in their care.
+  </p>
+
+  <h2>3. Shared caregiver access</h2>
+  <p>
+    If you create a baby profile, you are responsible for who you invite to it.
+    Any caregiver you invite as an editor can view, add, edit, and delete
+    logged entries for that baby across synced devices. You can remove a
+    caregiver or revoke an invitation at any time in <strong>Settings →
+    Caregivers</strong>.
+  </p>
+
+  <h2>4. Availability, sync, and backups</h2>
+  <p>
+    Offline logging relies on your browser or device cache syncing when a
+    connection returns, and background reminders depend on device settings and
+    third-party push services. Baby App is provided on an "as-is" and
+    "as-available" basis without warranties of uninterrupted availability, error-free
+    calculation, or guaranteed delivery of notifications.
+  </p>
+  <p>
+    Please use <strong>Settings → Export data</strong> whenever you want your
+    own offline CSV or PDF copy for your doctor or personal backup. To the
+    maximum extent permitted by applicable law, we are not liable for any
+    indirect, incidental, or consequential damages resulting from use of the
+    app or loss of data.
+  </p>
+
+  <h2>5. Pricing and service changes</h2>
+  <p>
+    Baby App is free to use right now, with no ads or tracking. Running cloud
+    database and hosting infrastructure has real ongoing costs, so we cannot
+    promise that hosted sync or every feature will remain free forever.
+  </p>
+  <p>
+    If we introduce optional paid supporter features, cloud sync limits, or
+    pricing changes in the future, we will provide advance notice and preserve
+    your ability to export or delete your records.
+  </p>
+
+  <h2>6. Deleting data and contact</h2>
+  <p>
+    Your personal information is handled under our
+    <a href="/privacy.html">Privacy Policy</a>. You can delete a baby profile or
+    your entire account inside the app under <strong>Settings → Delete data or
+    account</strong>, or see <a href="/privacy.html#delete-account">deleting
+    your data</a>.
+  </p>
+  <p>
+    Questions about these terms:
+    <a href="mailto:mybabyapp.support@gmail.com">mybabyapp.support@gmail.com</a>.
+  </p>
+
+  <footer class="muted">
+    <p><a href="/">Back to Baby App</a> · <a href="/privacy.html">Privacy Policy</a></p>
+  </footer>
+</main>
+</body>
+</html>

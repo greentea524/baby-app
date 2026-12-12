@@ -64,9 +64,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh',
-            onPressed: baby == null
-                ? null
-                : () => ref.invalidate(rangeStatsProvider(_range)),
+            onPressed: baby == null ? null : () => refreshInsights(ref, _range),
           ),
         ],
       ),
@@ -124,13 +122,12 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                         const Center(child: CircularProgressIndicator()),
                     error: (_, _) => RetryableError(
                       message: 'Could not load trends right now.',
-                      onRetry: () => ref.invalidate(rangeStatsProvider(_range)),
+                      onRetry: () => refreshInsights(ref, _range),
                     ),
                     data: (data) => data == null
                         ? const SizedBox.shrink()
                         : RefreshIndicator(
-                            onRefresh: () async =>
-                                ref.invalidate(rangeStatsProvider(_range)),
+                            onRefresh: () async => refreshInsights(ref, _range),
                             // A day is a different question from a trend, so
                             // it gets different charts rather than the same
                             // ones with one bar in them.

@@ -24,6 +24,7 @@ import '../insights/day_timeline_strip.dart';
 import '../insights/day_view_data.dart';
 import '../insights/diaper_mix_bar.dart';
 import '../install/install_guide.dart';
+import '../legal/privacy_link.dart';
 import 'add_baby_dialog.dart';
 import 'baby_switcher.dart';
 import 'home_access.dart';
@@ -655,6 +656,7 @@ class _NoBabyPrompt extends StatelessWidget {
     return _EmptyMessage(
       icon: Icons.child_care,
       title: 'Add your baby to start logging',
+      body: const MedicalNotice(),
       action: FilledButton.icon(
         onPressed: () => showAddBabyDialog(context),
         icon: const Icon(Icons.add),

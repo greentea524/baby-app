@@ -127,7 +127,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const _InstallTile(),
-          if (privacyPolicyAvailable)
+          if (privacyPolicyAvailable) ...[
             const ListTile(
               leading: Icon(Icons.privacy_tip_outlined),
               title: Text('Privacy policy'),
@@ -135,6 +135,16 @@ class SettingsScreen extends ConsumerWidget {
               trailing: Icon(Icons.open_in_new),
               onTap: openPrivacyPolicy,
             ),
+            const ListTile(
+              leading: Icon(Icons.description_outlined),
+              title: Text('Terms of use'),
+              subtitle: Text(
+                'Personal tracking scope, caregiver sharing, and service terms',
+              ),
+              trailing: Icon(Icons.open_in_new),
+              onTap: openTermsOfUse,
+            ),
+          ],
           ListTile(
             key: const ValueKey('settings-support'),
             leading: const Icon(Icons.feedback_outlined),
@@ -151,6 +161,12 @@ class SettingsScreen extends ConsumerWidget {
                 const SnackBar(content: Text('Support link copied')),
               );
             },
+          ),
+          const ListTile(
+            key: ValueKey('settings-medical-notice'),
+            leading: Icon(Icons.info_outline),
+            title: Text('About tracking'),
+            subtitle: Text(medicalDisclaimerText),
           ),
           const Divider(),
           if (user != null)
