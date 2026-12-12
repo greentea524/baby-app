@@ -10,7 +10,7 @@
 // where per-caregiver intervals and `lastNotifiedByUid` get their first real
 // exercise. Watch for duplicate or missing pushes.
 
-import { onSchedule } from "firebase-functions/v2/scheduler";
+import { ScheduleOptions, onSchedule } from "firebase-functions/v2/scheduler";
 import { logger } from "firebase-functions/v2";
 import { initializeApp } from "firebase-admin/app";
 import {
@@ -33,6 +33,21 @@ const FETCH = 20;
 
 /** Firestore `in` queries cap out at 10 values. */
 const IN_QUERY_LIMIT = 10;
+
+/**
+ * Households checked at once (#86). Each check is a few round trips in a row;
+ * ten at a time keeps a run short without a burst big enough to trouble
+ * Firestore or FCM.
+ */
+const HOUSEHOLD_CONCURRENCY = 10;
+
+/**
+ * How long a run may take (#86). Kept under the 15-minute schedule, so a slow
+ * run is cut off before the next one starts rather than overlapping it: two
+ * runs that both read `lastNotifiedByUid` before either writes it would push
+ * the same reminder twice.
+ */
+const RUN_TIMEOUT_SECONDS = 300;
 
 const MS_PER_MINUTE = 60_000;
 const MINUTES_PER_DAY = 24 * 60;
@@ -140,6 +155,30 @@ export function chunkIds<T>(items: readonly T[], size: number): T[][] {
 }
 
 /**
+ * Runs [worker] on every item, at most [limit] at a time, and resolves once
+ * all have finished (#86). [worker] is expected to handle its own errors: if
+ * one rejects, this rejects with it, without waiting for the rest.
+ */
+export async function forEachWithConcurrency<T>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
+  const width = Number.isFinite(limit) && limit >= 1 ? Math.floor(limit) : 1;
+  let next = 0;
+  // Each lane takes the next unclaimed item as soon as its last one is done,
+  // so a slow household holds up only its own lane.
+  const lane = async (): Promise<void> => {
+    while (next < items.length) {
+      await worker(items[next++]);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(width, items.length) }, lane),
+  );
+}
+
+/**
  * Keeps only caregivers who have reminders enabled (`enabled && !remindersOff`)
  * and whose local time is outside quiet hours right now (#84).
  */
@@ -155,15 +194,131 @@ export function filterActiveReminderUids(
   });
 }
 
+/** Everything a household's check needs from the run that found it. */
+interface ReminderRun {
+  now: number;
+  activeSet: ReadonlySet<string>;
+  prefsByUid: ReadonlyMap<string, NotificationPrefs>;
+  tokensByUid: ReadonlyMap<string, readonly string[]>;
+}
+
+/**
+ * Checks one household and pushes to each caregiver a reminder is due for.
+ * Returns whether any push went out. Throws on a Firestore or FCM failure;
+ * the caller logs it and carries on with the other households.
+ */
+async function remindHousehold(
+  babyDoc: FirebaseFirestore.QueryDocumentSnapshot<DocumentData>,
+  run: ReminderRun,
+): Promise<boolean> {
+  const baby = babyDoc.data();
+  const memberUids: string[] = baby.memberUids ?? [];
+  const activeMembers = memberUids.filter((uid) => run.activeSet.has(uid));
+  if (activeMembers.length === 0) return false;
+
+  // Not while the baby is dropped off: nobody at home can feed them, and the
+  // app logs those feeds by itself (lib/features/away/). Checked before the
+  // feedings are read, so an away household costs one read, not two.
+  if (await isAway(babyDoc.ref)) return false;
+
+  const feedsSnap = await babyDoc.ref
+    .collection("feedings")
+    .orderBy("startTime", "desc")
+    .limit(FETCH)
+    .get();
+  if (feedsSnap.empty) return false;
+
+  // Snacks and solids don't reset the clock — a top-up isn't a feed's worth of
+  // fuel, and solids supplement milk rather than replace it. Mirrors
+  // `drivesFeedClock` in lib/features/reminders/feed_prediction.dart,
+  // including the fallback to the newest event when those are all that has
+  // been logged, so a reminder still fires rather than going silent.
+  // A missing `isSnack` means an event logged before the field existed.
+  const milkFeeds = feedsSnap.docs.filter(
+    (d) => d.get("isSnack") !== true && d.get("type") !== "solids",
+  );
+  const anchorDoc = milkFeeds[0] ?? feedsSnap.docs[0];
+  const lastFedAt = (anchorDoc.get("startTime") as Timestamp).toMillis();
+
+  // Per-caregiver, because the interval is a per-caregiver setting: two
+  // caregivers on the same baby can be due at different times.
+  const notifiedByUid: Record<string, string> = baby.lastNotifiedByUid ?? {};
+  // Pre-dates per-caregiver tracking; treat it as everyone's last, so a
+  // deploy doesn't re-notify for a feed already covered.
+  const legacyNotified: string | undefined = baby.lastNotifiedFeedId;
+
+  const wanted = activeMembers.filter((uid) => {
+    if ((notifiedByUid[uid] ?? legacyNotified) === anchorDoc.id) {
+      return false;
+    }
+    const prefs = run.prefsByUid.get(uid) ?? DEFAULT_PREFS;
+    const due = lastFedAt + prefs.reminderIntervalMinutes * MS_PER_MINUTE;
+    return run.now >= due + prefs.overdueThresholdMinutes * MS_PER_MINUTE;
+  });
+  if (wanted.length === 0) return false;
+
+  const targets: Array<{ token: string; uid: string }> = [];
+  for (const uid of wanted) {
+    for (const token of run.tokensByUid.get(uid) ?? []) {
+      targets.push({ token, uid });
+    }
+  }
+  if (targets.length === 0) return false;
+
+  const res = await getMessaging().sendEachForMulticast({
+    tokens: targets.map((t) => t.token),
+    notification: {
+      title: `${baby.name ?? "Baby"} may be due for a feed`,
+      body: "It's been a while since the last full feed.",
+    },
+  });
+  // Prune tokens FCM reports as no longer valid.
+  const stale: Promise<unknown>[] = [];
+  const reached = new Set<string>();
+  res.responses.forEach((r, i) => {
+    const target = targets[i];
+    if (r.success) {
+      reached.add(target.uid);
+    } else if (
+      r.error?.code === "messaging/registration-token-not-registered"
+    ) {
+      stale.push(db.collection("fcmTokens").doc(target.token).delete());
+    }
+  });
+  await Promise.all(stale);
+
+  // Only mark the feed as notified once something actually went out —
+  // otherwise a caregiver who did not receive a push would never be told
+  // about this feed on a later run. Marked per caregiver, so one whose longer
+  // interval isn't up yet still gets told later.
+  if (reached.size === 0) return false;
+  const marks: Record<string, string> = {};
+  for (const uid of reached) {
+    marks[`lastNotifiedByUid.${uid}`] = anchorDoc.id;
+  }
+  await babyDoc.ref.update(marks);
+  return true;
+}
+
+const REMINDER_SCHEDULE: ScheduleOptions = {
+  schedule: "every 15 minutes",
+  timeoutSeconds: RUN_TIMEOUT_SECONDS,
+};
+
 /**
  * Scheduled feed reminder (KAN-156, preferences in KAN-167). Every 15 minutes,
  * checks caregivers holding registered FCM tokens, skips anyone who turned
  * reminders off or is in quiet hours *before* reading any `babies` documents,
  * and queries only households belonging to those active caregivers (#84).
  *
+ * Households are checked [HOUSEHOLD_CONCURRENCY] at a time rather than one
+ * after another, so a run stays well inside [RUN_TIMEOUT_SECONDS] as the
+ * number of families grows (#86).
+ *
  * Deploy: requires the Blaze plan. `cd functions && npm i && npm run deploy`.
  */
-export const feedReminder = onSchedule("every 15 minutes", async () => {
+export const feedReminder = onSchedule(REMINDER_SCHEDULE, async () => {
+  const startedAt = Date.now();
   const tokensSnap = await db.collection("fcmTokens").get();
   if (tokensSnap.empty) return;
 
@@ -192,114 +347,54 @@ export const feedReminder = onSchedule("every 15 minutes", async () => {
 
   const activeUids = filterActiveReminderUids(tokenUids, prefsByUid, now);
   if (activeUids.length === 0) return;
-  const activeSet = new Set(activeUids);
 
+  // All chunks at once: they are independent queries.
+  const chunkSnaps = await Promise.all(
+    chunkIds(activeUids, IN_QUERY_LIMIT).map((chunk) =>
+      db
+        .collection("babies")
+        .where("memberUids", "array-contains-any", chunk)
+        .get(),
+    ),
+  );
+  // A household with caregivers in two chunks comes back twice: keep one.
   const babiesById = new Map<
     string,
     FirebaseFirestore.QueryDocumentSnapshot<DocumentData>
   >();
-  for (const chunk of chunkIds(activeUids, IN_QUERY_LIMIT)) {
-    const snap = await db
-      .collection("babies")
-      .where("memberUids", "array-contains-any", chunk)
-      .get();
+  for (const snap of chunkSnaps) {
     for (const babyDoc of snap.docs) {
       babiesById.set(babyDoc.id, babyDoc);
     }
   }
 
-  for (const babyDoc of babiesById.values()) {
-    const baby = babyDoc.data();
-    try {
-      const memberUids: string[] = baby.memberUids ?? [];
-      const activeMembers = memberUids.filter((uid) => activeSet.has(uid));
-      if (activeMembers.length === 0) continue;
-
-      // Not while the baby is dropped off: nobody at home can feed them,
-      // and the app logs those feeds by itself (lib/features/away/).
-      if (await isAway(babyDoc.ref)) continue;
-
-      const feedsSnap = await babyDoc.ref
-        .collection("feedings")
-        .orderBy("startTime", "desc")
-        .limit(FETCH)
-        .get();
-      if (feedsSnap.empty) continue;
-
-      // Snacks and solids don't reset the clock — a top-up isn't a feed's
-      // worth of fuel, and solids supplement milk rather than replace it.
-      // Mirrors `drivesFeedClock` in
-      // lib/features/reminders/feed_prediction.dart, including the fallback to
-      // the newest event when those are all that has been logged, so a
-      // reminder still fires rather than going silent.
-      // A missing `isSnack` means an event logged before the field existed.
-      const milkFeeds = feedsSnap.docs.filter(
-        (d) => d.get("isSnack") !== true && d.get("type") !== "solids",
-      );
-      const anchorDoc = milkFeeds[0] ?? feedsSnap.docs[0];
-      const lastFedAt = (anchorDoc.get("startTime") as Timestamp).toMillis();
-
-      // Per-caregiver, because the interval is a per-caregiver setting: two
-      // caregivers on the same baby can be due at different times.
-      const notifiedByUid: Record<string, string> =
-        baby.lastNotifiedByUid ?? {};
-      // Pre-dates per-caregiver tracking; treat it as everyone's last, so a
-      // deploy doesn't re-notify for a feed already covered.
-      const legacyNotified: string | undefined = baby.lastNotifiedFeedId;
-
-      const wanted = activeMembers.filter((uid) => {
-        if ((notifiedByUid[uid] ?? legacyNotified) === anchorDoc.id) {
-          return false;
-        }
-        const prefs = prefsByUid.get(uid) ?? DEFAULT_PREFS;
-        const due = lastFedAt + prefs.reminderIntervalMinutes * MS_PER_MINUTE;
-        return now >= due + prefs.overdueThresholdMinutes * MS_PER_MINUTE;
-      });
-      if (wanted.length === 0) continue;
-
-      const targets: Array<{ token: string; uid: string }> = [];
-      for (const uid of wanted) {
-        for (const token of tokensByUid.get(uid) ?? []) {
-          targets.push({ token, uid });
-        }
+  const run: ReminderRun = {
+    now,
+    activeSet: new Set(activeUids),
+    prefsByUid,
+    tokensByUid,
+  };
+  let notified = 0;
+  let failed = 0;
+  await forEachWithConcurrency(
+    [...babiesById.values()],
+    HOUSEHOLD_CONCURRENCY,
+    async (babyDoc) => {
+      try {
+        if (await remindHousehold(babyDoc, run)) notified++;
+      } catch (err) {
+        failed++;
+        logger.error(`feedReminder failed for baby ${babyDoc.id}`, err);
       }
-      if (targets.length === 0) continue;
+    },
+  );
 
-      const res = await getMessaging().sendEachForMulticast({
-        tokens: targets.map((t) => t.token),
-        notification: {
-          title: `${baby.name ?? "Baby"} may be due for a feed`,
-          body: "It's been a while since the last full feed.",
-        },
-      });
-      // Prune tokens FCM reports as no longer valid.
-      const stale: Promise<unknown>[] = [];
-      const reached = new Set<string>();
-      res.responses.forEach((r, i) => {
-        const target = targets[i];
-        if (r.success) {
-          reached.add(target.uid);
-        } else if (
-          r.error?.code === "messaging/registration-token-not-registered"
-        ) {
-          stale.push(db.collection("fcmTokens").doc(target.token).delete());
-        }
-      });
-      await Promise.all(stale);
-
-      // Only mark the feed as notified once something actually went out —
-      // otherwise a caregiver who did not receive a push would never be told
-      // about this feed on a later run. Marked per caregiver, so one whose
-      // longer interval isn't up yet still gets told later.
-      if (reached.size > 0) {
-        const marks: Record<string, string> = {};
-        for (const uid of reached) {
-          marks[`lastNotifiedByUid.${uid}`] = anchorDoc.id;
-        }
-        await babyDoc.ref.update(marks);
-      }
-    } catch (err) {
-      logger.error(`feedReminder failed for baby ${babyDoc.id}`, err);
-    }
-  }
+  // Compare durationMs with RUN_TIMEOUT_SECONDS: when it gets within reach,
+  // raise HOUSEHOLD_CONCURRENCY before a run is cut off partway.
+  logger.info("feedReminder run finished", {
+    households: babiesById.size,
+    notified,
+    failed,
+    durationMs: Date.now() - startedAt,
+  });
 });
