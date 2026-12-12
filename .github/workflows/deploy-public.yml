@@ -1,0 +1,208 @@
+name: Deploy Public
+
+# Builds and deploys the public self-serve Firebase project (`a-baby-app`),
+# leaving `baby-6f5b0` strictly untouched as the private invite-only staging
+# environment deployed by `ci.yml` on pushes to `main` (#67).
+#
+# Option A multi-site Hosting:
+#   * https://a-baby-app.web.app — static marketing site + privacy/terms
+#   * https://a-babyapp.web.app  — Flutter web app (PWA)
+on:
+  workflow_dispatch:
+    inputs:
+      enable_apple_sign_in:
+        description: Enable Sign in with Apple on the public build (once enabled in a-baby-app)
+        type: boolean
+        required: false
+        default: false
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: deploy-public
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PUBLIC_PROJECT: a-baby-app
+  PUBLIC_SITE_URL: https://a-baby-app.web.app
+  PUBLIC_APP_URL: https://a-babyapp.web.app
+
+jobs:
+  app:
+    name: Public app checks and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Verify formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build public web app (release)
+        env:
+          APPLE_SIGN_IN: ${{ inputs.enable_apple_sign_in == true || vars.PUBLIC_APPLE_SIGN_IN == 'true' }}
+        run: >-
+          flutter build web --release
+          --dart-define=APP_ENV=public
+          --dart-define=APPLE_SIGN_IN=${APPLE_SIGN_IN}
+          --dart-define=LEGAL_BASE_URL=${PUBLIC_SITE_URL}
+          --dart-define=APP_BUILD=${GITHUB_SHA::7}
+          "--dart-define=APP_BUILT_AT=$(date -u '+%Y-%m-%d %H:%M UTC')"
+
+      - name: Stamp the offline service worker
+        run: dart run tool/stamp_service_worker.dart build/web
+
+      - name: Assemble public marketing site
+        run: >-
+          dart run tool/build_marketing_site.dart
+          --out=build/marketing
+          --site-url=${PUBLIC_SITE_URL}
+          --app-url=${PUBLIC_APP_URL}
+          --public
+
+      - name: Upload public web app artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-public
+          path: build/web
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+      - name: Upload public marketing artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: marketing-public
+          path: build/marketing
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  functions:
+    name: Functions build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: functions
+
+      - name: Build
+        run: npm run build
+        working-directory: functions
+
+      - name: Run unit tests
+        run: node --test test/*.test.mjs
+        working-directory: functions
+
+  firestore-rules:
+    name: Firestore rules tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: rules-tests/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: rules-tests
+
+      - name: Run security rules tests
+        run: npm test
+        working-directory: rules-tests
+
+  deploy:
+    name: Deploy to a-baby-app
+    needs: [app, functions, firestore-rules]
+    runs-on: ubuntu-latest
+    env:
+      FIREBASE: rules-tests/node_modules/.bin/firebase
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: rules-tests/package-lock.json
+
+      - name: Install the Firebase CLI
+        run: npm ci
+        working-directory: rules-tests
+
+      - name: Get public web app build
+        uses: actions/download-artifact@v8
+        with:
+          name: web-public
+          path: build/web
+
+      - name: Get public marketing build
+        uses: actions/download-artifact@v8
+        with:
+          name: marketing-public
+          path: build/marketing
+
+      - name: Authenticate
+        uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PUBLIC }}
+
+      - name: Deploy Firestore indexes
+        id: indexes
+        continue-on-error: true
+        run: $FIREBASE deploy --only firestore:indexes --config firebase.public.json --project ${PUBLIC_PROJECT} --non-interactive
+
+      - name: Deploy Hosting (marketing + web app)
+        run: $FIREBASE deploy --only hosting --config firebase.public.json --project ${PUBLIC_PROJECT} --non-interactive
+
+      - name: Deploy public Firestore rules
+        run: $FIREBASE deploy --only firestore:rules --config firebase.public.json --project ${PUBLIC_PROJECT} --non-interactive
+
+      - name: Report an index failure
+        if: ${{ !cancelled() && steps.indexes.outcome == 'failure' }}
+        run: |
+          echo "::error::Firestore indexes were not deployed on ${PUBLIC_PROJECT}; check Cloud Datastore Index Admin on the public service account."
+          exit 1

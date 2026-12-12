@@ -4,6 +4,8 @@ import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
+import 'core/app_env.dart';
+
 /// Default [FirebaseOptions] for use with your Firebase apps.
 ///
 /// Example:
@@ -17,7 +19,7 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      return web;
+      return isPublicAppBuild ? webPublic : web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -60,5 +62,16 @@ class DefaultFirebaseOptions {
     authDomain: 'baby-6f5b0.firebaseapp.com',
     storageBucket: 'baby-6f5b0.firebasestorage.app',
     measurementId: 'G-61RCDY1H54',
+  );
+
+  /// Public self-serve Firebase project (`a-baby-app`), selected with
+  /// `--dart-define=APP_ENV=public` (#67).
+  static const FirebaseOptions webPublic = FirebaseOptions(
+    apiKey: 'AIzaSyCAB2N33ETSwfx6xAjVNU_xFgamflAeUrQ',
+    appId: '1:994067346078:web:18dfe2f6c9849dd587018f',
+    messagingSenderId: '994067346078',
+    projectId: 'a-baby-app',
+    authDomain: 'a-baby-app.firebaseapp.com',
+    storageBucket: 'a-baby-app.firebasestorage.app',
   );
 }

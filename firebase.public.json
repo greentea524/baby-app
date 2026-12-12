@@ -1,0 +1,41 @@
+{
+  "hosting": [
+    {
+      "site": "a-baby-app",
+      "public": "build/marketing",
+      "ignore": [
+        "firebase.json",
+        "firebase.public.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        }
+      ]
+    },
+    {
+      "site": "a-babyapp",
+      "public": "build/web",
+      "ignore": [
+        "firebase.json",
+        "firebase.public.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "rewrites": [{ "source": "**", "destination": "/index.html" }],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        }
+      ]
+    }
+  ],
+  "firestore": {
+    "rules": "firestore.public.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}

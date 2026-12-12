@@ -1,0 +1,565 @@
+rules_version = '2';
+
+// Access control for the baby-tracking app (KAN-134: multi-caregiver).
+//
+// Baby data lives in a shared top-level collection so it can be owned and
+// edited by multiple caregivers:
+//
+//   babies/{babyId}                       (name, birthDate, sex, ownerUid,
+//                                          members{uid:role}, memberUids[])
+//   babies/{babyId}/feedings/{eventId}
+//   babies/{babyId}/diapers/{eventId}
+//   babies/{babyId}/growth/{eventId}
+//   babies/{babyId}/pumps/{eventId}
+//   babies/{babyId}/bottles/{eventId}   (bottles in the fridge)
+//   babies/{babyId}/appointments/{eventId}
+//   babies/{babyId}/sleeps/{eventId}
+//   babies/{babyId}/invites/{email}       (pending caregiver invitations)
+//
+// A caregiver may touch a baby (and its subcollections) only if their uid is
+// in that baby's memberUids. Joining is allowed only for someone holding a
+// matching invite, and only to add themselves.
+//
+// That list is exhaustive, and deliberately so — see the event subcollection
+// rules below. Adding a subcollection to the app now means adding it here as
+// well, which is a rules deploy before the feature can ship.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function babyData(babyId) {
+      return get(/databases/$(database)/documents/babies/$(babyId)).data;
+    }
+
+    // Membership of a baby the rule is *reading directly* — uses the doc's own
+    // data so list queries (where memberUids array-contains uid) are provable.
+    function isMemberOf(data) {
+      return signedIn() && request.auth.uid in data.memberUids;
+    }
+
+    // Membership of a *parent* baby, for subcollection/invite rules where the
+    // document being read isn't the baby itself. Costs one get() per query.
+    function isMember(babyId) {
+      return signedIn() && request.auth.uid in babyData(babyId).memberUids;
+    }
+
+    // Ownership of a *parent* baby, for the invite rules below. The roster is
+    // the owner's to manage, so growing it is theirs too.
+    function isOwnerOfBaby(babyId) {
+      return signedIn() && babyData(babyId).ownerUid == request.auth.uid;
+    }
+
+    // Who may start a household.
+    //
+    // The app is private. Anyone with a Google account can sign in — that is
+    // Firebase Auth's business and not something rules can prevent — but
+    // signing in alone gets you nothing: you cannot read a baby you are not a
+    // member of, and without an entry here you cannot create one either.
+    //
+    // Deliberately keyed by lowercased email rather than uid, so someone can
+    // be allowed before they have ever signed in. Matches the `invites`
+    // convention.
+    //
+    // Readable only for your own address. `if signedIn()` alone would let any
+    // account probe whether a given email has access, which is a membership
+    // list nobody needs to be able to enumerate.
+    match /allowedUsers/{email} {
+      allow get: if signedIn() && email == myEmail();
+
+      // Your own entry, and only your own — the document id is the address,
+      // so this cannot reach anyone else's (#28).
+      //
+      // Deliberately one-way: deleting it is part of deleting your account,
+      // and there is no create here, so coming back means someone adding the
+      // address again by hand in the console. That is the point. Removing
+      // the account while leaving the address on the allowlist would be a
+      // deletion that kept the one piece of it that identifies a person.
+      allow delete: if signedIn() && email == myEmail();
+    }
+
+    // Lowercased, because the document id has to be unambiguous: providers
+    // are not required to normalise case, and the client looks the same
+    // document up the same way. If these two disagreed, the app would offer a
+    // household that the rules then refused to create.
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    // Public self-serve rules (#67): any signed-in adult may create a new
+    // household of their own. Existing babies remain strictly member-only.
+    function mayStartHousehold() {
+      return signedIn();
+    }
+
+    // Notification preferences (KAN-167): quiet hours and the server-side
+    // reminder switch. Strictly per-user — the doc id is the uid — and read
+    // by the reminder Cloud Function via the Admin SDK.
+    match /notificationPrefs/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Per-device push tokens (KAN-156): a user manages only their own; the
+    // reminder Cloud Function reads them all via the Admin SDK.
+    match /fcmTokens/{token} {
+      allow create, update: if signedIn()
+        && request.resource.data.uid == request.auth.uid;
+      allow read, delete: if signedIn()
+        && resource.data.uid == request.auth.uid;
+    }
+
+    match /babies/{babyId} {
+      allow read: if isMemberOf(resource.data);
+
+      // Create: an allowed caregiver, making themselves the sole owner.
+      //
+      // The allowlist gates *starting a household*, not joining one. Someone
+      // invited as a caregiver accepts by updating an existing baby, which is
+      // the rule below — so an invitee never needs an entry, and the two
+      // mechanisms do not overlap.
+      allow create: if mayStartHousehold()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids.hasOnly([request.auth.uid])
+        && request.resource.data.members[request.auth.uid] == 'owner';
+
+      // Members edit the profile; the owner manages the roster; anyone can
+      // show themselves out. An unconstrained member update would let an
+      // invited caregiver evict the owner or rewrite ownerUid to themselves —
+      // and the owner-only delete below would then be theirs too.
+      allow update: if checklistShape()
+        && namesShape()
+        && ((isAcceptingInvite(babyId) && ownNameOnly())
+          || (isMemberOf(resource.data)
+              && ownerUnchanged()
+              && (rosterUnchanged() || isLeaving())
+              && ownNameOnly())
+          || (isOwnerOf(resource.data) && ownerUnchanged()));
+
+      // What each caregiver is called, as their own app saved it. A
+      // caregiver may set or clear only their own; the owner, who manages
+      // the roster, may clear one with the person it belongs to.
+      function ownNameOnly() {
+        return request.resource.data.get('memberNames', {})
+          .diff(resource.data.get('memberNames', {}))
+          .affectedKeys().hasOnly([request.auth.uid]);
+      }
+
+      // A map of names, not an essay: a cap on how many, and the caller's
+      // own one a short string. Rules cannot loop over the rest.
+      function namesShape() {
+        let names = request.resource.data.get('memberNames', {});
+        return names is map && names.size() <= 20
+          && (!(request.auth.uid in names)
+            || (names[request.auth.uid] is string
+              && names[request.auth.uid].size() <= 100));
+      }
+
+      // Only the owner may delete the profile.
+      allow delete: if signedIn()
+        && resource.data.ownerUid == request.auth.uid;
+
+      // The daily checklist: a short list, if there is one. Rules cannot
+      // look inside each entry, so the cap is what stops a bug writing a
+      // profile that grows without end. The app allows twelve.
+      function checklistShape() {
+        let list = request.resource.data.get('checklist', []);
+        return list is list && list.size() <= 12;
+      }
+
+      function isOwnerOf(data) {
+        return signedIn() && data.ownerUid == request.auth.uid;
+      }
+
+      // There is no hand-over feature, so any change to ownerUid is someone
+      // rewriting it rather than a transfer the app offers.
+      function ownerUnchanged() {
+        return request.resource.data.ownerUid == resource.data.ownerUid;
+      }
+
+      // The caregiver roster is untouched — an ordinary profile edit.
+      function rosterUnchanged() {
+        return request.resource.data.memberUids == resource.data.memberUids
+          && request.resource.data.members == resource.data.members;
+      }
+
+      // Removing exactly yourself: one uid fewer, none added, and the one
+      // that went is the caller's own.
+      function isLeaving() {
+        return !(request.auth.uid in request.resource.data.memberUids)
+          && !(request.auth.uid in request.resource.data.members)
+          && request.resource.data.memberUids.size()
+              == resource.data.memberUids.size() - 1
+          && request.resource.data.memberUids.hasOnly(resource.data.memberUids);
+      }
+
+      // A signed-in, invited user adds exactly themselves to the member
+      // lists, keeps the existing members, and leaves ownership unchanged.
+      function isAcceptingInvite(babyId) {
+        let existing = resource.data;
+        let incoming = request.resource.data;
+        return signedIn()
+          && !(request.auth.uid in existing.memberUids)
+          && (request.auth.uid in incoming.memberUids)
+          && incoming.memberUids.size() == existing.memberUids.size() + 1
+          && existing.memberUids.hasOnly(incoming.memberUids)
+          && incoming.ownerUid == existing.ownerUid
+          && exists(/databases/$(database)/documents/babies/$(babyId)/invites/$(request.auth.token.email));
+      }
+
+      // Invites: readable by members and by the invited email; only the owner
+      // issues or revokes them.
+      match /invites/{email} {
+        // Members see all invites; an invitee sees their own. Matching on the
+        // stored email field (not the doc id) keeps the collection-group
+        // "invites where email == me" query provable.
+        allow read: if isMember(babyId)
+          || (signedIn() && resource.data.email == request.auth.token.email);
+
+        // Owner-only, matching the UI, which offers "Add caregiver" and
+        // revoke to the owner alone. These were member-wide while the UI was
+        // the only thing enforcing it — so any caregiver could have grown the
+        // roster straight through the API, which is the same authority the
+        // update rules deliberately withhold from them.
+        allow create: if isOwnerOfBaby(babyId);
+        // The owner revokes; the invitee deletes their own on accept/decline.
+        allow delete: if isOwnerOfBaby(babyId)
+          || (signedIn() && resource.data.email == request.auth.token.email);
+      }
+
+      // --- Event subcollections (#22) --------------------------------------
+      //
+      // Named one at a time rather than matched by wildcard. The wildcard let
+      // a member create any collection they liked under a baby, and it also
+      // matched `invites` — and because Firestore allows an operation if
+      // *any* rule allows it, a blanket member-write here silently overrode
+      // the narrower invite rules above, whatever they said. Naming the ones
+      // the app actually uses closes both at once.
+      //
+      // The realistic threat is not a malicious co-parent. It is that these
+      // rules are the only thing between a bug and the database: a loop that
+      // writes every frame, a bad migration, a mistyped field. All of it is
+      // billed, and all of it is permanent.
+
+      match /feedings/{docId} {
+        allow read, delete: if isMember(babyId);
+        allow create: if isMember(babyId) && authored() && feedingShape();
+        allow update: if isMember(babyId) && reauthored() && feedingShape();
+
+        function feedingShape() {
+          let d = request.resource.data;
+          return d.type in ['breast', 'bottle', 'solids']
+            && d.startTime is timestamp
+            && count(d.get('durationMinutes', null))
+            && amount(d.get('amountMl', null))
+            && side(d.get('side', null))
+            && text(d.get('notes', null))
+            && d.get('isSnack', false) is bool
+            // What was in the bottle. Optional: absent on every feed logged
+            // before it was asked, and on feeds that are not bottles. The
+            // same names as a fridge bottle's `kind`.
+            && optional(d.get('milk', null), ['expressed', 'formula', 'wholeMilk']);
+        }
+      }
+
+      match /diapers/{docId} {
+        allow read, delete: if isMember(babyId);
+        allow create: if isMember(babyId) && authored() && diaperShape();
+        allow update: if isMember(babyId) && reauthored() && diaperShape();
+
+        function diaperShape() {
+          let d = request.resource.data;
+          return d.type in ['wet', 'dirty', 'both']
+            && d.time is timestamp
+            && optional(d.get('poopSize', null), ['small', 'medium', 'large'])
+            && text(d.get('notes', null));
+        }
+      }
+
+      match /growth/{docId} {
+        allow read, delete: if isMember(babyId);
+        allow create: if isMember(babyId) && authored() && growthShape();
+        allow update: if isMember(babyId) && reauthored() && growthShape();
+
+        function growthShape() {
+          let d = request.resource.data;
+          return d.date is timestamp
+            && amount(d.get('weightKg', null))
+            && amount(d.get('heightCm', null))
+            && amount(d.get('headCm', null));
+        }
+      }
+
+      // Doses of medicine (#37). A record of what was given, by whom: the
+      // name is required and short, the dose optional but never zero or
+      // less, and the unit one of the few the app offers.
+      match /meds/{docId} {
+        allow read, delete: if isMember(babyId);
+        allow create: if isMember(babyId) && authored() && medShape();
+        allow update: if isMember(babyId) && reauthored() && medShape();
+
+        function medShape() {
+          let d = request.resource.data;
+          return d.time is timestamp
+            && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+            && (d.get('dose', null) == null
+                || (d.dose is number && d.dose > 0))
+            && optional(d.get('unit', null),
+                ['ml', 'mg', 'drops', 'tablet', 'puff'])
+            && text(d.get('notes', null))
+            && text(d.get('byName', null))
+            // Hours to wait before the next dose: whole, and at most a week.
+            && (d.get('waitHours', null) == null
+                || (d.waitHours is int && d.waitHours > 0
+                    && d.waitHours <= 168));
+        }
+      }
+
+      // `pumps`, not `pumping`: the collection is named for what is stored,
+      // and getting this wrong would deny every pump the app writes.
+      match /pumps/{docId} {
+        allow read, delete: if isMember(babyId);
+        allow create: if isMember(babyId) && authored() && pumpShape();
+        allow update: if isMember(babyId) && reauthored() && pumpShape();
+
+        function pumpShape() {
+          let d = request.resource.data;
+          return d.time is timestamp
+            && count(d.get('durationMinutes', null))
+            && amount(d.get('amountMl', null))
+            && side(d.get('side', null))
+            && text(d.get('notes', null));
+        }
+      }
+
+      // Expressed milk currently in the fridge. Not a log — a list of what is
+      // there now, which is why it is its own collection rather than a flag
+      // on a pump session.
+      match /bottles/{docId} {
+        allow read, delete: if isMember(babyId);
+        allow create: if isMember(babyId) && authored() && bottleShape();
+        allow update: if isMember(babyId) && reauthored() && bottleShape();
+
+        function bottleShape() {
+          let d = request.resource.data;
+          // Required, unlike every other amount in this file: a bottle with
+          // nothing in it is not a bottle. Splitting enforces the same thing
+          // client-side, so neither half can come out empty.
+          //
+          // `filledAt` covers both kinds — expressed or mixed — because what
+          // the timestamp means is the app's to label, not the shape's.
+          // `kind` is optional so a document written before formula was
+          // supported still passes; the client reads a missing one as
+          // expressed. The same names as a feed's `milk`.
+          return d.filledAt is timestamp
+            && d.amountMl is number
+            && d.amountMl > 0
+            && optional(d.get('kind', null), ['expressed', 'formula', 'wholeMilk'])
+            && count(d.get('position', null))
+            && text(d.get('notes', null))
+            // Where it stands: a lettered slot, or the space past them.
+            // Optional, so a bottle saved before slots existed still passes;
+            // the app gives it one the next time the fridge is opened.
+            && optional(d.get('slot', null), ['a', 'b', 'c', 'other'])
+            // The pump session it came from, when that is known.
+            && pumpRef(d.get('pumpId', null))
+            // The ages a combined bottle holds.
+            && milkParts(d.get('parts', null))
+            // Where it stands, when that is not its age.
+            && moment(d.get('placeAt', null))
+            // A feeding bottle or a storage container. Optional: every
+            // bottle from before containers is a bottle.
+            && optional(d.get('vessel', null), ['bottle', 'container'])
+            // When it was made the one up next, or none.
+            && moment(d.get('queuedAt', null));
+        }
+      }
+
+      // The fridge's history: what was added, fed, removed, split, combined
+      // and put back, each with the bottle as it stood. Written alongside
+      // the change it records, and never edited after.
+      match /fridgeLog/{docId} {
+        allow read, delete: if isMember(babyId);
+        allow create: if isMember(babyId) && authored() && fridgeLogShape();
+
+        function fridgeLogShape() {
+          let d = request.resource.data;
+          return d.action in ['added', 'removed', 'fed', 'split', 'combined',
+                              'restored']
+            && d.at is timestamp
+            && d.bottleId is string
+            && d.bottleId.size() > 0 && d.bottleId.size() <= 64
+            && d.amountMl is number && d.amountMl > 0
+            && optional(d.get('kind', null), ['expressed', 'formula', 'wholeMilk'])
+            && d.filledAt is timestamp
+            && text(d.get('notes', null))
+            && amount(d.get('otherMl', null))
+            && pumpRef(d.get('pumpId', null))
+            && milkParts(d.get('parts', null))
+            && moment(d.get('placeAt', null))
+            && optional(d.get('vessel', null), ['bottle', 'container']);
+        }
+      }
+
+      match /appointments/{docId} {
+        allow read, delete: if isMember(babyId);
+        allow create: if isMember(babyId) && authored() && appointmentShape();
+        allow update: if isMember(babyId) && reauthored() && appointmentShape();
+
+        function appointmentShape() {
+          let d = request.resource.data;
+          return d.at is timestamp
+            && d.kind in ['checkup', 'vaccination', 'specialist', 'dental',
+                          'other']
+            && (d.get('completedAt', null) == null || d.completedAt is timestamp)
+            && text(d.get('title', null))
+            && text(d.get('provider', null))
+            && text(d.get('location', null))
+            && text(d.get('notes', null));
+        }
+      }
+
+      // Ticks on the daily checklist: which item, when, and who.
+      match /checks/{docId} {
+        allow read, delete: if isMember(babyId);
+        allow create: if isMember(babyId) && authored() && checkShape();
+        allow update: if isMember(babyId) && reauthored() && checkShape();
+
+        function checkShape() {
+          let d = request.resource.data;
+          return d.itemId is string
+            && d.itemId.size() > 0 && d.itemId.size() <= 40
+            && d.time is timestamp
+            && text(d.get('label', null))
+            // A timed session's length, in whole minutes, at most four hours.
+            && (d.get('minutes', null) == null
+                || (d.minutes is int && d.minutes > 0 && d.minutes <= 240))
+            && text(d.get('byName', null));
+        }
+      }
+
+      // Time in someone else's care, from drop-off to pick-up. While it
+      // lasts the app logs feeds itself (feedings with an `auto-` id), and
+      // records how far it has got in `autoUntil` so a feed deleted by hand
+      // is not put back.
+      match /stays/{docId} {
+        allow read, delete: if isMember(babyId);
+        allow create: if isMember(babyId) && authored() && stayShape();
+        allow update: if isMember(babyId) && reauthored() && stayShape();
+
+        function stayShape() {
+          let d = request.resource.data;
+          return d.droppedAt is timestamp
+            && moment(d.get('pickedUpAt', null))
+            && d.carer is string && d.carer.size() <= 60
+            && d.get('autoFeed', false) is bool
+            && amount(d.get('amountMl', null))
+            && optional(d.get('milk', null), ['expressed', 'formula', 'wholeMilk'])
+            // Between half an hour and twelve: the gap between automatic
+            // feeds, and a bound on how many one stay can write.
+            && d.intervalMinutes is int
+            && d.intervalMinutes >= 30 && d.intervalMinutes <= 720
+            && moment(d.get('autoUntil', null));
+        }
+      }
+
+      // Sleeps: when the baby fell asleep, and when they woke — `end` null
+      // while they are still asleep, which is how every caregiver's device
+      // shows the same running timer. Waking has to come after falling
+      // asleep; a stop is an update that sets only `end`.
+      match /sleeps/{docId} {
+        allow read, delete: if isMember(babyId);
+        allow create: if isMember(babyId) && authored() && sleepShape();
+        allow update: if isMember(babyId) && reauthored() && sleepShape();
+
+        function sleepShape() {
+          let d = request.resource.data;
+          return d.start is timestamp
+            && (d.get('end', null) == null
+                || (d.end is timestamp && d.end > d.start))
+            && text(d.get('notes', null));
+        }
+      }
+
+      // The diaper stock, taken out of the app: the household stopped keeping
+      // count. Nothing new is written; what is left can still be read and
+      // deleted, which is how the app clears it (BabyData.clearRetired) and
+      // how deleting a baby sweeps it.
+      match /diaperStock/{docId} {
+        allow read, delete: if isMember(babyId);
+      }
+
+      // --- Shared field checks ---------------------------------------------
+      //
+      // Every optional field is written as an explicit null rather than
+      // omitted — that is what `toMap()` produces — so "absent" and "null"
+      // both have to pass. `get` with a null default covers a document
+      // written by an older client that predates the field.
+
+      // Who logged it. Stamped client-side and, until now, never checked, so
+      // a caregiver could record an entry under someone else's name. Nothing
+      // displays it yet, but it is stored as fact and was not one.
+      function authored() {
+        return request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt is timestamp;
+      }
+
+      // An edit may not rewrite who created the entry, and must own up to
+      // who changed it.
+      function reauthored() {
+        return request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.updatedAt is timestamp;
+      }
+
+      // Millilitres, kilograms, centimetres. Negative is not a quantity.
+      function amount(v) {
+        return v == null || (v is number && v >= 0);
+      }
+
+      // Whole minutes.
+      function count(v) {
+        return v == null || (v is int && v >= 0);
+      }
+
+      function side(v) {
+        return optional(v, ['left', 'right', 'both']);
+      }
+
+      function optional(v, allowed) {
+        return v == null || v in allowed;
+      }
+
+      // A pump session's document id, as a bottle points at it.
+      function pumpRef(v) {
+        return v == null || (v is string && v.size() > 0 && v.size() <= 64);
+      }
+
+      // A time, or none.
+      function moment(v) {
+        return v == null || v is timestamp;
+      }
+
+      // The ages in a combined bottle: two to four of them, each a time and
+      // an amount. Rules cannot loop, so each place is checked in turn.
+      function milkParts(v) {
+        return v == null || (v is list && v.size() >= 2 && v.size() <= 4
+          && milkPart(v[0]) && milkPart(v[1])
+          && (v.size() < 3 || milkPart(v[2]))
+          && (v.size() < 4 || milkPart(v[3])));
+      }
+
+      function milkPart(p) {
+        return p is map && p.keys().hasOnly(['at', 'ml'])
+          && p.at is timestamp && p.ml is number && p.ml > 0;
+      }
+
+      // Free text. The app's own fields are a line or two; the cap is there
+      // so a bug cannot quietly write a megabyte per entry.
+      function text(v) {
+        return v == null || (v is string && v.size() <= 1000);
+      }
+    }
+  }
+}

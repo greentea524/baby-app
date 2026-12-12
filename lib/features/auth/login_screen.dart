@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_env.dart';
 import '../../core/app_info.dart';
 import '../../core/auth/auth_providers.dart';
 import '../install/install_guide.dart';
@@ -68,6 +69,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final appleEnabled = ref.watch(appleSignInEnabledProvider);
+    final inviteOnly = ref.watch(inviteOnlyProvider);
     return Scaffold(
       body: Center(
         // Scrolls so the install banner, on a small iPhone at a large text
@@ -97,17 +99,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium,
                   ),
-                  const SizedBox(height: 8),
-                  // Said before sign-in, not after: anyone who has not been
-                  // invited would otherwise hand over a Google account only to
-                  // be turned away, with no idea why.
-                  Text(
-                    'Access is by invitation.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                  if (inviteOnly) ...[
+                    const SizedBox(height: 8),
+                    // Said before sign-in, not after: anyone who has not been
+                    // invited would otherwise hand over a Google account only to
+                    // be turned away, with no idea why.
+                    Text(
+                      'Access is by invitation.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 24),
                   // Before the button: on an iPhone, signing in here and then
                   // adding the app means signing in all over again.

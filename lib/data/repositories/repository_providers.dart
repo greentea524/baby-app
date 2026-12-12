@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_env.dart';
 import '../../core/auth/auth_providers.dart';
 // sharedPreferencesProvider lives with the theme provider (both are prefs-backed).
 import '../../core/theme/theme_mode_provider.dart';
@@ -580,6 +581,7 @@ final currentBabyInvitesProvider = StreamProvider<List<CaregiverInvite>>((ref) {
 /// Loading while it is still being fetched, so the UI can wait rather than
 /// accusing someone of not being invited during a round trip.
 final mayStartHouseholdProvider = FutureProvider<bool>((ref) async {
+  if (!ref.watch(inviteOnlyProvider)) return true;
   final email = ref.watch(authStateProvider).value?.email;
   if (email == null) return false;
   final doc = await ref
