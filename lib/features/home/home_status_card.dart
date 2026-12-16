@@ -133,6 +133,10 @@ class HomeStatusCard extends ConsumerWidget {
     DueState? markFor(Widget row) =>
         tint(row) == null ? null : (row as _StatusRow).alert;
 
+    if (ref.watch(homeStyleProvider) == HomeStyle.tiles) {
+      return _HomeTiles(rows: rows, tint: tint, markFor: markFor, now: now);
+    }
+
     return Card(
       margin: const EdgeInsets.all(16),
       child: Padding(
@@ -1123,7 +1127,9 @@ class DueChip extends StatelessWidget {
                 color: foreground,
                 fontWeight: FontWeight.w600,
               ),
-              maxLines: 2,
+              // Three, for a half-width tile on Home's tiles layout, where
+              // "Next feed / in 1h 29m · / 1:15 AM" takes all three.
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -1949,6 +1955,221 @@ class _LogIcon extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Home as tiles (see [HomeStyle.tiles]): a card for each row, two to a
+/// line where they fit, each with its countdown where it has one.
+///
+/// Drawn from the very rows the list draws, so the readings, the colours
+/// and the log buttons are the same ones; only the layout differs.
+class _HomeTiles extends StatelessWidget {
+  const _HomeTiles({
+    required this.rows,
+    required this.tint,
+    required this.markFor,
+    required this.now,
+  });
+
+  final List<Widget> rows;
+  final Color? Function(Widget) tint;
+  final DueState? Function(Widget) markFor;
+  final DateTime now;
+
+  static const double gap = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tileFor(Widget row) {
+      if (row is! _StatusRow) return row;
+      return AlertRowMark(
+        state: markFor(row),
+        ground: tint(row),
+        child: _StatusTile(row: row, colour: tint(row)),
+      );
+    }
+
+    bool wide(Widget row) => row is! _StatusRow;
+
+    // Two to a line, in the rows' order; a wide one takes a line of its own.
+    // One to a line where two would be too narrow for their text: a small
+    // phone, or a large text size.
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final width = MediaQuery.sizeOf(context).width.clamp(0.0, 600.0) - 32;
+    final twoUp = (width - gap) / 2 >= 150 * scale;
+    final lines = <Widget>[];
+    Widget? waiting;
+    // A tile left on its own keeps its half, so the grid stays a grid.
+    void flush() {
+      if (waiting case final w?) {
+        lines.add(
+          Row(
+            children: [
+              Expanded(child: w),
+              const SizedBox(width: gap),
+              const Spacer(),
+            ],
+          ),
+        );
+      }
+      waiting = null;
+    }
+
+    for (final row in rows) {
+      final tile = tileFor(row);
+      if (!twoUp || wide(row)) {
+        flush();
+        lines.add(tile);
+      } else if (waiting case final first?) {
+        lines.add(
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: first),
+                const SizedBox(width: gap),
+                Expanded(child: tile),
+              ],
+            ),
+          ),
+        );
+        waiting = null;
+      } else {
+        waiting = tile;
+      }
+    }
+    flush();
+
+    return Padding(
+      key: const ValueKey('home-tiles'),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < lines.length; i++) ...[
+            if (i > 0) const SizedBox(height: gap),
+            lines[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One of Home's rows as a card: its icon, the way to log another at the
+/// top right, what it is, the latest reading and when.
+class _StatusTile extends StatelessWidget {
+  const _StatusTile({required this.row, this.colour});
+
+  final _StatusRow row;
+
+  /// Its due colour, or null to sit plain.
+  final Color? colour;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final muted = scheme.onSurfaceVariant;
+    final log = row._onLogPressed;
+    final at = row.when;
+    final chips = row.chips;
+
+    final top = Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(row.icon, color: scheme.onPrimaryContainer, size: 22),
+        ),
+        const SizedBox(width: 8),
+        // The row's own way in (the fridge's Open, a running timer) where
+        // it has one, else the plus to log another. Scaled down rather than
+        // squeezed when the text is large.
+        if (row.badge case final b?)
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(fit: BoxFit.scaleDown, child: b),
+            ),
+          )
+        else ...[
+          const Spacer(),
+          if (log != null)
+            IconButton(
+              tooltip: row.logLabel ?? 'Log',
+              onPressed: log,
+              icon: const Icon(Icons.add),
+            ),
+        ],
+      ],
+    );
+
+    return Card(
+      margin: EdgeInsets.zero,
+      color: colour,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: InkWell(
+        onTap: log,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 8, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              top,
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      row.label,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      row.headline,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: row.empty ? muted : null,
+                      ),
+                    ),
+                    if (at != null)
+                      Text(
+                        '${FeedingFormat.shortAgo(at, now: row.now)}'
+                        ' · ${FeedingFormat.clockStamp(context, at, now: row.now)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                    // The fridge's bottles, under its reading rather than
+                    // beside it, where a half-width card has room.
+                    if (row.picture case final p?) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(fit: BoxFit.scaleDown, child: p),
+                      ),
+                    ],
+                    if (row.tally case final t?) ...[
+                      const SizedBox(height: 4),
+                      t,
+                    ],
+                    for (final c in chips) ...[const SizedBox(height: 6), c],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

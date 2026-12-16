@@ -287,6 +287,10 @@ void main() {
         await tester.scrollUntilVisible(tile, 300);
         expect(find.text('Install on another device'), findsOneWidget);
 
+        // Wholly on screen before the tap: scrolling stops as soon as any of
+        // it shows, which can leave its middle below the fold.
+        await tester.ensureVisible(tile);
+        await tester.pumpAndSettle();
         await tester.tap(tile);
         await tester.pumpAndSettle();
         expect(

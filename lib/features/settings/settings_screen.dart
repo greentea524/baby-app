@@ -83,6 +83,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const _AccentPicker(),
+          const _HomeStylePicker(),
           const _SectionHeader('Home & logging'),
           const _UnitsPicker(),
           const _BottleShortcutToggle(),
@@ -403,6 +404,37 @@ class _AccentPicker extends ConsumerWidget {
 
 /// Units for weights, lengths, and volumes (KAN-182). Storage stays metric;
 /// this only changes what is displayed and what the entry fields expect.
+/// List or tiles on Home — see [HomeStyle].
+class _HomeStylePicker extends ConsumerWidget {
+  const _HomeStylePicker();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(homeStyleProvider);
+    return ListTile(
+      key: const ValueKey('home-style'),
+      leading: const Icon(Icons.dashboard_outlined),
+      title: const Text('Home layout'),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(selected.description),
+          const SizedBox(height: 8),
+          SegmentedButton<HomeStyle>(
+            segments: [
+              for (final s in HomeStyle.values)
+                ButtonSegment(value: s, label: Text(s.label)),
+            ],
+            selected: {selected},
+            onSelectionChanged: (s) =>
+                ref.read(homeStyleProvider.notifier).set(s.first),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _UnitsPicker extends ConsumerWidget {
   const _UnitsPicker();
 

@@ -199,6 +199,47 @@ class ShowFridgeNotifier extends Notifier<bool> {
   }
 }
 
+const _homeStyleKey = 'home_style';
+
+/// How Home lays out its feed, diaper, pump, fridge and sleep readings.
+///
+/// The same readings either way, from the same rows: only the drawing
+/// differs, so the two cannot drift apart.
+enum HomeStyle {
+  /// One card, a row each: the original Home.
+  list('List', 'One card, a row for each'),
+
+  /// A card for each, two to a line.
+  tiles('Tiles', 'A card for each, two to a line');
+
+  const HomeStyle(this.label, this.description);
+
+  final String label;
+  final String description;
+}
+
+/// Per device, like the display mode: a phone and a nursery iPad can want
+/// different Homes.
+final homeStyleProvider = NotifierProvider<HomeStyleNotifier, HomeStyle>(
+  HomeStyleNotifier.new,
+);
+
+class HomeStyleNotifier extends Notifier<HomeStyle> {
+  @override
+  HomeStyle build() =>
+      HomeStyle.values.asNameMap()[ref
+          .read(sharedPreferencesProvider)
+          .getString(_homeStyleKey)] ??
+      HomeStyle.list;
+
+  Future<void> set(HomeStyle style) async {
+    state = style;
+    await ref
+        .read(sharedPreferencesProvider)
+        .setString(_homeStyleKey, style.name);
+  }
+}
+
 const _displayModeKey = 'display_mode';
 
 /// Whether the app is being held or propped up (#29).

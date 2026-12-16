@@ -164,6 +164,64 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  group('the tiles layout', () {
+    testWidgets('is not the default: the list is', (tester) async {
+      await pumpHome(tester);
+      expect(find.byKey(const ValueKey('home-tiles')), findsNothing);
+    });
+
+    testWidgets('puts the next feed in the feed card, two cards a line', (
+      tester,
+    ) async {
+      await pumpHome(tester, prefs: {'home_style': 'tiles'});
+      expect(find.byKey(const ValueKey('home-tiles')), findsOneWidget);
+      expect(find.textContaining('Next feed'), findsOneWidget);
+      final tiles = find.byKey(const ValueKey('home-tiles'));
+      Rect title(String name) => tester.getRect(
+        find
+            .descendant(
+              of: tiles,
+              matching: find.byWidgetPredicate(
+                (w) => w is Text && (w.data ?? '').startsWith(name),
+              ),
+            )
+            .first,
+      );
+      // Feed and solids side by side, then diaper and pump.
+      expect(title('Feed').top, title('Solids').top);
+      expect(title('Solids').left, greaterThan(title('Feed').right));
+      expect(title('Diaper').top, title('Pump').top);
+      expect(title('Diaper').top, greaterThan(title('Feed').bottom));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('keeps a card for each row, with its log button', (
+      tester,
+    ) async {
+      await pumpHome(tester, prefs: {'home_style': 'tiles'});
+      for (final label in ['Log diaper', 'Log pump']) {
+        expect(find.byTooltip(label), findsOneWidget, reason: label);
+      }
+    });
+
+    testWidgets('the diaper card opens the diaper log', (tester) async {
+      await pumpHome(tester, prefs: {'home_style': 'tiles'});
+      await tester.tap(find.byTooltip('Log diaper'));
+      await tester.pumpAndSettle();
+      expect(find.text('Log a diaper change'), findsOneWidget);
+    });
+
+    testWidgets('fits a small phone at 200% text', (tester) async {
+      await pumpHome(
+        tester,
+        prefs: {'home_style': 'tiles'},
+        textScale: 2.0,
+        size: const Size(320, 640),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('does not overflow a small screen at 200% text', (tester) async {
     // The failure this guards: a RenderFlex overflow, because the block above
     // the list grew past the viewport and nothing could scroll.
