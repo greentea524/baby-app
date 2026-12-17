@@ -2159,7 +2159,10 @@ class _StatusTile extends StatelessWidget {
                         child: FittedBox(fit: BoxFit.scaleDown, child: p),
                       ),
                     ],
-                    if (row.tally case final t?) ...[
+                    // The diaper's counts, but not the feed's or the pump's
+                    // "Today:" total: on a card that size it crowded out
+                    // the countdown, and the list and Insights still say it.
+                    if (row.tally case final t? when t is! TodayTotal) ...[
                       const SizedBox(height: 4),
                       t,
                     ],

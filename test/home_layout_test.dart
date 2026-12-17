@@ -195,6 +195,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('leaves the Today totals to the list', (tester) async {
+      await pumpHome(tester, prefs: {'home_style': 'tiles'});
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home-tiles')),
+          matching: find.byType(TodayTotal),
+        ),
+        findsNothing,
+      );
+    });
+
     testWidgets('keeps a card for each row, with its log button', (
       tester,
     ) async {
