@@ -187,6 +187,177 @@ void main() {
     await open(tester, size: _tablet, prefs: {'display_mode': 'nursery'});
     await _save(tester, 'nursery');
   });
+
+  // The picture a link to the site shows when it is shared: in messages, on
+  // social sites, in search results. 1200 x 630 is the size they all crop
+  // to. Last, so it shows the Home screenshot just taken.
+  testWidgets('social card', (tester) async {
+    late ui.Image home;
+    late ui.Image icon;
+    await tester.runAsync(() async {
+      Future<ui.Image> decode(String path) async {
+        final codec = await ui.instantiateImageCodec(
+          File(path).readAsBytesSync(),
+        );
+        return (await codec.getNextFrame()).image;
+      }
+
+      home = await decode('$_out/home.png');
+      icon = await decode('web/icons/Icon-512.png');
+    });
+    tester.view.physicalSize = const Size(1200, 630);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        home: RepaintBoundary(
+          key: const ValueKey('shot'),
+          // Material for its text style: outside one, text is drawn in the
+          // debug style, underlined in yellow.
+          child: Material(
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(fontFamily: 'Roboto'),
+              child: _SocialCard(home: home, icon: icon),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await _save(tester, 'social-card', scale: 1);
+  });
+}
+
+/// The share picture: what the app is, in a line, beside its Home screen.
+/// Colours from web/website.html, so the card and the page match.
+class _SocialCard extends StatelessWidget {
+  const _SocialCard({required this.home, required this.icon});
+
+  final ui.Image home;
+  final ui.Image icon;
+
+  static const _accent = Color(0xFF4F6FAE);
+  static const _deep = Color(0xFF3D5C96);
+
+  @override
+  Widget build(BuildContext context) {
+    const white = Colors.white;
+    Widget pill(String text) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+      decoration: BoxDecoration(
+        color: white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(40),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: white,
+          fontSize: 22,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_accent, _deep],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(72, 0, 64, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: SizedBox(
+                          width: 72,
+                          height: 72,
+                          child: RawImage(image: icon, fit: BoxFit.cover),
+                        ),
+                      ),
+                      const SizedBox(width: 20),
+                      const Text(
+                        'Baby App',
+                        style: TextStyle(
+                          color: white,
+                          fontSize: 40,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 36),
+                  const Text(
+                    'One shared log for\nevery caregiver',
+                    style: TextStyle(
+                      color: white,
+                      fontSize: 58,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Feeds, diapers, sleep, pumping and growth,\n'
+                    'on every phone in the house.',
+                    style: TextStyle(
+                      color: white.withValues(alpha: 0.88),
+                      fontSize: 26,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      pill('No ads'),
+                      pill('Works offline'),
+                      pill('Every caregiver'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 48),
+            // The top of Home, in a phone's rounded frame, running off the
+            // bottom of the card.
+            Transform.translate(
+              offset: const Offset(0, 70),
+              child: Container(
+                width: 340,
+                height: 630,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1B1D23),
+                  borderRadius: BorderRadius.circular(48),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(38),
+                  child: RawImage(
+                    image: home,
+                    fit: BoxFit.fitWidth,
+                    alignment: Alignment.topCenter,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _App extends ConsumerWidget {
@@ -227,7 +398,11 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 /// Writes what is on screen to web/screenshots/[name].png.
-Future<void> _save(WidgetTester tester, String name) async {
+Future<void> _save(
+  WidgetTester tester,
+  String name, {
+  double scale = _scale,
+}) async {
   // Tests draw elevation as a flat outline so goldens do not depend on the
   // shadow code. A screenshot wants the real thing, so repaint everything,
   // repaint boundaries included, with shadows on.
@@ -244,7 +419,7 @@ Future<void> _save(WidgetTester tester, String name) async {
       find.byKey(const ValueKey('shot')),
     );
     await tester.runAsync(() async {
-      final image = await boundary.toImage(pixelRatio: _scale);
+      final image = await boundary.toImage(pixelRatio: scale);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       File('$_out/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
       image.dispose();

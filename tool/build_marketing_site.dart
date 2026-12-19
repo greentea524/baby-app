@@ -30,6 +30,8 @@ String renderMarketingHtml(
         '$_privateOrigin/icons/Icon-512.png',
         '$cleanSite/icons/Icon-512.png',
       )
+      // The share picture and screenshots are the marketing site's files.
+      .replaceAll('$_privateOrigin/screenshots/', '$cleanSite/screenshots/')
       .replaceAll(
         '$_privateOrigin/privacy.html#delete-account',
         '/privacy.html#delete-account',
@@ -56,10 +58,56 @@ String renderMarketingHtml(
     );
   }
 
+  // Search engines: index this copy, at its own address. The template keeps
+  // the private copy (served beside the family app) out of search results,
+  // so the two do not compete as duplicates.
+  final noindex = RegExp(
+    r'<!-- seo:private-noindex -->.*?<!-- /seo:private-noindex -->\n?',
+  );
+  if (!noindex.hasMatch(html)) {
+    throw StateError('Expected the seo:private-noindex marker in website.html');
+  }
+  html = html.replaceFirst(noindex, '');
+  const canonical = '<!-- seo:canonical -->';
+  if (!html.contains(canonical)) {
+    throw StateError('Expected the seo:canonical marker in website.html');
+  }
+  html = html.replaceFirst(
+    canonical,
+    '<link rel="canonical" href="$cleanSite/">\n'
+    '<meta property="og:url" content="$cleanSite/">',
+  );
+
   if (html.contains(_privateOrigin)) {
     throw StateError('Private origin $_privateOrigin still present in output.');
   }
   return html;
+}
+
+/// `robots.txt` for the marketing site at [siteUrl]: everything may be
+/// crawled, and the sitemap is here.
+String robotsTxt(String siteUrl) {
+  final site = siteUrl.replaceFirst(RegExp(r'/+$'), '');
+  return 'User-agent: *\nAllow: /\n\nSitemap: $site/sitemap.xml\n';
+}
+
+/// `sitemap.xml` for the marketing site at [siteUrl]: its three pages,
+/// stamped with [built] as their last change.
+String sitemapXml(String siteUrl, DateTime built) {
+  final site = siteUrl.replaceFirst(RegExp(r'/+$'), '');
+  final day = built.toUtc().toIso8601String().substring(0, 10);
+  String url(String path, String priority) =>
+      '  <url>\n'
+      '    <loc>$site$path</loc>\n'
+      '    <lastmod>$day</lastmod>\n'
+      '    <priority>$priority</priority>\n'
+      '  </url>\n';
+  return '<?xml version="1.0" encoding="UTF-8"?>\n'
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+      '${url('/', '1.0')}'
+      '${url('/privacy.html', '0.3')}'
+      '${url('/terms.html', '0.3')}'
+      '</urlset>\n';
 }
 
 void _copyDir(Directory src, Directory dst) {
@@ -114,6 +162,10 @@ void main(List<String> args) {
     publicRelease: publicRelease,
   );
   File('${outDir.path}/index.html').writeAsStringSync(rendered);
+  File('${outDir.path}/robots.txt').writeAsStringSync(robotsTxt(siteUrl));
+  File(
+    '${outDir.path}/sitemap.xml',
+  ).writeAsStringSync(sitemapXml(siteUrl, DateTime.now()));
 
   for (final name in ['privacy.html', 'terms.html', 'favicon.png']) {
     final src = File('${webDir.path}/$name');

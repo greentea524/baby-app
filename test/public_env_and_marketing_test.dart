@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -93,9 +94,10 @@ void main() {
       );
 
       expect(rendered, isNot(contains('baby-6f5b0')));
+      // Assets served by the marketing site itself (see the SEO test).
       expect(
         rendered,
-        contains('content="https://a-baby-app.web.app/icons/Icon-512.png"'),
+        contains('https://a-baby-app.web.app/screenshots/social-card.png'),
       );
       expect(rendered, contains('href="https://a-babyapp.web.app"'));
       expect(rendered, contains('href="/privacy.html"'));
@@ -114,6 +116,69 @@ void main() {
       expect(rendered, contains('iPhone &amp; iPad'));
       expect(rendered, contains('Android'));
       expect(rendered, contains('Mac, Windows &amp; Chromebook'));
+    });
+
+    test('is ready for search engines and link previews', () {
+      final raw = File('web/website.html').readAsStringSync();
+      final rendered = renderMarketingHtml(
+        raw,
+        siteUrl: 'https://a-baby-app.web.app/',
+        appUrl: 'https://a-babyapp.web.app',
+      );
+      // Indexed at its own address, not the private copy's.
+      expect(rendered, isNot(contains('noindex')));
+      expect(raw, contains('<meta name="robots" content="noindex">'));
+      expect(
+        rendered,
+        contains('<link rel="canonical" href="https://a-baby-app.web.app/">'),
+      );
+      expect(
+        rendered,
+        contains(
+          '<meta property="og:url" content="https://a-baby-app.web.app/">',
+        ),
+      );
+      // A real share picture, at 1200 x 630, served by the marketing site.
+      expect(
+        rendered,
+        contains(
+          'content="https://a-baby-app.web.app/screenshots/social-card.png"',
+        ),
+      );
+      expect(File('web/screenshots/social-card.png').existsSync(), isTrue);
+      expect(
+        rendered,
+        contains('name="twitter:card" content="summary_large_image"'),
+      );
+      // Structured data that parses, pointing at the app.
+      final ld = RegExp(
+        r'<script type="application/ld\+json">(.*?)</script>',
+        dotAll: true,
+      ).firstMatch(rendered)!;
+      final data = jsonDecode(ld.group(1)!) as Map<String, dynamic>;
+      expect(data['@type'], 'SoftwareApplication');
+      expect(data['url'], 'https://a-babyapp.web.app');
+      expect(
+        data['image'],
+        'https://a-baby-app.web.app/screenshots/social-card.png',
+      );
+    });
+
+    test('writes robots.txt and a sitemap of its pages', () {
+      expect(
+        robotsTxt('https://a-baby-app.web.app/'),
+        'User-agent: *\nAllow: /\n\n'
+        'Sitemap: https://a-baby-app.web.app/sitemap.xml\n',
+      );
+      final xml = sitemapXml(
+        'https://a-baby-app.web.app',
+        DateTime.utc(2026, 12, 19),
+      );
+      for (final page in ['/', '/privacy.html', '/terms.html']) {
+        expect(xml, contains('<loc>https://a-baby-app.web.app$page</loc>'));
+      }
+      expect(xml, contains('<lastmod>2026-12-19</lastmod>'));
+      expect(xml, startsWith('<?xml version="1.0" encoding="UTF-8"?>'));
     });
   });
 }
