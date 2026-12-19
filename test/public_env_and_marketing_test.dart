@@ -125,6 +125,14 @@ void main() {
         siteUrl: 'https://a-baby-app.web.app/',
         appUrl: 'https://a-babyapp.web.app',
       );
+      // Google Search Console's ownership check for the public site.
+      expect(
+        rendered,
+        contains(
+          '<meta name="google-site-verification" '
+          'content="t6H90srLrJEAjroHCRjpMVRhdjLfpI6czv5_eFXgZMM">',
+        ),
+      );
       // Indexed at its own address, not the private copy's.
       expect(rendered, isNot(contains('noindex')));
       expect(raw, contains('<meta name="robots" content="noindex">'));
