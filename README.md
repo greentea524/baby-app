@@ -53,6 +53,11 @@ babies/{babyId}/sleeps/{id}      sleeps; `end` null while still asleep
 babies/{babyId}/invites/{email}
 ```
 
+The fridge's two bottle sizes (Settings → Bottle sizes, 120 and 240 ml by
+default) are not stored here: they are kept on each device, in its
+preferences (`bottle_small_ml`, `bottle_large_ml`). A bottle holding more
+than the small size is drawn as a large one.
+
 ## One-time setup — connect Firebase (required)
 
 The app **will not start** until Firebase is configured (`firebase_options.dart`
