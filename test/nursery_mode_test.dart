@@ -820,9 +820,9 @@ void main() {
   });
 
   group('getting into it', () {
-    testWidgets('from Home, beside the full-timeline link', (tester) async {
-      // Not Settings: this is the control you reach for as the device is
-      // being put down, and both buttons change what the screen is for.
+    testWidgets('from Home, in the ⋮ menu beside Timeline', (tester) async {
+      // Not inside Settings: one tap on the menu as the device is being put
+      // down.
       SharedPreferences.setMockInitialValues({});
       final stored = await SharedPreferences.getInstance();
       tester.view.physicalSize = const Size(390, 844);
@@ -849,19 +849,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byTooltip('Full timeline'), findsOneWidget);
       expect(container.read(displayModeProvider), DisplayMode.normal);
 
-      await tester.tap(find.byTooltip('Nursery mode'));
+      await tester.tap(find.byKey(const ValueKey('home-more-menu')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-menu-timeline')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('home-menu-nursery')));
       await tester.pumpAndSettle();
 
       expect(container.read(displayModeProvider), DisplayMode.nursery);
     });
 
-    testWidgets('without making the pinned header any taller', (tester) async {
-      // The header is pinned, and a pinned header must be told its height in
-      // advance. An IconButton is 48 high at every text size, which is what
-      // headerHeight already assumes — so a second one changes nothing.
+    testWidgets('and at a large text size', (tester) async {
+      // The menu opens and offers it at 200% text too.
       SharedPreferences.setMockInitialValues({});
       final stored = await SharedPreferences.getInstance();
       tester.view.physicalSize = const Size(390, 844);
@@ -889,16 +889,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // At this text size the status card fills the first screen, so the
-      // header is a scroll away.
-      await tester.scrollUntilVisible(
-        find.byTooltip('Nursery mode'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-
+      await tester.tap(find.byKey(const ValueKey('home-more-menu')));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byTooltip('Nursery mode'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-menu-nursery')), findsOneWidget);
     });
   });
 

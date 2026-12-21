@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:baby_app/core/auth/auth_providers.dart';
@@ -110,6 +111,7 @@ void main() {
     bool withData = true,
     List<FeedingEvent>? feedings,
     List<DiaperEvent>? diapers,
+    bool withRouter = false,
   }) async {
     SharedPreferences.setMockInitialValues({
       // Reminders on, so the next-feed chip is drawn. That is the tallest
@@ -142,19 +144,36 @@ void main() {
             (ref) => Stream.value(withData ? pumps : const []),
           ),
         ],
-        child: MaterialApp(
-          home: Builder(
-            // copyWith, not a fresh MediaQueryData: building one from scratch
-            // throws away `size`, and anything that lays out from the screen
-            // width then sees zero.
-            builder: (context) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: TextScaler.linear(textScale)),
-              child: const HomeScreen(),
+        child: () {
+          // copyWith, not a fresh MediaQueryData: building one from scratch
+          // throws away `size`, and anything that lays out from the screen
+          // width then sees zero.
+          Widget home(BuildContext context) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: const HomeScreen(),
+          );
+          if (!withRouter) return MaterialApp(home: Builder(builder: home));
+          // Somewhere for Home's menu to go: a page standing in for each.
+          return MaterialApp.router(
+            routerConfig: GoRouter(
+              routes: [
+                GoRoute(path: '/', builder: (context, _) => home(context)),
+                GoRoute(
+                  path: '/timeline',
+                  builder: (_, _) =>
+                      const Scaffold(body: Text('timeline page')),
+                ),
+                GoRoute(
+                  path: '/settings',
+                  builder: (_, _) =>
+                      const Scaffold(body: Text('settings page')),
+                ),
+              ],
             ),
-          ),
-        ),
+          );
+        }(),
       ),
     );
     // Settle rather than pump a fixed number of times. Home subscribes to
@@ -481,7 +500,7 @@ void main() {
     });
   });
 
-  group('the full-timeline link', () {
+  group('the menu\'s Timeline', () {
     testWidgets('opens on today, not wherever the day was left', (
       tester,
     ) async {
@@ -491,17 +510,18 @@ void main() {
       //
       // On a tall screen, so the link is on it at every hour: see the note
       // on `tall` below.
-      await pumpHome(tester, size: const Size(390, 1600));
+      await pumpHome(tester, size: const Size(390, 1600), withRouter: true);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(HomeScreen)),
       );
       container.read(selectedDayProvider.notifier).setDay(DateTime(2026, 7, 4));
 
-      await tester.tap(find.byTooltip('Full timeline'));
-      await tester.pump();
-      // The layout harness has no GoRouter, so the push itself throws. The
-      // day is set first, which is the half Home owns.
-      tester.takeException();
+      await tester.tap(find.byKey(const ValueKey('home-more-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-menu-timeline')));
+      // The menu acts once it has closed.
+      await tester.pumpAndSettle();
+      expect(find.text('timeline page'), findsOneWidget);
 
       final day = container.read(selectedDayProvider);
       final now = DateTime.now();
@@ -824,11 +844,36 @@ void main() {
     });
   });
 
-  group('the links beside Recent / Today', () {
-    testWidgets('and still fit the pinned header at 200% text', (tester) async {
+  group('the ⋮ menu', () {
+    testWidgets('holds Timeline, Nursery mode and Settings', (tester) async {
+      await pumpHome(tester);
+      // Off the bar and the list header, now they are in the menu.
+      expect(find.byTooltip('Settings'), findsNothing);
+      expect(find.byTooltip('Full timeline'), findsNothing);
+      expect(find.byTooltip('Nursery mode'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('home-more-menu')));
+      await tester.pumpAndSettle();
+      for (final key in [
+        'home-menu-timeline',
+        'home-menu-nursery',
+        'open-settings',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+      }
+    });
+
+    testWidgets('and its Settings opens Settings', (tester) async {
+      await pumpHome(tester, withRouter: true);
+      await tester.tap(find.byKey(const ValueKey('home-more-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('open-settings')));
+      await tester.pumpAndSettle();
+      expect(find.text('settings page'), findsOneWidget);
+    });
+
+    testWidgets('and the list header still fits at 200% text', (tester) async {
       await pumpHome(tester, size: const Size(390, 4000), textScale: 2.0);
       expect(tester.takeException(), isNull);
-      expect(find.text('Nursery'), findsOneWidget);
     });
   });
 }

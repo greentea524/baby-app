@@ -35,7 +35,21 @@ import '../away/drop_off.dart';
 import 'recent_activity_list.dart';
 import 'today_summary.dart';
 
-enum _HomeMenuAction { logMedicine }
+enum _HomeMenuAction { logMedicine, timeline, nursery, settings }
+
+/// A line of Home's ⋮ menu: an icon and what it does.
+PopupMenuItem<_HomeMenuAction> _menuItem(
+  _HomeMenuAction value,
+  IconData icon,
+  String label, {
+  required String key,
+}) => PopupMenuItem(
+  key: ValueKey(key),
+  value: value,
+  child: Row(
+    children: [Icon(icon, size: 20), const SizedBox(width: 12), Text(label)],
+  ),
+);
 
 /// The bar's icon buttons, 44 wide: see the actions on [HomeScreen]'s bar.
 final _barButton = IconButton.styleFrom(
@@ -216,40 +230,65 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               onPressed: () => showDropOffSheet(context),
             ),
           if (baby != null) NextAppointmentButton(now: now, style: _barButton),
-          IconButton(
-            key: const ValueKey('open-settings'),
+          // Everything reached now and then, under one button: the full
+          // timeline, nursery mode, Settings, and logging medicine while the
+          // medicine button is not in the corner. Each had a button of its
+          // own, on the bar or beside the list, for something not used on
+          // every visit.
+          PopupMenuButton<_HomeMenuAction>(
+            key: const ValueKey('home-more-menu'),
+            tooltip: 'More',
             style: _barButton,
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: 'Settings',
-            onPressed: () => context.push(AppRoutes.settings),
-          ),
-          // Its one item, Log medicine, is the medicine button's own while
-          // that button is in the corner: the menu steps aside then, and
-          // leaves its width to the name.
-          if (baby != null && !medicine)
-            PopupMenuButton<_HomeMenuAction>(
-              key: const ValueKey('home-more-menu'),
-              tooltip: 'More',
-              style: _barButton,
-              onSelected: (action) {
-                switch (action) {
-                  case _HomeMenuAction.logMedicine:
-                    showMedicationQuickLog(context);
-                }
-              },
-              itemBuilder: (_) => [
-                const PopupMenuItem(
-                  value: _HomeMenuAction.logMedicine,
-                  child: Row(
-                    children: [
-                      Icon(MedicationFormat.icon, size: 20),
-                      SizedBox(width: 12),
-                      Text('Log medicine'),
-                    ],
-                  ),
+            onSelected: (action) {
+              switch (action) {
+                case _HomeMenuAction.logMedicine:
+                  showMedicationQuickLog(context);
+                case _HomeMenuAction.timeline:
+                  // Today, not wherever the day was left: selectedDayProvider
+                  // is global and sticky, and Insights can push it to a day
+                  // weeks back (#32).
+                  ref.read(selectedDayProvider.notifier).setDay(DateTime.now());
+                  context.push(AppRoutes.timeline);
+                case _HomeMenuAction.nursery:
+                  ref
+                      .read(displayModeProvider.notifier)
+                      .setMode(DisplayMode.nursery);
+                case _HomeMenuAction.settings:
+                  context.push(AppRoutes.settings);
+              }
+            },
+            itemBuilder: (_) => [
+              if (baby != null) ...[
+                _menuItem(
+                  _HomeMenuAction.timeline,
+                  Icons.timeline,
+                  'Timeline',
+                  key: 'home-menu-timeline',
                 ),
+                _menuItem(
+                  _HomeMenuAction.nursery,
+                  Icons.crib_outlined,
+                  'Nursery mode',
+                  key: 'home-menu-nursery',
+                ),
+                // Its own button's while that is in the corner.
+                if (!medicine)
+                  _menuItem(
+                    _HomeMenuAction.logMedicine,
+                    MedicationFormat.icon,
+                    'Log medicine',
+                    key: 'home-menu-medicine',
+                  ),
+                const PopupMenuDivider(),
               ],
-            ),
+              _menuItem(
+                _HomeMenuAction.settings,
+                Icons.settings_outlined,
+                'Settings',
+                key: 'open-settings',
+              ),
+            ],
+          ),
         ],
       ),
       body: babiesAsync.when(
@@ -378,35 +417,6 @@ class _RecentHeader extends ConsumerWidget {
           // something reached for now and then. Only for the list; the
           // day charts have nothing to filter by kind.
           if (scope == HomeActivityScope.recent) const _FilterLink(),
-          _HeaderLink(
-            // Today, not wherever the day was left. selectedDayProvider is
-            // global and sticky, and Insights can now push it to a day weeks
-            // back (#32); inheriting that here would open Home's drill-down
-            // on a date nobody picked on this screen.
-            onPressed: () {
-              ref.read(selectedDayProvider.notifier).setDay(DateTime.now());
-              context.push(AppRoutes.timeline);
-            },
-            icon: Icons.timeline,
-            label: 'Timeline',
-            tooltip: 'Full timeline',
-          ),
-          // Beside the timeline link rather than buried in Settings. Both are
-          // ways of changing what the screen is for, and this is the one you
-          // reach for when the device is being put down rather than held.
-          //
-          // An icon, like its neighbour, and for the same reason: this header
-          // is pinned, and a pinned header has to be told its height before it
-          // lays anything out. An IconButton is 48 high at every text size,
-          // which is what [headerHeight] already assumes.
-          _HeaderLink(
-            onPressed: () => ref
-                .read(displayModeProvider.notifier)
-                .setMode(DisplayMode.nursery),
-            icon: Icons.crib_outlined,
-            label: 'Nursery',
-            tooltip: 'Nursery mode',
-          ),
         ],
       ),
     );

@@ -83,8 +83,11 @@ void main() {
       tester.getRect(find.byType(BabySwitcher)).width,
       greaterThan(AppBarRoom.nameFloor),
     );
-    // The ⋮ menu's one item is this button's, so the menu steps aside.
-    expect(find.byKey(const ValueKey('home-more-menu')), findsNothing);
+    // The ⋮ menu's Log medicine is this button's, so it leaves the menu.
+    await tester.tap(find.byKey(const ValueKey('home-more-menu')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-menu-medicine')), findsNothing);
+    expect(find.text('Settings'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

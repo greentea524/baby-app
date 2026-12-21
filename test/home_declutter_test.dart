@@ -208,11 +208,11 @@ void main() {
       expect(tester.widget<AppBar>(find.byType(AppBar)).bottom, isNull);
       final icon = find.byKey(const ValueKey('next-appointment'));
       expect(icon, findsOneWidget);
-      // Before the gear.
+      // Before the ⋮ menu.
       expect(
         tester.getCenter(icon).dx,
         lessThan(
-          tester.getCenter(find.byKey(const ValueKey('open-settings'))).dx,
+          tester.getCenter(find.byKey(const ValueKey('home-more-menu'))).dx,
         ),
       );
       expect(find.textContaining('6 month'), findsNothing);
