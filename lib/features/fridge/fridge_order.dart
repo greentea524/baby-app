@@ -249,13 +249,18 @@ double? defaultSplitMl(double totalMl) {
 }
 
 /// How much of [poured] to pour into [kept] unless told otherwise: enough
-/// to fill [kept] to a full bottle, or all of [poured] if that is less.
+/// to fill [kept] to a full bottle of its size, or all of [poured] if that
+/// is less.
 ///
 /// Topping a bottle up is what a partial pour is for, so the slider starts
 /// there rather than at everything, which would overfill it. Rounded down
 /// to a [pourStops] stop, so it never overfills by the rounding.
-double defaultPourMl(FridgeBottle kept, FridgeBottle poured) {
-  final room = bottleCapacityMl - kept.amountMl;
+double defaultPourMl(
+  FridgeBottle kept,
+  FridgeBottle poured, [
+  BottleSizes sizes = defaultBottleSizes,
+]) {
+  final room = bottleCapacity(kept.amountMl, sizes) - kept.amountMl;
   if (room <= 0 || room >= poured.amountMl) return poured.amountMl;
   final stops = pourStops(poured.amountMl);
   return stops.lastWhere((ml) => ml <= room, orElse: () => stops.first);
@@ -281,21 +286,37 @@ Map<MilkKind, double> totalByKind(List<FridgeBottle> bottles) {
   return totals;
 }
 
-/// How much one bottle holds, full to the top mark.
+/// The household's two bottle sizes, in millilitres: the small one a
+/// newborn starts on and the large one they move up to.
 ///
-/// One number, here, because it is one fact about the household's bottles
-/// rather than about any bottle in particular. When the baby moves up to the
-/// next size of bottle, this is the line that changes.
-const double bottleCapacityMl = 120;
+/// Two, because that is what most households have: a 120 or 150 ml bottle
+/// and a 240 to 260 ml one, often of the same make (Dr. Brown's 4 and 8 oz,
+/// Avent 125 and 260 ml). Set in Settings — see `bottleSizesProvider`.
+typedef BottleSizes = ({double smallMl, double largeMl});
 
-/// How full [amountMl] leaves a bottle, from 0 to 1.
+/// Dr. Brown's 4 oz and 8 oz, near enough every make's two sizes.
+const BottleSizes defaultBottleSizes = (smallMl: 120, largeMl: 240);
+
+/// Whether a bottle holding [amountMl] is one of the large ones: whatever
+/// will not fit in a small one.
+bool isLargeBottle(double amountMl, [BottleSizes sizes = defaultBottleSizes]) =>
+    sizes.largeMl > sizes.smallMl && amountMl > sizes.smallMl + 0.5;
+
+/// How much the bottle holding [amountMl] holds, full to its top mark: the
+/// small size, or the large one for more than a small bottle takes.
+double bottleCapacity(
+  double amountMl, [
+  BottleSizes sizes = defaultBottleSizes,
+]) => isLargeBottle(amountMl, sizes) ? sizes.largeMl : sizes.smallMl;
+
+/// How full [amountMl] leaves its bottle, from 0 to 1.
 ///
-/// Clamped at full rather than drawn spilling over. A reading over capacity
-/// is a bottle bigger than this one, not an overflowing one, and the amount
-/// written beside the drawing is exact either way — the drawing is for the
-/// glance, the number is for the record.
-double fullness(double amountMl) =>
-    (amountMl / bottleCapacityMl).clamp(0.0, 1.0);
+/// Clamped at full rather than drawn spilling over. A reading over even the
+/// large size is a bigger bottle than either, not an overflowing one, and
+/// the amount written beside the drawing is exact either way — the drawing
+/// is for the glance, the number is for the record.
+double fullness(double amountMl, [BottleSizes sizes = defaultBottleSizes]) =>
+    (amountMl / bottleCapacity(amountMl, sizes)).clamp(0.0, 1.0);
 
 /// Whether milk pumped at [pumpedAt] has gone into a bottle on [shelf].
 ///

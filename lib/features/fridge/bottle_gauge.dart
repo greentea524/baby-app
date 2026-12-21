@@ -10,9 +10,13 @@ import 'fridge_order.dart';
 /// row of bottles before it has read any of their labels. The number stays on
 /// the card beside it for the record.
 ///
-/// Full means [bottleCapacityMl]. Quarter marks up the side, so a level can
-/// be read to the nearest 30 ml of a 120 ml bottle the way the real bottle's
-/// own markings are read.
+/// Full means the bottle's own size ([bottleCapacity]): the household's
+/// small bottle, or its large one for more than a small one holds. Quarter
+/// marks up the side, so a level can be read to the nearest 30 ml of a
+/// 120 ml bottle the way the real bottle's own markings are read.
+///
+/// With [beside] a large bottle, a small one is drawn shorter and narrower,
+/// standing on the same line, so the two sizes look like two sizes.
 ///
 /// Coloured by kind, from the theme rather than chosen by hand, so it follows
 /// the accent and the dark theme like everything else: breast milk in the
@@ -28,9 +32,23 @@ class BottleGauge extends StatelessWidget {
     required this.kind,
     this.layers = const [],
     this.vessel = Vessel.bottle,
+    this.sizes = defaultBottleSizes,
+    this.beside = false,
   });
 
   final double amountMl;
+
+  /// The household's bottle sizes: which size this is, and how full.
+  final BottleSizes sizes;
+
+  /// Whether a large bottle stands next to this one, so a small one is
+  /// drawn smaller. Without one, every bottle fills its space as before.
+  final bool beside;
+
+  /// How a small bottle is drawn next to a large one: its share of the
+  /// large one's height and width.
+  static const double smallHeight = 0.72;
+  static const double smallWidth = 0.86;
   final MilkKind kind;
 
   /// A feeding bottle, or a storage container: drawn as what is on the
@@ -47,7 +65,8 @@ class BottleGauge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final level = fullness(amountMl);
+    final level = fullness(amountMl, sizes);
+    final large = isLargeBottle(amountMl, sizes);
     final (milk, surface) = milkColors(scheme, kind);
     final total = layers.fold<double>(0, (acc, p) => acc + p.amountMl);
     final shades = mixShades(scheme, kind, layers.length);
@@ -63,26 +82,52 @@ class BottleGauge extends StatelessWidget {
     // the text beside it.
     return Semantics(
       label: [
+        if (large) 'Large',
         if (vessel == Vessel.container) vessel.label,
         '${(level * 100).round()}% full',
       ].join(', '),
       child: AspectRatio(
         aspectRatio: aspectRatio,
-        child: CustomPaint(
-          painter: BottlePainter(
-            level: level,
-            bands: bands,
-            vessel: vessel,
-            surface: surface,
-            glass: scheme.surfaceContainerLowest,
-            outline: scheme.outline,
-            teat: scheme.surfaceContainerHighest,
-            collar: scheme.outlineVariant,
+        child: _Sized(
+          small: beside && !large,
+          child: CustomPaint(
+            painter: BottlePainter(
+              level: level,
+              bands: bands,
+              vessel: vessel,
+              surface: surface,
+              glass: scheme.surfaceContainerLowest,
+              outline: scheme.outline,
+              teat: scheme.surfaceContainerHighest,
+              collar: scheme.outlineVariant,
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// A small bottle's drawing next to a large one: shorter and narrower,
+/// standing on the shelf with it.
+class _Sized extends StatelessWidget {
+  const _Sized({required this.small, required this.child});
+
+  final bool small;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => small
+      ? Align(
+          alignment: Alignment.bottomCenter,
+          child: FractionallySizedBox(
+            key: const ValueKey('bottle-small'),
+            heightFactor: BottleGauge.smallHeight,
+            widthFactor: BottleGauge.smallWidth,
+            child: child,
+          ),
+        )
+      : child;
 }
 
 /// The milk's colour and its surface line's, for [kind]: breast milk in the

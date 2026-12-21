@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/theme_mode_provider.dart';
+import '../fridge/fridge_order.dart';
 
 /// What Home's activity list covers.
 ///
@@ -196,6 +197,41 @@ class ShowFridgeNotifier extends Notifier<bool> {
   Future<void> set(bool value) async {
     state = value;
     await ref.read(sharedPreferencesProvider).setBool(_showFridgeKey, value);
+  }
+}
+
+const _bottleSmallKey = 'bottle_small_ml';
+const _bottleLargeKey = 'bottle_large_ml';
+
+/// The household's two bottle sizes (see [BottleSizes]): how full each
+/// bottle in the fridge is drawn, and what a top-up fills it to. Per device,
+/// like the fridge's other settings.
+final bottleSizesProvider = NotifierProvider<BottleSizesNotifier, BottleSizes>(
+  BottleSizesNotifier.new,
+);
+
+class BottleSizesNotifier extends Notifier<BottleSizes> {
+  @override
+  BottleSizes build() {
+    final prefs = ref.read(sharedPreferencesProvider);
+    final small = prefs.getDouble(_bottleSmallKey);
+    final large = prefs.getDouble(_bottleLargeKey);
+    if (small == null || large == null || small <= 0 || large <= small) {
+      return defaultBottleSizes;
+    }
+    return (smallMl: small, largeMl: large);
+  }
+
+  /// Saves [small] and [large], in millilitres. Refused unless the large is
+  /// bigger than the small: a pair the other way round would draw every
+  /// bottle as the wrong one.
+  Future<bool> set({required double small, required double large}) async {
+    if (small <= 0 || large <= small) return false;
+    state = (smallMl: small, largeMl: large);
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setDouble(_bottleSmallKey, small);
+    await prefs.setDouble(_bottleLargeKey, large);
+    return true;
   }
 }
 

@@ -888,6 +888,34 @@ void main() {
     });
   });
 
+  group('two bottle sizes', () {
+    testWidgets('a small bottle is drawn smaller beside a large one', (
+      tester,
+    ) async {
+      await pumpFridge(
+        tester,
+        bottles: [
+          bottle('a', hoursAgo: 2, ml: 90),
+          bottle('b', hoursAgo: 1, ml: 200),
+        ],
+        size: const Size(1200, 900),
+      );
+      expect(find.byKey(const ValueKey('bottle-small')), findsOneWidget);
+    });
+
+    testWidgets('and fills its card when all are small', (tester) async {
+      await pumpFridge(
+        tester,
+        bottles: [
+          bottle('a', hoursAgo: 2, ml: 90),
+          bottle('b', hoursAgo: 1, ml: 60),
+        ],
+        size: const Size(1200, 900),
+      );
+      expect(find.byKey(const ValueKey('bottle-small')), findsNothing);
+    });
+  });
+
   group('a bottle', () {
     testWidgets('and its slider moves 5 ml at a time, like Combine', (
       tester,

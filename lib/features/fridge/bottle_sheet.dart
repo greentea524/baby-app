@@ -16,6 +16,7 @@ import '../common/milk_chooser.dart';
 import '../common/save_and_close.dart';
 import '../common/volume_field.dart';
 import '../feeding/feeding_format.dart';
+import '../home/home_prefs.dart';
 import 'fridge_order.dart';
 import 'mix_key.dart';
 import 'vessel_pref.dart';
@@ -621,7 +622,7 @@ class _CombineSheetState extends ConsumerState<_CombineSheet> {
 
   void _pick(FridgeBottle kept, FridgeBottle poured) => setState(() {
     _pouredId = poured.id;
-    _pourMl = defaultPourMl(kept, poured);
+    _pourMl = defaultPourMl(kept, poured, ref.read(bottleSizesProvider));
   });
 
   void _combine(FridgeBottle kept, FridgeBottle poured, double pourMl) {
@@ -702,6 +703,7 @@ class _CombineSheetState extends ConsumerState<_CombineSheet> {
             pourMl: pour,
             into: into,
             units: units,
+            sizes: ref.watch(bottleSizesProvider),
           ),
         ],
         const SizedBox(height: 16),
@@ -818,8 +820,10 @@ class _CombinePreview extends StatelessWidget {
     required this.pourMl,
     required this.into,
     required this.units,
+    required this.sizes,
   });
 
+  final BottleSizes sizes;
   final FridgeBottle kept;
   final FridgeBottle poured;
   final double pourMl;
@@ -830,7 +834,10 @@ class _CombinePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final over = into.amountMl > bottleCapacityMl;
+    // Against the size of the bottle being poured into, judged as
+    // everywhere by what is in it: a 90 ml bottle is a small one.
+    final holds = bottleCapacity(kept.amountMl, sizes);
+    final over = into.amountMl > holds;
     final left = poured.amountMl - pourMl;
     return Container(
       padding: const EdgeInsets.all(12),
@@ -881,7 +888,7 @@ class _CombinePreview extends StatelessWidget {
                 Expanded(
                   child: Text(
                     '${formatVolume(into.amountMl, units)} is more than a '
-                    '${formatVolume(bottleCapacityMl, units)} bottle holds.',
+                    '${formatVolume(holds, units)} bottle holds.',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.error,
                     ),

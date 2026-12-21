@@ -8,6 +8,9 @@ import '../../core/app_info.dart';
 import '../../core/build/build_info.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/format/unit_system.dart';
+import '../fridge/fridge_order.dart';
+import '../common/number_input.dart';
+import '../../core/format/volume_format.dart';
 import '../../core/local_mode.dart';
 import '../../core/theme/app_accent.dart';
 import '../../core/theme/theme_mode_provider.dart';
@@ -91,6 +94,7 @@ class SettingsScreen extends ConsumerWidget {
           const _SleepToggle(),
           const _WakeWindowToggle(),
           const _FridgeToggle(),
+          const _BottleSizesTile(),
           const _DropOffToggle(),
           ListTile(
             key: const ValueKey('home-row-order'),
@@ -548,6 +552,170 @@ class _FridgeToggle extends ConsumerWidget {
       ),
       value: enabled,
       onChanged: (v) => ref.read(showFridgeProvider.notifier).set(v),
+    );
+  }
+}
+
+/// The household's two bottle sizes (see [BottleSizes]), under the fridge
+/// switch and gone with it.
+class _BottleSizesTile extends ConsumerWidget {
+  const _BottleSizesTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(showFridgeProvider)) return const SizedBox.shrink();
+    final sizes = ref.watch(bottleSizesProvider);
+    final units = ref.watch(unitSystemProvider);
+    return ListTile(
+      key: const ValueKey('bottle-sizes'),
+      leading: _indent,
+      title: const Text('Bottle sizes'),
+      subtitle: Text(
+        'Small ${formatVolume(sizes.smallMl, units)} · '
+        'large ${formatVolume(sizes.largeMl, units)}. A bottle with more '
+        'than the small size holds is drawn as a large one.',
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (_) => _BottleSizesDialog(initial: sizes),
+      ),
+    );
+  }
+}
+
+/// Common sizes to pick from, in millilitres: the small and large bottles
+/// of the usual makes (Dr. Brown's 120/250, Avent 125/260, Tommee Tippee
+/// 150/260, Comotomo and Medela 150/250). Any other size can be typed.
+const _smallBottleChoices = [60.0, 120.0, 125.0, 150.0];
+const _largeBottleChoices = [240.0, 250.0, 260.0, 300.0, 330.0];
+
+class _BottleSizesDialog extends ConsumerStatefulWidget {
+  const _BottleSizesDialog({required this.initial});
+
+  final BottleSizes initial;
+
+  @override
+  ConsumerState<_BottleSizesDialog> createState() => _BottleSizesDialogState();
+}
+
+class _BottleSizesDialogState extends ConsumerState<_BottleSizesDialog> {
+  late final _small = TextEditingController(
+    text: formatMl(widget.initial.smallMl),
+  );
+  late final _large = TextEditingController(
+    text: formatMl(widget.initial.largeMl),
+  );
+
+  @override
+  void dispose() {
+    _small.dispose();
+    _large.dispose();
+    super.dispose();
+  }
+
+  double? get _smallMl => double.tryParse(_small.text.trim());
+  double? get _largeMl => double.tryParse(_large.text.trim());
+
+  /// Why the pair cannot be saved, or null when it can.
+  String? get _problem {
+    final small = _smallMl;
+    final large = _largeMl;
+    if (small == null || small <= 0) return 'Enter the small size in ml';
+    if (large == null || large <= 0) return 'Enter the large size in ml';
+    if (large <= small) return 'The large size must be bigger than the small';
+    return null;
+  }
+
+  Widget _size(
+    String label,
+    TextEditingController controller,
+    List<double> choices,
+  ) {
+    final units = ref.watch(unitSystemProvider);
+    final typed = double.tryParse(controller.text.trim());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          key: ValueKey('bottle-size-${label.toLowerCase()}'),
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: positiveDecimalInput,
+          decoration: InputDecoration(
+            labelText: label,
+            suffixText: 'ml',
+            helperText: units.isMetric || typed == null
+                ? null
+                : '${formatFlOz(typed)} fl oz',
+            border: const OutlineInputBorder(),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final ml in choices)
+              ChoiceChip(
+                label: Text(formatVolume(ml, units)),
+                selected: typed == ml,
+                onSelected: (_) =>
+                    setState(() => controller.text = formatMl(ml)),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final problem = _problem;
+    return AlertDialog(
+      title: const Text('Bottle sizes'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'What your two bottles hold, to the top mark. A bottle with '
+              'more in it than the small one takes is drawn as a large one.',
+            ),
+            const SizedBox(height: 16),
+            _size('Small', _small, _smallBottleChoices),
+            const SizedBox(height: 16),
+            _size('Large', _large, _largeBottleChoices),
+            if (problem != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                problem,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('bottle-sizes-save'),
+          onPressed: problem != null
+              ? null
+              : () async {
+                  await ref
+                      .read(bottleSizesProvider.notifier)
+                      .set(small: _smallMl!, large: _largeMl!);
+                  if (context.mounted) Navigator.of(context).pop();
+                },
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

@@ -9,6 +9,7 @@ import '../../data/repositories/repository_providers.dart';
 import '../common/banded_track.dart';
 import '../common/sync_notice.dart';
 import '../feeding/feeding_format.dart';
+import '../home/home_prefs.dart';
 import '../home/home_status_card.dart';
 import '../reminders/feed_prediction.dart';
 import 'bottle_gauge.dart';
@@ -527,11 +528,22 @@ class _BottleCard extends StatelessWidget {
       ],
     );
 
-    final gauge = BottleGauge(
-      amountMl: bottle.amountMl,
-      kind: bottle.kind,
-      layers: bottle.layers,
-      vessel: bottle.vessel,
+    final gauge = Consumer(
+      builder: (context, ref, _) {
+        final sizes = ref.watch(bottleSizesProvider);
+        return BottleGauge(
+          amountMl: bottle.amountMl,
+          kind: bottle.kind,
+          layers: bottle.layers,
+          vessel: bottle.vessel,
+          sizes: sizes,
+          // Small bottles drawn smaller only while a large one is on the
+          // shelf.
+          beside: ref
+              .watch(fridgeShelfProvider)
+              .any((b) => isLargeBottle(b.amountMl, sizes)),
+        );
+      },
     );
 
     // The quick way out of the fridge, one tap from the shelf. Taking a

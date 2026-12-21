@@ -726,11 +726,19 @@ class HomeStatusCard extends ConsumerWidget {
       // line of their own under it, where they do not squeeze the count
       // into a sliver.
       picture: shelf.length <= _maxBeside
-          ? _bottlePicture(shelf, Theme.of(context).colorScheme.primary)
+          ? _bottlePicture(
+              shelf,
+              Theme.of(context).colorScheme.primary,
+              ref.watch(bottleSizesProvider),
+            )
           : null,
       chips: [
         if (shelf.length > _maxBeside)
-          if (_bottlePicture(shelf, Theme.of(context).colorScheme.primary)
+          if (_bottlePicture(
+                shelf,
+                Theme.of(context).colorScheme.primary,
+                ref.watch(bottleSizesProvider),
+              )
               case final picture?)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -756,8 +764,13 @@ class HomeStatusCard extends ConsumerWidget {
   /// level, oldest first as on the fridge's own shelf: small bottles say
   /// "this many, and how full" at a glance. Past that a row of drawings is
   /// slower to read than the count the headline already gives, so null.
-  static Widget? _bottlePicture(List<FridgeBottle> shelf, Color marker) {
+  static Widget? _bottlePicture(
+    List<FridgeBottle> shelf,
+    Color marker,
+    BottleSizes sizes,
+  ) {
     if (shelf.isEmpty || shelf.length > _maxDrawn) return null;
+    final anyLarge = shelf.any((b) => isLargeBottle(b.amountMl, sizes));
     const height = 40.0;
     const gap = 4.0;
     const width = height * BottleGauge.aspectRatio;
@@ -790,6 +803,8 @@ class HomeStatusCard extends ConsumerWidget {
                     kind: b.kind,
                     layers: b.layers,
                     vessel: b.vessel,
+                    sizes: sizes,
+                    beside: anyLarge,
                   ),
                 ),
                 // Room for the bar under every bottle, so they stand level.

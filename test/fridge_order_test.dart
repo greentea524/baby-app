@@ -463,10 +463,44 @@ void main() {
   });
 
   group('how full a bottle is', () {
-    test('full, not overflowing, past the top mark', () {
-      // A reading over capacity is a bigger bottle, not a spill. The number
-      // on the card stays exact.
-      expect(fullness(150), 1.0);
+    test('a small bottle up to 120 ml, by default', () {
+      expect(fullness(60), 0.5);
+      expect(fullness(120), 1.0);
+      expect(isLargeBottle(120), isFalse);
+    });
+
+    test(
+      'more than that is a large 240 ml bottle (Dr. Brown\'s 4 and 8 oz)',
+      () {
+        expect(isLargeBottle(150), isTrue);
+        expect(bottleCapacity(150), 240);
+        expect(fullness(180), 0.75);
+      },
+    );
+
+    test('full, not overflowing, past the large one', () {
+      // A reading over even the large size is a bigger bottle, not a spill.
+      // The number on the card stays exact.
+      expect(fullness(300), 1.0);
+    });
+
+    test('follows the sizes the household set', () {
+      const sizes = (smallMl: 150.0, largeMl: 260.0);
+      expect(isLargeBottle(150, sizes), isFalse);
+      expect(fullness(75, sizes), 0.5);
+      expect(isLargeBottle(160, sizes), isTrue);
+      expect(fullness(130 * 2, sizes), 1.0);
+    });
+
+    test('a top-up fills a large bottle to the large size', () {
+      FridgeBottle b(String id, double ml) => FridgeBottle(
+        id: id,
+        filledAt: DateTime(2026, 9, 25, 9),
+        amountMl: ml,
+        kind: MilkKind.expressed,
+      );
+      // 150 ml is a large bottle: room for 90 more, not none.
+      expect(defaultPourMl(b('k', 150), b('p', 120)), 90);
     });
   });
 
