@@ -8,11 +8,11 @@ enum FridgeAction {
   /// Put on the shelf, by hand or from a pump session.
   added,
 
-  /// Taken off without being fed: poured away, or tapped by mistake. The one
-  /// that can be put back.
+  /// Taken off without being fed: poured away, or tapped by mistake. Can be
+  /// put back.
   removed,
 
-  /// Fed: taken off as a bottle feed was logged from it.
+  /// Fed: taken off as a bottle feed was logged from it. Can be put back too.
   fed,
 
   /// Divided into two bottles; [FridgeLogEntry.otherMl] is the new one.
@@ -21,7 +21,7 @@ enum FridgeAction {
   /// Poured into another; [FridgeLogEntry.otherMl] is how much went.
   combined,
 
-  /// Put back on the shelf after being removed.
+  /// Put back on the shelf after being removed or fed.
   restored;
 
   static FridgeAction? fromName(String? name) => values.asNameMap()[name];

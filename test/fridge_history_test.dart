@@ -141,16 +141,40 @@ void main() {
     expect(find.text('Back in the fridge'), findsOneWidget);
   });
 
+  testWidgets('puts a finished bottle back too, and says the feed stays', (
+    tester,
+  ) async {
+    final fed = entry('2', FridgeAction.fed, DateTime(2026, 11, 4, 13));
+    final repo = await pump(
+      tester,
+      log: [fed, entry('1', FridgeAction.added, DateTime(2026, 11, 4, 9))],
+    );
+    expect(find.text('Fed 120 ml breast milk'), findsOneWidget);
+    await tester.tap(find.text('Put back'));
+    await tester.pump();
+    expect(repo.restored.single.id, '2');
+    expect(repo.restored.single.bottle.id, 'b1');
+    expect(repo.restored.single.bottle.amountMl, 120);
+    expect(
+      find.text('Back in the fridge. Its feed is still in the timeline.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('but not one that is on the shelf again', (tester) async {
     await pump(
       tester,
-      log: [entry('2', FridgeAction.removed, DateTime(2026, 11, 4, 13))],
+      log: [
+        entry('2', FridgeAction.removed, DateTime(2026, 11, 4, 13)),
+        entry('3', FridgeAction.fed, DateTime(2026, 11, 4, 12), bottle: 'b2'),
+      ],
       shelf: [
-        FridgeBottle(
-          id: 'b1',
-          filledAt: DateTime(2026, 11, 3, 9, 30),
-          amountMl: 120,
-        ),
+        for (final id in ['b1', 'b2'])
+          FridgeBottle(
+            id: id,
+            filledAt: DateTime(2026, 11, 3, 9, 30),
+            amountMl: 120,
+          ),
       ],
     );
     expect(find.text('Put back'), findsNothing);
@@ -167,8 +191,13 @@ void main() {
         entry('1', FridgeAction.removed, DateTime(2026, 11, 4, 12)),
       ],
     );
-    expect(find.text('Removed 120 ml breast milk'), findsOneWidget);
-    expect(find.text('Put back'), findsNothing);
+    // Only the last thing that happened to it: the feed, not the removal.
+    Finder putBackOn(String id) => find.descendant(
+      of: find.byKey(ValueKey('fridge-log-$id')),
+      matching: find.text('Put back'),
+    );
+    expect(putBackOn('3'), findsOneWidget);
+    expect(putBackOn('1'), findsNothing);
   });
 
   testWidgets('says nothing when there is nothing yet', (tester) async {
