@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/daily_check.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../common/app_sheet.dart';
+import '../common/undo_banner.dart';
 import '../feeding/feeding_format.dart';
 import 'checklist_day_sheet.dart';
 import 'checklist_logic.dart';
@@ -16,9 +17,9 @@ import 'timed_item_sheet.dart';
 
 /// Today's checklist on Home: each item as a chip, ticked once it is done.
 ///
-/// One tap ticks, and the chip shows it. Tapping a ticked item says when it
-/// was done, with the way to untick it, because a tick a caregiver did not
-/// mean is a vitamin the other one then skips.
+/// One tap ticks, and says so with an undo, because a tick a caregiver did
+/// not mean is a vitamin the other one then skips. Tapping a ticked item
+/// says when it was done, with the way to untick it.
 ///
 /// An item done several times a day fills up a tap at a time: "2/5", with a
 /// ring that fills as it goes, and the tick once it is all done. A long
@@ -97,7 +98,12 @@ class DailyChecklistCard extends ConsumerWidget {
                           ? showTimedItemSheet(context, item: item)
                           : isDone(item)
                           ? _showToday(context, ref, item, checks)
-                          : tickItem(context, ref, item),
+                          : tickItem(
+                              context,
+                              ref,
+                              item,
+                              times: (counts[item.id] ?? 0) + 1,
+                            ),
                       onLongPress: item.timed || (counts[item.id] ?? 0) == 0
                           ? null
                           : () => _showToday(context, ref, item, checks),
@@ -259,31 +265,53 @@ Future<void> showTickDetails(
   ),
 );
 
-/// Ticks [item] off as done now.
+/// Ticks [item] off as done now, with an undo. [times] is which time today
+/// this is, for an item done several times a day.
 ///
 /// The write is not waited on: offline it would not finish until the phone
-/// reconnects, and the tick shows straight away from the local cache.
-void tickItem(BuildContext context, WidgetRef ref, ChecklistItem item) {
+/// reconnects, and the tick shows straight away from the local cache. The
+/// undo deletes that one tick by its id, so it still works after Home has
+/// gone from the screen.
+void tickItem(
+  BuildContext context,
+  WidgetRef ref,
+  ChecklistItem item, {
+  int times = 1,
+}) {
   final repo = ref.read(checksRepositoryProvider);
   if (repo == null) return;
   final messenger = ScaffoldMessenger.of(context);
-  void failed(Object e) => messenger.showSnackBar(
-    SnackBar(content: Text('Could not save ${item.label}: $e')),
-  );
+  final overlay = Overlay.of(context, rootOverlay: true);
+  VoidCallback? hideBanner;
+  void failed(Object e) {
+    hideBanner?.call();
+    messenger.showSnackBar(
+      SnackBar(content: Text('Could not save ${item.label}: $e')),
+    );
+  }
 
-  unawaited(
-    Future.sync(
-      () => repo
-          .addNow(
-            DailyCheck(
-              id: '',
-              itemId: item.id,
-              time: DateTime.now(),
-              label: item.label,
-            ),
-          )
-          .written,
-    ).catchError(failed),
+  final ({String id, Future<void> written}) tick;
+  try {
+    tick = repo.addNow(
+      DailyCheck(
+        id: '',
+        itemId: item.id,
+        time: DateTime.now(),
+        label: item.label,
+      ),
+    );
+  } catch (e) {
+    failed(e);
+    return;
+  }
+  unawaited(tick.written.catchError(failed));
+  hideBanner = showUndoBanner(
+    overlay,
+    message: item.perDay == 1 || times >= item.perDay
+        ? '${item.label} done'
+        : '${item.label} $times of ${item.perDay}',
+    onUndo: () =>
+        unawaited(Future.sync(() => repo.delete(tick.id)).catchError(failed)),
   );
 }
 

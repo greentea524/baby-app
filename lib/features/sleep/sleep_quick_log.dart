@@ -10,14 +10,14 @@ import '../common/app_sheet.dart';
 import '../common/delete_entry_button.dart';
 import '../common/event_time_row.dart';
 import '../common/save_and_close.dart';
+import '../common/undo_banner.dart';
 import 'sleep_format.dart';
 
 /// Starts a sleep now: the one-tap way in, from Home.
 ///
 /// Written straight away with no sheet, since the moment to tap it is the
-/// moment the baby has just gone down and the phone is in one hand. The
-/// running timer on Home is the confirmation; a tap that missed is deleted
-/// from the sleep's own row.
+/// moment the baby has just gone down and the phone is in one hand. Undo
+/// takes it back, for a tap that missed.
 void startSleep(BuildContext context, WidgetRef ref) {
   final repo = ref.read(sleepRepositoryProvider);
   final messenger = ScaffoldMessenger.of(context);
@@ -26,15 +26,26 @@ void startSleep(BuildContext context, WidgetRef ref) {
     return;
   }
   unawaited(HapticFeedback.lightImpact());
+  final added = repo.addNow(SleepEvent(id: '', start: DateTime.now()));
+  final hideBanner = showUndoBanner(
+    Overlay.of(context, rootOverlay: true),
+    message: 'Sleep started',
+    onUndo: () => _report(
+      repo.delete(added.id),
+      messenger,
+      'Could not take the sleep back',
+    ),
+  );
   _report(
-    repo.addNow(SleepEvent(id: '', start: DateTime.now())).written,
+    added.written,
     messenger,
     'Could not start the sleep',
+    onFailed: hideBanner,
   );
 }
 
-/// Ends [sleep] now. Ended by mistake, its sheet has "Still asleep" to put it
-/// back.
+/// Ends [sleep] now, saying how long it ran, with an undo that puts it back
+/// to still asleep.
 void endSleep(BuildContext context, WidgetRef ref, SleepEvent sleep) {
   final repo = ref.read(sleepRepositoryProvider);
   final messenger = ScaffoldMessenger.of(context);
@@ -49,7 +60,15 @@ void endSleep(BuildContext context, WidgetRef ref, SleepEvent sleep) {
   final end = now.isAfter(sleep.start)
       ? now
       : sleep.start.add(const Duration(minutes: 1));
-  _report(repo.setEnd(sleep.id, end), messenger, 'Could not end the sleep');
+  final slept = SleepFormat.length(end.difference(sleep.start));
+  final ended = repo.setEnd(sleep.id, end);
+  final hideBanner = showUndoBanner(
+    Overlay.of(context, rootOverlay: true),
+    message: 'Slept $slept',
+    onUndo: () =>
+        _report(repo.setEnd(sleep.id, null), messenger, 'Could not undo'),
+  );
+  _report(ended, messenger, 'Could not end the sleep', onFailed: hideBanner);
 }
 
 /// Not awaited (#21): offline, the write finishes when the device is next
@@ -57,10 +76,12 @@ void endSleep(BuildContext context, WidgetRef ref, SleepEvent sleep) {
 void _report(
   Future<void> write,
   ScaffoldMessengerState messenger,
-  String failure,
-) {
+  String failure, {
+  VoidCallback? onFailed,
+}) {
   unawaited(
     write.catchError((Object e) {
+      onFailed?.call();
       messenger.showSnackBar(SnackBar(content: Text('$failure: $e')));
     }),
   );

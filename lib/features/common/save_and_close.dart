@@ -3,6 +3,12 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'undo_banner.dart';
+
+/// A write started synchronously whose document id is known straight away, so
+/// an Undo action can name the record without waiting on the network (#21, #55).
+typedef PendingAdd = ({String id, Future<void> written});
+
 /// Starts [write], closes the sheet straight away, and reports a failure on
 /// whatever is underneath.
 ///
@@ -14,10 +20,7 @@ import 'package:flutter/services.dart';
 /// forever, force-quits, and logs the feed a second time (#21).
 ///
 /// The record is in the local cache the moment [write] is called, so every
-/// stream in the app already reflects it. Closing is the honest thing to do,
-/// and the record showing up is the confirmation: a save that works says
-/// nothing. There was once a "logged · Undo" bar here, which sat over the
-/// next thing to tap; a mistaken entry is edited or deleted from its row.
+/// stream in the app already reflects it. Closing is the honest thing to do.
 ///
 /// Two consequences worth knowing:
 ///
@@ -49,6 +52,58 @@ void saveAndClose(
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text('$failure: $error')));
     }),
+  );
+
+  navigator.pop();
+}
+
+/// Starts a new record via [write], closes the sheet straight away, and says
+/// so at the top of the screen with a one-tap [undo] (#55): [showUndoBanner].
+///
+/// If [write] throws synchronously or its future rejects later, the banner is
+/// replaced with [failure] so a failed save never leaves an Undo prompt behind.
+void addAndClose(
+  BuildContext context, {
+  required PendingAdd Function() write,
+  required Future<void> Function(String id) undo,
+  required String saved,
+  required String failure,
+  required String undoFailure,
+}) {
+  final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context);
+  final overlay = Overlay.of(context, rootOverlay: true);
+  VoidCallback? hideBanner;
+  unawaited(HapticFeedback.lightImpact());
+
+  void showFailure(String prefix, Object error) {
+    hideBanner?.call();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('$prefix: $error')));
+  }
+
+  final PendingAdd added;
+  try {
+    added = write();
+  } catch (error) {
+    showFailure(failure, error);
+    navigator.pop();
+    return;
+  }
+
+  unawaited(
+    added.written.catchError((Object error) => showFailure(failure, error)),
+  );
+
+  hideBanner = showUndoBanner(
+    overlay,
+    message: saved,
+    onUndo: () => unawaited(
+      Future.sync(
+        () => undo(added.id),
+      ).catchError((Object error) => showFailure(undoFailure, error)),
+    ),
   );
 
   navigator.pop();

@@ -54,6 +54,7 @@ class BottleDraft {
     required this.amountMl,
     required this.source,
     required this.onSaved,
+    this.onUndo,
     this.notes,
     this.milk,
   });
@@ -75,6 +76,10 @@ class BottleDraft {
   /// online, and the bottle should not sit on the shelf until then. Reports
   /// its own failures, since it knows what it was doing.
   final void Function() onSaved;
+
+  /// Reverses [onSaved] when the caregiver taps Undo on the save confirmation
+  /// (#55).
+  final VoidCallback? onUndo;
 }
 
 class _QuickLogSheet extends StatefulWidget {
@@ -220,12 +225,16 @@ class _SaveBar extends ConsumerStatefulWidget {
     required this.build,
     this.enabled = true,
     this.onSaved,
+    this.onUndo,
   });
 
   final bool isEdit;
 
   /// See [BottleDraft.onSaved].
   final void Function()? onSaved;
+
+  /// See [BottleDraft.onUndo].
+  final VoidCallback? onUndo;
 
   /// False while the form holds something it must not save — a time ahead of
   /// the clock. The form shows the reason; this only stops the write.
@@ -265,13 +274,23 @@ class _SaveBarState extends ConsumerState<_SaveBar> {
       );
       return;
     }
-    saveAndClose(context, () {
-      final added = repo.addNow(event);
-      // Only once the feed's write has been started: a repository that throws
-      // on the spot has saved nothing, so nothing else should happen either.
-      widget.onSaved?.call();
-      return added.written;
-    }, failure: 'Could not save the feed');
+    addAndClose(
+      context,
+      write: () {
+        final added = repo.addNow(event);
+        // Only once the feed's write has been started: a repository that throws
+        // on the spot has saved nothing, so nothing else should happen either.
+        widget.onSaved?.call();
+        return added;
+      },
+      undo: (id) {
+        widget.onUndo?.call();
+        return repo.delete(id);
+      },
+      saved: '${FeedingFormat.typeLabel(event.type)} logged',
+      failure: 'Could not save the feed',
+      undoFailure: 'Could not take the feed back',
+    );
   }
 
   @override
@@ -702,6 +721,7 @@ class _BottleFormState extends ConsumerState<_BottleForm> {
           build: _build,
           enabled: !isFutureLogTime(_time),
           onSaved: widget.draft?.onSaved,
+          onUndo: widget.draft?.onUndo,
         ),
       ],
     );

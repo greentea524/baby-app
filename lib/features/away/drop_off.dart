@@ -103,10 +103,13 @@ class _DropOffSheetState extends ConsumerState<_DropOffSheet> {
       ref.read(sharedPreferencesProvider).setString(_lastCarerKey, carer),
     );
     _saving = true;
-    saveAndClose(
+    addAndClose(
       context,
-      () => repo.addNow(stay).written,
+      write: () => repo.addNow(stay),
+      undo: repo.delete,
+      saved: carer.isEmpty ? 'Dropped off' : 'Dropped off with $carer',
       failure: 'Could not log the drop-off',
+      undoFailure: 'Could not take the drop-off back',
     );
   }
 
