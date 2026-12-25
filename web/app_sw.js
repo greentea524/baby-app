@@ -22,30 +22,36 @@
 //    screen. In the shell rather than with the CDN files below, because the
 //    version still running clears those of any Firebase but its own.
 //
+//    So is this build's CanvasKit, Flutter's drawing engine, when a new
+//    Flutter version has changed it: the same blank screen otherwise.
+//
 //  * The CDN — what else is loaded from Google's servers rather than from
-//    ours: CanvasKit, the fallback fonts, and any Firebase file not in the
-//    shell. Each sits under a versioned path and never changes, so it is served
+//    ours: CanvasKit and Firebase files not in the shell, and the fallback
+//    fonts. Each sits under a versioned path and never changes, so it is served
 //    from the cache once it is there.
 //
 // Everything else — Firestore, Auth, push, any other API — is not touched:
 // Firestore has its own offline handling, and a cached API answer would be
 // a wrong one.
 //
-// web/app_sw.js is a template. The deploy fills in the three values below
+// web/app_sw.js is a template. The deploy fills in the four values below
 // from the finished build (tool/stamp_service_worker.dart); unfilled, as
 // under `flutter run`, the worker installs and does nothing.
 
 const VERSION = '__APP_VERSION__';
 const SHELL = /* __APP_SHELL__ */ [];
 const FIREBASE = /* __APP_FIREBASE__ */ [];
+const ENGINE = '__APP_ENGINE__';
 
 const SHELL_CACHE = `shell-${VERSION}`;
 const CDN_CACHE = 'cdn';
 
+const CANVASKIT = 'https://www.gstatic.com/flutter-canvaskit/';
+
 /// Where the CDN files come from. Prefixes, each followed by a version
 /// directory for the two that have one.
 const CDN = [
-  'https://www.gstatic.com/flutter-canvaskit/',
+  CANVASKIT,
   'https://www.gstatic.com/firebasejs/',
   'https://fonts.gstatic.com/',
 ];
@@ -65,6 +71,7 @@ self.addEventListener('install', (event) => {
       await cache.addAll(
         FIREBASE.map((url) => new Request(url, { mode: 'cors', credentials: 'omit' })),
       );
+      await saveCanvasKit(cache);
       // The first install has no older version to wait for: take over now,
       // so this very visit is the one that fills the CDN cache.
       if (!self.registration.active) await self.skipWaiting();
@@ -138,11 +145,41 @@ async function fromShell(path, request) {
   return hit || fetch(request);
 }
 
-/// This version's own copy of [url], for the Firebase files it came with.
+/// This version's own copy of [url], for the CDN files it came with.
 async function inShell(url) {
-  if (!FIREBASE.includes(url)) return undefined;
   const cache = await caches.open(SHELL_CACHE);
   return cache.match(url, { ignoreVary: true });
+}
+
+/// Puts this build's CanvasKit in [shell], unless the CDN cache has it.
+///
+/// Its path changes with the Flutter version. Which files of it are loaded
+/// depends on the browser — Chrome has a smaller build of its own — so this
+/// asks for the ones the versions here before were loaded with. With none
+/// here yet, this is the first visit, and [warm] sees to it.
+async function saveCanvasKit(shell) {
+  const files = new Set();
+  for (const name of await caches.keys()) {
+    for (const request of await (await caches.open(name)).keys()) {
+      const dir = versionDir(request.url);
+      if (dir && dir.family === CANVASKIT) files.add(request.url.slice(dir.path.length));
+    }
+  }
+  const cdn = await caches.open(CDN_CACHE);
+  for (const file of files) {
+    const url = `${CANVASKIT}${ENGINE}/${file}`;
+    if (await cdn.match(url, { ignoreVary: true })) continue;
+    // The version before may have it, in a shell that goes when this one
+    // takes over.
+    const response =
+      (await caches.match(url, { ignoreVary: true })) ||
+      (await fetch(url, { mode: 'cors', credentials: 'omit' }));
+    // This engine has no such file, so nothing will ask for it. Any other
+    // failure stops the install, to be tried again on a later visit.
+    if (response.status === 404) continue;
+    if (!response.ok) throw new Error(`${url}: ${response.status}`);
+    await shell.put(url, response);
+  }
 }
 
 function isCdn(url) {

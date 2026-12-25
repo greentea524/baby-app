@@ -172,8 +172,9 @@ worker, keeps a copy of the app; Firestore's offline cache keeps the data.
 - *The shell* — this build's own files (`index.html`, `main.dart.js`, the
   icons, fonts and assets), about 4 MB, fetched together when the worker
   installs and always served from the cache after that, as one version. The
-  Firebase JS SDK files that build loads are saved with it, so an update that
-  changes Firebase also opens offline.
+  Firebase JS SDK files that build loads are saved with it, and so is its
+  CanvasKit when a new Flutter version changes it, so an update to either also
+  opens offline.
 - *The CDN files* — CanvasKit and the fallback fonts, which Flutter loads from
   `www.gstatic.com` and `fonts.gstatic.com` rather than from our hosting. They
   sit under versioned paths and are cached the first time they are loaded. On
@@ -185,8 +186,8 @@ Requests to Firestore, Auth, push and any other API are never touched, and
 neither is Hosting's own `/__/` (the sign-in helper).
 
 `web/app_sw.js` is a template. `tool/stamp_service_worker.dart` fills in its
-version (a hash of the shell's files), file list and Firebase files after
-`flutter build web`, and the CI workflow runs it. Unstamped — under
+version (a hash of the shell's files), file list, Firebase files and engine
+after `flutter build web`, and the CI workflow runs it. Unstamped — under
 `flutter run`, or a build someone forgot to stamp — the worker installs and
 does nothing. To try offline locally:
 

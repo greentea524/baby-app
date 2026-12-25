@@ -78,6 +78,7 @@ void main() {
         version: '0123456789abcdef',
         paths: ['index.html', 'main.dart.js'],
         firebase: firebaseUrls('1.2.3'),
+        engine: 'abc123',
       );
       expect(out, contains("const VERSION = '0123456789abcdef';"));
       expect(out, contains('"index.html"'));
@@ -85,14 +86,38 @@ void main() {
         out,
         contains('"https://www.gstatic.com/firebasejs/1.2.3/firebase-auth.js"'),
       );
+      expect(out, contains("const ENGINE = 'abc123';"));
       expect(out, isNot(contains('__APP_')));
     });
 
     test('refuses to stamp twice', () {
-      String again(String t) =>
-          stamp(t, version: 'v', paths: const [], firebase: const []);
+      String again(String t) => stamp(
+        t,
+        version: 'v',
+        paths: const [],
+        firebase: const [],
+        engine: 'e',
+      );
       final once = again(template);
       expect(() => again(once), throwsStateError);
+    });
+  });
+
+  group('the engine', () {
+    test('is read from the build, as Flutter writes it', () {
+      const revision = '4d35714800b9266b6693a58e1225ecd7e9e45ed7';
+      expect(
+        engineRevision(
+          '_flutter.buildConfig = {"engineRevision":"$revision","builds":[]};',
+        ),
+        revision,
+      );
+    });
+
+    // Without it the next version could open offline to a blank screen, so
+    // the build stops instead.
+    test('has to be there', () {
+      expect(() => engineRevision('{}'), throwsStateError);
     });
   });
 
