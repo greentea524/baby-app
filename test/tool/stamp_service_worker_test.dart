@@ -77,18 +77,57 @@ void main() {
         template,
         version: '0123456789abcdef',
         paths: ['index.html', 'main.dart.js'],
+        firebase: firebaseUrls('1.2.3'),
       );
       expect(out, contains("const VERSION = '0123456789abcdef';"));
       expect(out, contains('"index.html"'));
+      expect(
+        out,
+        contains('"https://www.gstatic.com/firebasejs/1.2.3/firebase-auth.js"'),
+      );
       expect(out, isNot(contains('__APP_')));
     });
 
     test('refuses to stamp twice', () {
-      final once = stamp(template, version: 'v', paths: const []);
-      expect(
-        () => stamp(once, version: 'v', paths: const []),
-        throwsStateError,
-      );
+      String again(String t) =>
+          stamp(t, version: 'v', paths: const [], firebase: const []);
+      final once = again(template);
+      expect(() => again(once), throwsStateError);
+    });
+  });
+
+  group('Firebase', () {
+    test('has a version, read from the installed package', () {
+      expect(firebaseJsVersion(), matches(RegExp(r'^\d+\.\d+\.\d+$')));
+    });
+
+    // An update is saved with these and nothing else of Firebase, so one
+    // left out would not be there on a first launch with no connection.
+    test('files are the ones the installed packages load', () {
+      final config = File('.dart_tool/package_config.json').readAsStringSync();
+      final packages = [
+        for (final p in (jsonDecode(config) as Map)['packages'] as List)
+          (p as Map)['name'] as String,
+      ];
+      final services = {
+        for (final name in packages)
+          if (RegExp(r'^(firebase|cloud)_.*_web$').hasMatch(name))
+            for (final file in Directory(
+              '${packageRoot(name).path}/lib',
+            ).listSync().whereType<File>())
+              for (final m in RegExp(
+                r"registerService\(\s*'([a-z-]+)'",
+              ).allMatches(file.readAsStringSync()))
+                m.group(1)!,
+      };
+      expect(services, contains('firestore'));
+      expect({
+        'firebase-app.js',
+        for (final s in services)
+          s == 'firestore'
+              ? 'firebase-firestore-pipelines.js'
+              : 'firebase-$s.js',
+      }, firebaseFiles.toSet());
     });
   });
 }
