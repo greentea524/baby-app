@@ -14,23 +14,30 @@
 //    main.dart.js from another is a broken app, so the page is never mixed
 //    from the network and the cache. A new deploy installs a new worker in
 //    the background; the app offers "Update available · Reload" and the new
-//    version takes over on that reload.
+//    version takes over on that reload, or on the next launch.
 //
-//  * The CDN — what Flutter and Firebase load from Google's servers rather
-//    than from ours: CanvasKit, the Firebase JS SDK, and the fallback fonts.
-//    Each sits under a versioned path and never changes, so it is served
+//    The Firebase JS SDK this build starts with is part of it, though it
+//    comes from Google's servers. The new version can take over on a launch
+//    with no connection, and without its own Firebase it opens to a blank
+//    screen. In the shell rather than with the CDN files below, because the
+//    version still running clears those of any Firebase but its own.
+//
+//  * The CDN — what else is loaded from Google's servers rather than from
+//    ours: CanvasKit, the fallback fonts, and any Firebase file not in the
+//    shell. Each sits under a versioned path and never changes, so it is served
 //    from the cache once it is there.
 //
 // Everything else — Firestore, Auth, push, any other API — is not touched:
 // Firestore has its own offline handling, and a cached API answer would be
 // a wrong one.
 //
-// web/app_sw.js is a template. The deploy fills in the two values below
+// web/app_sw.js is a template. The deploy fills in the three values below
 // from the finished build (tool/stamp_service_worker.dart); unfilled, as
 // under `flutter run`, the worker installs and does nothing.
 
 const VERSION = '__APP_VERSION__';
 const SHELL = /* __APP_SHELL__ */ [];
+const FIREBASE = /* __APP_FIREBASE__ */ [];
 
 const SHELL_CACHE = `shell-${VERSION}`;
 const CDN_CACHE = 'cdn';
@@ -53,6 +60,11 @@ self.addEventListener('install', (event) => {
       // From the network, not the browser's HTTP cache, so every file is
       // this deploy's.
       await cache.addAll(SHELL.map((path) => new Request(path, { cache: 'reload' })));
+      // All of it or no install: the version already here keeps working, and
+      // the browser tries again on a later visit.
+      await cache.addAll(
+        FIREBASE.map((url) => new Request(url, { mode: 'cors', credentials: 'omit' })),
+      );
       // The first install has no older version to wait for: take over now,
       // so this very visit is the one that fills the CDN cache.
       if (!self.registration.active) await self.skipWaiting();
@@ -126,12 +138,21 @@ async function fromShell(path, request) {
   return hit || fetch(request);
 }
 
+/// This version's own copy of [url], for the Firebase files it came with.
+async function inShell(url) {
+  if (!FIREBASE.includes(url)) return undefined;
+  const cache = await caches.open(SHELL_CACHE);
+  return cache.match(url, { ignoreVary: true });
+}
+
 function isCdn(url) {
   return CDN.some((prefix) => url.startsWith(prefix));
 }
 
 /// Cache first; on a miss, the network, kept for next time.
 async function fromCdn(request) {
+  const own = await inShell(request.url);
+  if (own) return own;
   const cache = await caches.open(CDN_CACHE);
   const hit = await cache.match(request.url, { ignoreVary: true });
   if (hit) return hit;
@@ -154,6 +175,7 @@ async function warm(urls) {
   const wanted = urls.filter(isCdn);
   const cache = await caches.open(CDN_CACHE);
   for (const url of wanted) {
+    if (await inShell(url)) continue;
     if (await cache.match(url, { ignoreVary: true })) continue;
     try {
       const response = await fetch(url, { mode: 'cors', credentials: 'omit' });

@@ -6,6 +6,9 @@
 // The worker caches exactly the files listed, as one version; the version is
 // a hash of their contents, so a deploy that changes nothing installs
 // nothing new, and one that changes anything is picked up on the next visit.
+//
+// It also lists the Firebase JS files the build starts with, which come from
+// Google's servers, so that an update never takes over without them.
 import 'dart:convert';
 import 'dart:io';
 
@@ -60,23 +63,65 @@ String fnv1a64(List<int> bytes) {
   return '${hex(hi)}${hex(lo)}';
 }
 
-/// The template with [version] and [paths] in place of its placeholders.
+/// The Firebase JS files the app loads as it starts: one for each Firebase
+/// package in pubspec.yaml. A test holds this to what those packages ask for.
+const firebaseFiles = [
+  'firebase-app.js',
+  'firebase-app-check.js',
+  'firebase-auth.js',
+  'firebase-firestore-pipelines.js',
+  'firebase-messaging.js',
+];
+
+/// Where version [version] of the [firebaseFiles] is loaded from.
+List<String> firebaseUrls(String version) => [
+  for (final file in firebaseFiles)
+    'https://www.gstatic.com/firebasejs/$version/$file',
+];
+
+/// The folder of [package], from the last `pub get`.
+Directory packageRoot(String package) {
+  final config = File('.dart_tool/package_config.json');
+  final packages =
+      (jsonDecode(config.readAsStringSync()) as Map)['packages'] as List;
+  final entry = packages.cast<Map>().firstWhere((p) => p['name'] == package);
+  final root = config.absolute.uri.resolve(entry['rootUri'] as String);
+  return Directory.fromUri(root);
+}
+
+/// The Firebase JS version the installed firebase_core_web loads.
+String firebaseJsVersion() {
+  final source = File(
+    '${packageRoot('firebase_core_web').path}/lib/src/firebase_sdk_version.dart',
+  ).readAsStringSync();
+  final match = RegExp(
+    r"supportedFirebaseJsSdkVersion = '([\d.]+)'",
+  ).firstMatch(source);
+  if (match == null) {
+    throw StateError('firebase_core_web no longer says its JS SDK version.');
+  }
+  return match.group(1)!;
+}
+
+/// The template with [version], [paths] and [firebase] in place of its
+/// placeholders.
 String stamp(
   String template, {
   required String version,
   required List<String> paths,
+  required List<String> firebase,
 }) {
   const versionMark = "'__APP_VERSION__'";
   const shellMark = '/* __APP_SHELL__ */ []';
-  if (!template.contains(versionMark) || !template.contains(shellMark)) {
+  const firebaseMark = '/* __APP_FIREBASE__ */ []';
+  if (![versionMark, shellMark, firebaseMark].every(template.contains)) {
     throw StateError('app_sw.js has no placeholders to fill — stamped twice?');
   }
+  const json = JsonEncoder.withIndent('  ');
   return template
       .replaceFirst(versionMark, "'$version'")
-      .replaceFirst(
-        shellMark,
-        const JsonEncoder.withIndent('  ').convert(paths),
-      );
+      .replaceFirst(shellMark, json.convert(paths))
+      .replaceFirst(firebaseMark, json.convert(firebase));
 }
 
 void main(List<String> args) {
@@ -95,13 +140,32 @@ void main(List<String> args) {
           (path: path, bytes: entity.readAsBytesSync()),
   ]..sort((a, b) => a.path.compareTo(b.path));
 
+  // The build has to be the one these packages make: saving another version's
+  // Firebase would leave the app without its own.
+  final firebase = firebaseJsVersion();
+  if (!File(
+    '${root.path}/main.dart.js',
+  ).readAsStringSync().contains(firebase)) {
+    stderr.writeln(
+      'main.dart.js does not load Firebase JS $firebase, which the installed '
+      'packages do: run flutter pub get, and build again.',
+    );
+    exit(1);
+  }
+
   final version = shellVersion(files);
   final paths = [for (final f in files) f.path];
   worker.writeAsStringSync(
-    stamp(worker.readAsStringSync(), version: version, paths: paths),
+    stamp(
+      worker.readAsStringSync(),
+      version: version,
+      paths: paths,
+      firebase: firebaseUrls(firebase),
+    ),
   );
   final kb = files.fold<int>(0, (sum, f) => sum + f.bytes.length) ~/ 1024;
   stdout.writeln(
-    'app_sw.js: version $version, ${paths.length} files, $kb KB to cache.',
+    'app_sw.js: version $version, ${paths.length} files, $kb KB to cache, '
+    'and Firebase JS $firebase.',
   );
 }

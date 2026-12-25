@@ -28,6 +28,14 @@ bool get backgroundRemindersAvailable => kWebPushVapidKey.isNotEmpty;
 /// Registers this device for push and records its FCM token so the reminder
 /// Cloud Function (KAN-156) can target the caregiver. Tokens live at
 /// `fcmTokens/{token}` keyed by uid.
+///
+/// firebase_messaging 17 deprecates the token calls in favour of `register()`,
+/// which identifies a device by its Firebase Installation ID instead. That is
+/// a different address, not a new name for this one: the Cloud Function that
+/// sends to these tokens, and the stored documents, would have to change with
+/// it, as would the Android and iOS settings. The token calls still work, so
+/// they stay until background reminders are switched on and all of it can be
+/// tested together.
 class PushService {
   PushService(this._messaging, this._firestore);
 
@@ -43,6 +51,7 @@ class PushService {
     if (settings.authorizationStatus == AuthorizationStatus.denied) {
       return false;
     }
+    // ignore: deprecated_member_use
     final token = await _messaging.getToken(vapidKey: _vapid);
     if (token == null) return false;
     await _firestore.collection('fcmTokens').doc(token).set({
@@ -54,10 +63,12 @@ class PushService {
   }
 
   Future<void> disable() async {
+    // ignore: deprecated_member_use
     final token = await _messaging.getToken(vapidKey: _vapid);
     if (token != null) {
       await _firestore.collection('fcmTokens').doc(token).delete();
     }
+    // ignore: deprecated_member_use
     await _messaging.deleteToken();
   }
 }
