@@ -323,7 +323,7 @@ its own emulator-backed suite in `rules-tests/`:
 cd rules-tests && npm ci && npm test
 ```
 
-It needs Node 24 (`@firebase/rules-unit-testing` 6 requires it) and Java 21
+It needs Node 24 (`@firebase/rules-unit-testing` 6 requires it) and Java 25
 for the emulator, the versions CI uses.
 
 `package.json` overrides `@grpc/grpc-js` to 1.14.6 or later: Firebase 13's
