@@ -2,7 +2,7 @@ import 'package:baby_app/core/format/unit_system.dart';
 import 'package:baby_app/data/models/feeding_event.dart';
 import 'package:baby_app/data/models/milk_kind.dart';
 import 'package:baby_app/features/feeding/feeding_format.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Evaluates a context-dependent formatter inside a real MaterialApp, which

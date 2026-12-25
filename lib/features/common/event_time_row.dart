@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../timeline/timeline_format.dart';
 
 /// Whether [time] is ahead of the clock, and so cannot describe something that

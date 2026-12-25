@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Friendly stream/fetch error placeholder that hides raw exception strings
 /// and lets the caregiver retry loading (#58).

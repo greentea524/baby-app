@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The note that goes with most diaper changes worth a note.
 const diaperNoteSuggestions = ['Blowout'];

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The way from a Home row into its own screen: a small rounded pill at the
 /// row's top-right, saying what is there, with a chevron after it.

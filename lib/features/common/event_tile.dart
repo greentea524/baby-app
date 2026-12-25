@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A log-entry row with tap-to-edit and swipe-to-delete (with confirm).
 /// Shared by feeding, diaper, and the combined recent-activity list.
