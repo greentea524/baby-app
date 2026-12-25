@@ -7,8 +7,9 @@
 // a hash of their contents, so a deploy that changes nothing installs
 // nothing new, and one that changes anything is picked up on the next visit.
 //
-// It also lists the Firebase JS files the build starts with, which come from
-// Google's servers, so that an update never takes over without them.
+// It also lists the Firebase JS files the build starts with, and names the
+// engine it draws with. Both come from Google's servers, and an update must
+// never take over without them.
 import 'dart:convert';
 import 'dart:io';
 
@@ -103,25 +104,45 @@ String firebaseJsVersion() {
   return match.group(1)!;
 }
 
-/// The template with [version], [paths] and [firebase] in place of its
-/// placeholders.
+/// The engine a finished build runs on, from its flutter_bootstrap.js: the
+/// name of the folder its CanvasKit is loaded from.
+String engineRevision(String bootstrap) {
+  final match = RegExp(
+    r'"engineRevision":"([0-9a-f]{40})"',
+  ).firstMatch(bootstrap);
+  if (match == null) {
+    throw StateError('flutter_bootstrap.js no longer names its engine.');
+  }
+  return match.group(1)!;
+}
+
+/// The template with [version], [paths], [firebase] and [engine] in place of
+/// its placeholders.
 String stamp(
   String template, {
   required String version,
   required List<String> paths,
   required List<String> firebase,
+  required String engine,
 }) {
   const versionMark = "'__APP_VERSION__'";
   const shellMark = '/* __APP_SHELL__ */ []';
   const firebaseMark = '/* __APP_FIREBASE__ */ []';
-  if (![versionMark, shellMark, firebaseMark].every(template.contains)) {
+  const engineMark = "'__APP_ENGINE__'";
+  if (![
+    versionMark,
+    shellMark,
+    firebaseMark,
+    engineMark,
+  ].every(template.contains)) {
     throw StateError('app_sw.js has no placeholders to fill — stamped twice?');
   }
   const json = JsonEncoder.withIndent('  ');
   return template
       .replaceFirst(versionMark, "'$version'")
       .replaceFirst(shellMark, json.convert(paths))
-      .replaceFirst(firebaseMark, json.convert(firebase));
+      .replaceFirst(firebaseMark, json.convert(firebase))
+      .replaceFirst(engineMark, "'$engine'");
 }
 
 void main(List<String> args) {
@@ -153,6 +174,10 @@ void main(List<String> args) {
     exit(1);
   }
 
+  final engine = engineRevision(
+    File('${root.path}/flutter_bootstrap.js').readAsStringSync(),
+  );
+
   final version = shellVersion(files);
   final paths = [for (final f in files) f.path];
   worker.writeAsStringSync(
@@ -161,11 +186,12 @@ void main(List<String> args) {
       version: version,
       paths: paths,
       firebase: firebaseUrls(firebase),
+      engine: engine,
     ),
   );
   final kb = files.fold<int>(0, (sum, f) => sum + f.bytes.length) ~/ 1024;
   stdout.writeln(
     'app_sw.js: version $version, ${paths.length} files, $kb KB to cache, '
-    'and Firebase JS $firebase.',
+    'Firebase JS $firebase, engine ${engine.substring(0, 10)}.',
   );
 }
