@@ -82,10 +82,13 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
       );
       return;
     }
-    saveAndClose(
+    addAndClose(
       context,
-      () => repo.addNow(event).written,
+      write: () => repo.addNow(event),
+      undo: repo.delete,
+      saved: '${DiaperFormat.typeLabel(event.type)} diaper logged',
       failure: 'Could not save the diaper change',
+      undoFailure: 'Could not take the diaper change back',
     );
   }
 

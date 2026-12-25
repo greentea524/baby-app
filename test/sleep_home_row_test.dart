@@ -98,17 +98,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // The row changing is the confirmation: no bar over the bottom of Home.
-  testWidgets('starting one writes it, without a bar', (tester) async {
+  testWidgets('starting one writes it, and Undo takes it back', (tester) async {
     final repo = _RecordingSleeps();
     await pumpHome(tester, repo: repo);
     await tester.tap(find.byKey(const ValueKey('sleep-start-now')));
     await tester.pumpAndSettle();
     expect(repo.added.single.end, isNull);
+    expect(find.text('Sleep started'), findsOneWidget);
+    // Along the top, not over the bottom of Home.
     expect(find.byType(SnackBar), findsNothing);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(repo.deleted, ['s1']);
   });
 
-  testWidgets('waking ends that one, without a bar', (tester) async {
+  testWidgets('waking ends that one, and Undo puts it back to asleep', (
+    tester,
+  ) async {
     final repo = _RecordingSleeps();
     await pumpHome(
       tester,
@@ -121,7 +128,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.ended.keys, ['s1']);
     expect(repo.ended['s1'], isNotNull);
+    expect(find.textContaining('Slept '), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(repo.ended['s1'], isNull);
   });
 
   testWidgets('awake: how long since waking, and what the last sleep was', (
@@ -192,6 +204,7 @@ class _RecordingSleeps extends SleepRepository {
   _RecordingSleeps() : super(_NoFirestore(), 'baby1', 'alice');
 
   final added = <SleepEvent>[];
+  final deleted = <String>[];
   final ended = <String, DateTime?>{};
 
   @override
@@ -199,6 +212,9 @@ class _RecordingSleeps extends SleepRepository {
     added.add(event);
     return (id: 's1', written: Future.value());
   }
+
+  @override
+  Future<void> delete(String id) async => deleted.add(id);
 
   @override
   Future<void> setEnd(String id, DateTime? at) async => ended[id] = at;
