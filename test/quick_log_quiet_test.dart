@@ -26,7 +26,8 @@ import 'package:baby_app/features/feeding/feeding_quick_log.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
 import 'package:baby_app/features/pumping/pumping_quick_log.dart';
 
-/// Quick-log Undo toasts and subtle haptic feedback on primary logging actions (#55).
+/// Logging says nothing when it works: no bar over the next thing to tap. The
+/// entry showing up is the confirmation, with a light haptic (#55).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -91,9 +92,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('new bottle feed shows Undo toast and deletes on tap', (
-    tester,
-  ) async {
+  testWidgets('a new bottle feed saves without a bar', (tester) async {
     final haptics = captureHaptics();
     final feeds = _RecordingFeeds();
     await pumpHost(
@@ -111,15 +110,10 @@ void main() {
 
     expect(feeds.added, hasLength(1));
     expect(haptics, contains('HapticFeedbackType.lightImpact'));
-    expect(find.text('Bottle logged'), findsOneWidget);
-    expect(find.text('Undo'), findsOneWidget);
-
-    await tester.tap(find.text('Undo'));
-    await tester.pumpAndSettle();
-    expect(feeds.deleted, ['f1']);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('editing an existing feed does not offer Undo', (tester) async {
+  testWidgets('nor does editing an existing feed', (tester) async {
     final feeds = _RecordingFeeds();
     final existing = FeedingEvent(
       id: 'f9',
@@ -143,9 +137,7 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('new diaper shows type confirmation and deletes on Undo', (
-    tester,
-  ) async {
+  testWidgets('a new diaper saves without a bar', (tester) async {
     final diapers = _RecordingDiapers();
     await pumpHost(
       tester,
@@ -160,46 +152,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(diapers.added, hasLength(1));
-    expect(find.text('Wet diaper logged'), findsOneWidget);
-    expect(find.text('Undo'), findsOneWidget);
-
-    await tester.tap(find.text('Undo'));
-    await tester.pumpAndSettle();
-    expect(diapers.deleted, ['d1']);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets(
-    'new pumping session deletes both pump and bottled milk on Undo',
-    (tester) async {
-      final pumps = _RecordingPumps();
-      final fridge = _RecordingFridge();
-      await pumpHost(
-        tester,
-        feeds: _RecordingFeeds(),
-        diapers: _RecordingDiapers(),
-        pumps: pumps,
-        fridge: fridge,
-        prefs: {'show_fridge': true},
-        onOpen: showPumpingQuickLog,
-      );
+  testWidgets('a new pumping session and its bottle save without a bar', (
+    tester,
+  ) async {
+    final pumps = _RecordingPumps();
+    final fridge = _RecordingFridge();
+    await pumpHost(
+      tester,
+      feeds: _RecordingFeeds(),
+      diapers: _RecordingDiapers(),
+      pumps: pumps,
+      fridge: fridge,
+      prefs: {'show_fridge': true},
+      onOpen: showPumpingQuickLog,
+    );
 
-      await tester.enterText(find.byType(TextField).first, '90');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add to the fridge'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-      await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '90');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to the fridge'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
 
-      expect(pumps.added, hasLength(1));
-      expect(fridge.added, hasLength(1));
-      expect(find.text('Pumping logged'), findsOneWidget);
-
-      await tester.tap(find.text('Undo'));
-      await tester.pumpAndSettle();
-      expect(pumps.deleted, ['p1']);
-      expect(fridge.deleted, ['b1']);
-    },
-  );
+    expect(pumps.added, hasLength(1));
+    expect(fridge.added, hasLength(1));
+    expect(fridge.added.single.pumpId, 'p1');
+    expect(find.byType(SnackBar), findsNothing);
+  });
 
   testWidgets('Home + icon and checklist chip emit selection click haptics', (
     tester,

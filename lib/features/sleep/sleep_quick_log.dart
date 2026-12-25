@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/sleep_event.dart';
 import '../../data/repositories/repository_providers.dart';
-import '../common/action_snack_bar.dart';
 import '../common/app_sheet.dart';
 import '../common/delete_entry_button.dart';
 import '../common/event_time_row.dart';
@@ -16,8 +15,9 @@ import 'sleep_format.dart';
 /// Starts a sleep now: the one-tap way in, from Home.
 ///
 /// Written straight away with no sheet, since the moment to tap it is the
-/// moment the baby has just gone down and the phone is in one hand. Undo
-/// takes it back, for a tap that missed.
+/// moment the baby has just gone down and the phone is in one hand. The
+/// running timer on Home is the confirmation; a tap that missed is deleted
+/// from the sleep's own row.
 void startSleep(BuildContext context, WidgetRef ref) {
   final repo = ref.read(sleepRepositoryProvider);
   final messenger = ScaffoldMessenger.of(context);
@@ -26,24 +26,15 @@ void startSleep(BuildContext context, WidgetRef ref) {
     return;
   }
   unawaited(HapticFeedback.lightImpact());
-  final added = repo.addNow(SleepEvent(id: '', start: DateTime.now()));
-  _report(added.written, messenger, 'Could not start the sleep');
-  messenger.showSnackBar(
-    actionSnackBar(
-      content: const Text('Asleep — sleep timer started'),
-      actionLabel: 'Undo',
-      onAction: () => _report(
-        repo.delete(added.id),
-        messenger,
-        'Could not take the sleep back',
-      ),
-      duration: const Duration(seconds: 4),
-    ),
+  _report(
+    repo.addNow(SleepEvent(id: '', start: DateTime.now())).written,
+    messenger,
+    'Could not start the sleep',
   );
 }
 
-/// Ends [sleep] now, saying how long it ran, with an undo that puts it back
-/// to still asleep.
+/// Ends [sleep] now. Ended by mistake, its sheet has "Still asleep" to put it
+/// back.
 void endSleep(BuildContext context, WidgetRef ref, SleepEvent sleep) {
   final repo = ref.read(sleepRepositoryProvider);
   final messenger = ScaffoldMessenger.of(context);
@@ -59,16 +50,6 @@ void endSleep(BuildContext context, WidgetRef ref, SleepEvent sleep) {
       ? now
       : sleep.start.add(const Duration(minutes: 1));
   _report(repo.setEnd(sleep.id, end), messenger, 'Could not end the sleep');
-  final slept = SleepFormat.length(end.difference(sleep.start));
-  messenger.showSnackBar(
-    actionSnackBar(
-      content: Text('Awake — slept $slept'),
-      actionLabel: 'Undo',
-      onAction: () =>
-          _report(repo.setEnd(sleep.id, null), messenger, 'Could not undo'),
-      duration: const Duration(seconds: 4),
-    ),
-  );
 }
 
 /// Not awaited (#21): offline, the write finishes when the device is next

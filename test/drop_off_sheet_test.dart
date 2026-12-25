@@ -13,7 +13,6 @@ import 'package:baby_app/features/away/drop_off.dart';
 
 class _FakeStays implements StaysRepository {
   final added = <CareStay>[];
-  final deleted = <String>[];
 
   @override
   ({String id, Future<void> written}) addNow(CareStay stay) {
@@ -22,14 +21,11 @@ class _FakeStays implements StaysRepository {
   }
 
   @override
-  Future<void> delete(String id) async => deleted.add(id);
-
-  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// "Dropped off with …" goes away by itself, and can be closed (it used to
-/// stay on screen until Undo was tapped).
+/// Dropping off says nothing when it works, and the sheet says when the first
+/// auto feed is.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -72,30 +68,12 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(stays.added, hasLength(1));
-    expect(find.textContaining('Dropped off'), findsOneWidget);
     return stays;
   }
 
-  testWidgets('it goes by itself after a few seconds', (tester) async {
+  testWidgets('saves without a bar', (tester) async {
     await dropOff(tester);
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Dropped off'), findsNothing);
-  });
-
-  testWidgets('its ✕ closes it straight away', (tester) async {
-    final stays = await dropOff(tester);
-    await tester.tap(find.byIcon(Icons.close));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Dropped off'), findsNothing);
-    expect(stays.deleted, isEmpty);
-  });
-
-  testWidgets('Undo still takes the drop-off back', (tester) async {
-    final stays = await dropOff(tester);
-    await tester.tap(find.text('Undo'));
-    await tester.pumpAndSettle();
-    expect(stays.deleted, ['st1']);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   group('the sheet says when the first auto feed is', () {

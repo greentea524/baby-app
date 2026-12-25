@@ -287,7 +287,7 @@ void main() {
       );
     });
 
-    testWidgets('one tap ticks it, with an undo', (tester) async {
+    testWidgets('one tap ticks it, without a bar', (tester) async {
       final repo = await pumpCard(tester);
       await tester.tap(find.text('Bath'));
       await tester.pumpAndSettle();
@@ -295,11 +295,7 @@ void main() {
       expect(repo.added.single.itemId, 'bath');
       // Its name goes with it, for the activity log.
       expect(repo.added.single.label, 'Bath');
-      expect(find.text('Bath done'), findsOneWidget);
-
-      await tester.tap(find.text('Undo'));
-      await tester.pump();
-      expect(repo.deleted, ['new-1']);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('a ticked item says when and by whom, and can be unticked', (
@@ -355,7 +351,7 @@ void main() {
         expect(find.text('DAILY · 0 OF 1'), findsOneWidget);
       });
 
-      testWidgets('each tap adds one, and says which', (tester) async {
+      testWidgets('each tap adds one, without a bar', (tester) async {
         final repo = await pumpCard(
           tester,
           items: const [tummy],
@@ -364,7 +360,7 @@ void main() {
         await tester.tap(find.text('Tummy time 2/5'));
         await tester.pumpAndSettle();
         expect(repo.added.single.itemId, 'tummy-time');
-        expect(find.text('Tummy time 3 of 5'), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
       });
 
       testWidgets('is ticked once they are all in', (tester) async {
