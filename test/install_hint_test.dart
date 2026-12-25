@@ -6,7 +6,7 @@ import 'package:baby_app/data/repositories/repository_providers.dart';
 import 'package:baby_app/features/auth/login_screen.dart';
 import 'package:baby_app/features/install/install_guide.dart';
 import 'package:baby_app/features/settings/settings_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

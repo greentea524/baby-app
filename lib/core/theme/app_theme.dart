@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Central light/dark theme (KAN-142, refined in KAN-167). Both brightnesses
 /// derive from one seed so they stay consistent, with component tweaks that
@@ -63,6 +63,13 @@ abstract final class AppTheme {
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
       ),
+      // How far the page dims behind a form or a picker. Said here because the
+      // default has moved: material_ui dims it by 32%, where it was 54%, and
+      // the form stood out less from the page behind it.
+      bottomSheetTheme: const BottomSheetThemeData(
+        modalBarrierColor: Colors.black54,
+      ),
+      dialogTheme: const DialogThemeData(barrierColor: Colors.black54),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

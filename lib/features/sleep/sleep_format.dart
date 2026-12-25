@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/sleep_event.dart';
 import '../timeline/timeline_format.dart';

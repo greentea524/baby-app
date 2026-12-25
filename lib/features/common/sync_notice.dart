@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Snapshot sync metadata shared across Home and Fridge (#58): whether data
 /// came only from the local cache (`fromCache`) and whether local writes have

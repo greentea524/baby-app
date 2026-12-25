@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One stretch of a [BandedTrack]: from [from] to [to] along it, 0 at the
 /// left end and 1 at the right, in [colour].
