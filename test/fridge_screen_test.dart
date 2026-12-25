@@ -1289,17 +1289,10 @@ void main() {
       // That bottle, and only that one. And no message: the bottle leaving
       // is the answer.
       expect(repo.deleted, ['old']);
-      // As fed, in the fridge's history, with a brief confirmation bar so an
-      // accidental tap can be undone.
+      // As fed, in the fridge's history.
       expect(repo.finished, ['old']);
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('Bottle logged'), findsOneWidget);
-      expect(find.text('Undo'), findsOneWidget);
-
-      await tester.tap(find.text('Undo'));
-      await tester.pumpAndSettle();
-      expect(feeds.deleted, ['feed1']);
-      expect(repo.restored, ['old']);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('logs what was drunk, when not all of it was', (tester) async {

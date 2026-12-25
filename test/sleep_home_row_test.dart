@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:baby_app/core/theme/theme_mode_provider.dart';
 import 'package:baby_app/data/models/baby.dart';
 import 'package:baby_app/data/models/sleep_event.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
+import 'package:baby_app/data/repositories/sleep_repository.dart';
 import 'package:baby_app/features/home/home_screen.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
 import 'package:baby_app/features/reminders/feed_prediction.dart';
@@ -34,6 +36,7 @@ void main() {
     Map<String, Object> prefs = const {},
     double textScale = 1.0,
     Size size = const Size(390, 844),
+    SleepRepository? repo,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     final stored = await SharedPreferences.getInstance();
@@ -48,6 +51,7 @@ void main() {
           authStateProvider.overrideWith((ref) => Stream.value(null)),
           babiesStreamProvider.overrideWith((ref) => Stream.value([baby])),
           recentSleepsProvider.overrideWith((ref) => Stream.value(sleeps)),
+          if (repo != null) sleepRepositoryProvider.overrideWithValue(repo),
         ],
         child: MaterialApp(
           home: Builder(
@@ -92,6 +96,32 @@ void main() {
     expect(find.byKey(const ValueKey('sleep-woke-now')), findsOneWidget);
     expect(find.byKey(const ValueKey('sleep-start-now')), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  // The row changing is the confirmation: no bar over the bottom of Home.
+  testWidgets('starting one writes it, without a bar', (tester) async {
+    final repo = _RecordingSleeps();
+    await pumpHome(tester, repo: repo);
+    await tester.tap(find.byKey(const ValueKey('sleep-start-now')));
+    await tester.pumpAndSettle();
+    expect(repo.added.single.end, isNull);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('waking ends that one, without a bar', (tester) async {
+    final repo = _RecordingSleeps();
+    await pumpHome(
+      tester,
+      repo: repo,
+      sleeps: [
+        SleepEvent(id: 's1', start: now.subtract(const Duration(minutes: 42))),
+      ],
+    );
+    await tester.tap(find.byKey(const ValueKey('sleep-woke-now')));
+    await tester.pumpAndSettle();
+    expect(repo.ended.keys, ['s1']);
+    expect(repo.ended['s1'], isNotNull);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('awake: how long since waking, and what the last sleep was', (
@@ -156,4 +186,26 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+}
+
+class _RecordingSleeps extends SleepRepository {
+  _RecordingSleeps() : super(_NoFirestore(), 'baby1', 'alice');
+
+  final added = <SleepEvent>[];
+  final ended = <String, DateTime?>{};
+
+  @override
+  ({String id, Future<void> written}) addNow(SleepEvent event) {
+    added.add(event);
+    return (id: 's1', written: Future.value());
+  }
+
+  @override
+  Future<void> setEnd(String id, DateTime? at) async => ended[id] = at;
+}
+
+class _NoFirestore implements FirebaseFirestore {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName}');
 }
