@@ -22,9 +22,9 @@ import 'fridge_order.dart';
 /// there and what happened to it, on one page. Not in the activity log. The
 /// log is what happened to the baby; this is the shelf's own bookkeeping.
 ///
-/// A removed bottle can be put back from here, as it was: the answer to a
-/// tap on the wrong bottle, without a confirmation every time one is taken
-/// out. Nothing at all while there is nothing to say.
+/// A removed or finished bottle can be put back from here, as it was: the
+/// answer to a tap on the wrong bottle, without a confirmation every time one
+/// is taken out. Nothing at all while there is nothing to say.
 class FridgeHistory extends ConsumerWidget {
   const FridgeHistory({super.key, this.now});
 
@@ -57,14 +57,14 @@ class FridgeHistory extends ConsumerWidget {
     if (entries.isEmpty && pumps.isEmpty) {
       return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
-    // A removed bottle can come back while it is off the shelf and
-    // nothing has happened to it since — its latest entry, newest
-    // first being the order they come in.
+    // A removed or finished bottle can come back while it is off the
+    // shelf and nothing has happened to it since — its latest entry,
+    // newest first being the order they come in.
     final latest = <String>{};
     final canPutBack = <String>{};
     for (final e in entries) {
       if (latest.add(e.bottleId) &&
-          e.action == FridgeAction.removed &&
+          (e.action == FridgeAction.removed || e.action == FridgeAction.fed) &&
           !shelf.contains(e.bottleId)) {
         canPutBack.add(e.id);
       }
@@ -140,14 +140,17 @@ class FridgeHistory extends ConsumerWidget {
     return SliverList(delegate: SliverChildListDelegate(rows));
   }
 
-  /// Puts [removed] back on the shelf. Not waited on, like every write: the
-  /// shelf has it from the local cache at once.
-  void _putBack(BuildContext context, WidgetRef ref, FridgeLogEntry removed) {
+  /// Puts the bottle [taken] off the shelf back on it. Not waited on, like
+  /// every write: the shelf has it from the local cache at once.
+  ///
+  /// A finished one leaves its feed logged, which is said: nothing ties the
+  /// two together, and the feed may be right and only the bottle wrong.
+  void _putBack(BuildContext context, WidgetRef ref, FridgeLogEntry taken) {
     final repo = ref.read(fridgeRepositoryProvider);
     if (repo == null) return;
     final messenger = ScaffoldMessenger.of(context);
     unawaited(
-      Future.sync(() => repo.restore(removed)).catchError((Object e) {
+      Future.sync(() => repo.restore(taken)).catchError((Object e) {
         messenger.showSnackBar(
           SnackBar(content: Text('Could not put the bottle back: $e')),
         );
@@ -155,7 +158,15 @@ class FridgeHistory extends ConsumerWidget {
     );
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Back in the fridge')));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            taken.action == FridgeAction.fed
+                ? 'Back in the fridge. Its feed is still in the timeline.'
+                : 'Back in the fridge',
+          ),
+        ),
+      );
   }
 }
 
@@ -200,8 +211,9 @@ class _EntryTile extends ConsumerWidget {
   /// The pump session the bottle is from, when it says and it is recent.
   final PumpingEvent? from;
 
-  /// Puts a removed bottle back. Null where it cannot come back: it is on
-  /// the shelf again, or something has happened to it since.
+  /// Puts the bottle back. Null where it cannot come back: it was neither
+  /// removed nor finished, it is on the shelf again, or something has
+  /// happened to it since.
   final VoidCallback? onPutBack;
 
   @override

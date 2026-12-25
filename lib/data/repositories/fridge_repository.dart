@@ -122,7 +122,7 @@ class FridgeRepository extends EventRepository<FridgeBottle> {
     await batch.commit();
   }
 
-  /// Puts a removed bottle back as it was, under its old id.
+  /// Puts a removed or finished bottle back as it was, under its old id.
   Future<void> restore(FridgeLogEntry removed) {
     final bottle = removed.bottle;
     return (firestore.batch()
