@@ -15,6 +15,12 @@
     "firebase-tools": "^16.0.1"
   },
   "overrides": {
-    "@grpc/grpc-js": "^1.14.6"
+    "@grpc/grpc-js": "^1.14.6",
+    "archiver-utils": {
+      "glob": "^14.0.6"
+    },
+    "exegesis": {
+      "glob": "^14.0.6"
+    }
   }
 }
