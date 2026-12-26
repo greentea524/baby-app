@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../data/models/baby.dart';
 import '../../data/repositories/baby_data.dart';
@@ -99,7 +100,12 @@ class _DeleteBabyScreenState extends ConsumerState<DeleteBabyScreen> {
     final isOwner = myUid != null && widget.baby.isOwner(myUid);
 
     return Scaffold(
-      appBar: AppBar(title: Text('Delete ${widget.baby.name}')),
+      appBar: AppBar(
+        title: PageTitle(
+          'Delete a baby',
+          child: Text('Delete ${widget.baby.name}'),
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

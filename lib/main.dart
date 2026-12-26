@@ -1,11 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/accessibility/focus_ring.dart';
+import 'core/accessibility/page_title.dart';
 import 'core/app_check.dart';
-import 'core/app_info.dart';
 import 'core/auth/auth_domain.dart';
 import 'core/launch_action.dart';
 import 'core/layout/content_width.dart';
@@ -62,6 +65,12 @@ Future<void> main() async {
     ),
   );
 
+  // On the web Flutter describes the app to a screen reader only once someone
+  // has found and pressed a hidden "Enable accessibility" button. Until then
+  // there is nothing on the page to read, so it is on from the start. Phones'
+  // own apps ask for it by themselves when a screen reader is running.
+  if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
+
   // Everything above this line happens behind the HTML loading screen: the
   // engine boot, then Firebase and the stored preferences awaited here. Take
   // it down only once there is a real frame behind it.
@@ -83,16 +92,20 @@ class BabyApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final seed = ref.watch(accentProvider).seed;
 
-    return MaterialApp.router(
-      title: appName,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(seed),
-      darkTheme: AppTheme.dark(seed),
-      themeMode: themeMode,
-      routerConfig: router,
-      // Every route, and every sheet and dialog opened inside one.
-      builder: (context, child) => AppUpdatePrompt(
-        child: ContentWidth(child: child ?? const SizedBox()),
+    return PageTitles(
+      child: MaterialApp.router(
+        onGenerateTitle: PageTitles.of,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(seed),
+        darkTheme: AppTheme.dark(seed),
+        themeMode: themeMode,
+        routerConfig: router,
+        // Every route, and every sheet and dialog opened inside one.
+        builder: (context, child) => FocusRing(
+          child: AppUpdatePrompt(
+            child: ContentWidth(child: child ?? const SizedBox()),
+          ),
+        ),
       ),
     );
   }

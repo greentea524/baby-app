@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../../data/models/appointment.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../common/event_tile.dart';
@@ -20,7 +21,7 @@ class AppointmentsScreen extends ConsumerWidget {
     final appointmentsAsync = ref.watch(appointmentsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Visits')),
+      appBar: AppBar(title: const PageTitle('Visits')),
       floatingActionButton: baby == null
           ? null
           : FloatingActionButton.extended(

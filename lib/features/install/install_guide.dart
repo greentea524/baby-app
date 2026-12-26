@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../../core/app_info.dart';
 import '../../core/theme/theme_mode_provider.dart';
 import '../../core/web/browser_env.dart';
@@ -346,7 +347,7 @@ class _InstallGuideScreenState extends ConsumerState<InstallGuideScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
+        title: PageTitle(
           _platform == InstallPlatform.desktop
               ? 'Install $appName'
               : 'Add to Home Screen',

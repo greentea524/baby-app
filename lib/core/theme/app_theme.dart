@@ -62,6 +62,11 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
+        // Which box is being typed in, by keyboard as much as by touch.
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.primary, width: 2),
+        ),
       ),
       // How far the page dims behind a form or a picker. Said here because the
       // default has moved: material_ui dims it by 32%, where it was 54%, and
@@ -74,8 +79,14 @@ abstract final class AppTheme {
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(visualDensity: VisualDensity.compact),
+      // Drawn the full 40 high it takes up. Compact ones were drawn 32 high
+      // inside the same 40, and a label that ran to a second line had its top
+      // and bottom cut off by the difference.
+      segmentedButtonTheme: const SegmentedButtonThemeData(
+        style: ButtonStyle(
+          visualDensity: VisualDensity(horizontal: -2),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
       ),
     );
   }

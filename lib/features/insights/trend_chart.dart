@@ -191,6 +191,11 @@ class _TrendChartState extends State<TrendChart> {
                 // flattened into one unreadable announcement.
                 explicitChildNodes: true,
                 child: GestureDetector(
+                  // The bars below are buttons in their own right. Left in,
+                  // this was one more over the top of them, with no name —
+                  // and on the web a tap given to it comes without saying
+                  // where it was, which picks the wrong bar.
+                  excludeFromSemantics: true,
                   onTapUp: (d) => _handleTap(d.localPosition, size, geometry),
                   child: CustomPaint(
                     painter: _TrendChartPainter(

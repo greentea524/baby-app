@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../../core/format/unit_system.dart';
 import '../../data/models/baby.dart';
 import '../../data/models/growth_measurement.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../common/event_tile.dart';
+import '../common/fitted_segments.dart';
 import '../common/retryable_error.dart';
 import 'growth_chart.dart';
 import 'growth_log_sheet.dart';
@@ -33,7 +35,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
     final measurementsAsync = ref.watch(growthMeasurementsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Growth')),
+      appBar: AppBar(title: const PageTitle('Growth')),
       floatingActionButton: baby == null
           ? null
           : FloatingActionButton.extended(
@@ -74,7 +76,7 @@ class _GrowthScreenState extends ConsumerState<GrowthScreen> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: SegmentedButton<GrowthMetric>(
+                      child: FittedSegments<GrowthMetric>(
                         segments: [
                           for (final m in GrowthMetric.values)
                             ButtonSegment(value: m, label: Text(m.label)),

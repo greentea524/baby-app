@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../../core/format/unit_system.dart';
 import '../../core/router/app_router.dart';
 import '../../core/format/volume_format.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../checklist/checklist_insights.dart';
+import '../common/fitted_segments.dart';
 import '../common/retryable_error.dart';
 import '../home/home_prefs.dart';
 import '../sleep/sleep_format.dart';
@@ -57,7 +59,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Insights'),
+        title: const PageTitle('Insights'),
         actions: [
           // Pull-to-refresh below needs a touch drag, which a mouse cannot
           // do — and this app is web-first.
@@ -82,7 +84,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                   child: Row(
                     children: [
                       Flexible(
-                        child: SegmentedButton<InsightsRange>(
+                        child: FittedSegments<InsightsRange>(
                           segments: [
                             for (final r in InsightsRange.values)
                               ButtonSegment(value: r, label: Text(r.label)),
@@ -393,9 +395,6 @@ class _Trends extends ConsumerWidget {
             alignment: Alignment.centerLeft,
             child: SegmentedButton<FeedMeasure>(
               key: const ValueKey('feed-measure'),
-              style: const ButtonStyle(
-                visualDensity: VisualDensity(horizontal: -2, vertical: -2),
-              ),
               showSelectedIcon: false,
               segments: [
                 for (final m in measures)

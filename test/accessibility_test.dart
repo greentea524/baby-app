@@ -1,0 +1,555 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:baby_app/core/accessibility/focus_ring.dart';
+import 'package:baby_app/core/auth/auth_providers.dart';
+import 'package:baby_app/core/format/unit_system.dart';
+import 'package:baby_app/core/router/app_router.dart';
+import 'package:baby_app/core/theme/app_theme.dart';
+import 'package:baby_app/core/theme/theme_mode_provider.dart';
+import 'package:baby_app/data/models/diaper_event.dart';
+import 'package:baby_app/features/common/event_tile.dart';
+import 'package:baby_app/features/common/fitted_segments.dart';
+import 'package:baby_app/features/common/undo_banner.dart';
+import 'package:baby_app/features/diaper/diaper_quick_log.dart';
+import 'package:baby_app/features/growth/growth_chart.dart';
+import 'package:baby_app/features/growth/growth_metric.dart';
+import 'package:baby_app/features/home/home_prefs.dart';
+import 'package:baby_app/features/insights/trend_chart.dart';
+import 'package:baby_app/data/repositories/repository_providers.dart';
+import 'package:baby_app/features/settings/home_row_order_screen.dart';
+import 'package:baby_app/main.dart';
+
+/// Using the app by keyboard, by screen reader, and at a large text size.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  void screen(WidgetTester tester, {double width = 390, double text = 1}) {
+    tester.view.physicalSize = Size(width, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = text;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  /// The real app, on this device only so that nothing here needs Firebase.
+  Future<GoRouter> pumpApp(WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({'local_only_mode': true});
+    final stored = await SharedPreferences.getInstance();
+    screen(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(stored),
+          authStateProvider.overrideWith((ref) => Stream.value(null)),
+          // None of this is about the account's reminder settings.
+          notificationPrefsProvider.overrideWith((ref) => const Stream.empty()),
+        ],
+        child: const BabyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return ProviderScope.containerOf(
+      tester.element(find.byType(BabyApp)),
+    ).read(routerProvider);
+  }
+
+  group('the ring round what the keyboard is on', () {
+    Rect? ring(WidgetTester tester) {
+      final paint = tester.widget<CustomPaint>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is CustomPaint &&
+              '${w.foregroundPainter}'.contains('FocusRing'),
+        ),
+      );
+      final at = (paint.foregroundPainter! as dynamic).at;
+      return (at as ValueNotifier<Rect?>).value;
+    }
+
+    Future<void> pumpButtons(WidgetTester tester) => tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => FocusRing(child: child!),
+        home: Scaffold(
+          body: Column(
+            children: [
+              const SizedBox(height: 20),
+              TextButton(onPressed: () {}, child: const Text('One')),
+              ListTile(title: const Text('Two'), onTap: () {}),
+              const TextField(),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('follows Tab, and goes at a tap', (tester) async {
+      await pumpButtons(tester);
+      expect(ring(tester), isNull);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final one = tester.getRect(find.widgetWithText(TextButton, 'One'));
+      expect(ring(tester)!.center, one.center);
+      expect(ring(tester)!.width, one.width + 4);
+
+      await tester.tap(find.text('Two'));
+      await tester.pumpAndSettle();
+      expect(ring(tester), isNull);
+    });
+
+    testWidgets('stays on the screen, and leaves a text box to its border', (
+      tester,
+    ) async {
+      await pumpButtons(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      // A row as wide as the screen, with the ring just inside.
+      final two = tester.getRect(find.widgetWithText(ListTile, 'Two'));
+      expect(two.width, 800);
+      expect(ring(tester)!.left, greaterThan(0));
+      expect(ring(tester)!.right, lessThan(800));
+      expect(ring(tester)!.center.dy, two.center.dy);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(ring(tester), isNull);
+    });
+
+    testWidgets('shows up on the page, light and dark', (tester) async {
+      for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+        final scheme = theme.colorScheme;
+        final a = scheme.primary.computeLuminance() + 0.05;
+        final b = scheme.surface.computeLuminance() + 0.05;
+        // The least that can be relied on to be seen.
+        expect(a > b ? a / b : b / a, greaterThanOrEqualTo(3));
+      }
+    });
+  });
+
+  testWidgets('the browser tab is named after the screen', (tester) async {
+    final router = await pumpApp(tester);
+    String title() => tester.widget<Title>(find.byType(Title)).title;
+    expect(title(), 'Home · Baby App');
+
+    router.push(AppRoutes.settings);
+    await tester.pumpAndSettle();
+    expect(title(), 'Settings · Baby App');
+
+    // Opened from there with a navigator, not the router.
+    await tester.scrollUntilVisible(find.text('Home rows'), 200);
+    await tester.tap(find.text('Home rows'));
+    await tester.pumpAndSettle();
+    expect(title(), 'Home rows · Baby App');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(title(), 'Settings · Baby App');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(title(), 'Home · Baby App');
+
+    for (final label in ['Insights', 'Growth', 'Home']) {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text(label),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(title(), '$label · Baby App');
+    }
+  });
+
+  testWidgets('the timeline has a heading, with its day button inside', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final router = await pumpApp(tester);
+    router.push(AppRoutes.timeline);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Timeline')),
+      isSemantics(label: 'Timeline', isHeader: true, isButton: false),
+    );
+    // Without a level, a heading with a button in it is not one in a browser.
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('Timeline'))
+          .getSemanticsData()
+          .headingLevel,
+      2,
+    );
+    expect(
+      tester.getSemantics(find.widgetWithText(TextButton, 'Today')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    handle.dispose();
+  });
+
+  group('moving a row without dragging it', () {
+    Future<List<HomeRow> Function()> pumpRows(WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final stored = await SharedPreferences.getInstance();
+      screen(tester);
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(stored),
+          authStateProvider.overrideWith((ref) => Stream.value(null)),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: HomeRowOrderScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return () => container.read(homeRowOrderProvider);
+    }
+
+    testWidgets('by a tap on its handle, and it says where it went', (
+      tester,
+    ) async {
+      final order = await pumpRows(tester);
+      expect(order().take(2), [HomeRow.feed, HomeRow.diaper]);
+
+      await tester.tap(find.byTooltip('Move ${HomeRow.diaper.label}'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move up'));
+      await tester.pumpAndSettle();
+      expect(order().take(2), [HomeRow.diaper, HomeRow.feed]);
+      expect(tester.takeAnnouncements().map((a) => a.message), [
+        '${HomeRow.diaper.label} is now 1 of 5',
+      ]);
+
+      // Nowhere further up to go, so it does nothing.
+      await tester.tap(find.byTooltip('Move ${HomeRow.diaper.label}'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move up'));
+      await tester.pumpAndSettle();
+      expect(order().first, HomeRow.diaper);
+    });
+
+    testWidgets('and by keyboard, one place after another', (tester) async {
+      final order = await pumpRows(tester);
+      // On to the first row's handle, past Back's place and Reset.
+      final handle = find.byTooltip('Move ${HomeRow.feed.label}');
+      bool onHandle() {
+        final at = FocusManager.instance.primaryFocus?.context;
+        return at != null &&
+            find
+                .descendant(
+                  of: handle,
+                  matching: find.byElementPredicate((e) => e == at),
+                )
+                .evaluate()
+                .isNotEmpty;
+      }
+
+      for (var i = 0; i < 6 && !onHandle(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(onHandle(), isTrue);
+
+      for (final place in [1, 2]) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        // "Move up" comes first, except in the top row, which has nowhere to
+        // go and so passes it by.
+        for (var i = 0; i < place; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(order()[place], HomeRow.feed);
+        // Still on it, ready to move it again.
+        expect(onHandle(), isTrue);
+      }
+    });
+  });
+
+  group('pickers', () {
+    /// What is drawn of the picker, and whether every label is inside it.
+    void expectWhole(WidgetTester tester, Finder picker) {
+      final box = tester.getRect(picker);
+      for (final e
+          in find
+              .descendant(of: picker, matching: find.byType(RichText))
+              .evaluate()) {
+        final words = e.renderObject! as RenderParagraph;
+        final text = words.text.toPlainText();
+        final at = words.localToGlobal(Offset.zero) & words.size;
+        expect(box.inflate(0.5).contains(at.topLeft), isTrue, reason: text);
+        expect(box.inflate(0.5).contains(at.bottomRight), isTrue, reason: text);
+        expect(
+          words.getMinIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(words.size.width + 0.5),
+          reason: '$text is broken in the middle of a word',
+        );
+        // Drawn over its full height: nothing of a second line is cut off.
+        expect(
+          words.getMaxIntrinsicHeight(words.size.width),
+          lessThanOrEqualTo(words.size.height + 0.5),
+          reason: text,
+        );
+      }
+    }
+
+    for (final (width, text) in [(390.0, 1.0), (320.0, 1.0), (390.0, 2.0)]) {
+      testWidgets('are whole ${width.round()} wide at ${text}x text', (
+        tester,
+      ) async {
+        screen(tester, width: width, text: text);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: FittedSegments<int>(
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('Day')),
+                    ButtonSegment(value: 1, label: Text('Week')),
+                    ButtonSegment(value: 2, label: Text('Month')),
+                  ],
+                  selected: const {1},
+                  onSelectionChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        expectWhole(tester, find.byType(SegmentedButton<int>));
+      });
+    }
+
+    testWidgets('go tighter before they are stacked', (tester) async {
+      Future<(Axis, bool)> at(double width) async {
+        screen(tester, width: width);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: FittedSegments<int>(
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('Day')),
+                  ButtonSegment(value: 1, label: Text('Month')),
+                ],
+                selected: const {1},
+                onSelectionChanged: (_) {},
+              ),
+            ),
+          ),
+        );
+        final picker = find.byType(SegmentedButton<int>);
+        expectWhole(tester, picker);
+        // The choice has its tick either way.
+        expect(find.byIcon(Icons.check), findsOneWidget);
+        final made = tester.widget<SegmentedButton<int>>(picker);
+        return (made.direction, made.style != null);
+      }
+
+      // The test font's letters are 14 wide: 70, and 19 for the tick, then 36
+      // of space or 16.
+      expect(await at(260), (Axis.horizontal, false));
+      expect(await at(230), (Axis.horizontal, true));
+      expect(await at(200), (Axis.vertical, false));
+    });
+
+    testWidgets('are drawn as tall as they are, so a second line shows', (
+      tester,
+    ) async {
+      // What cut "Wet + Dirty" and "Last 30 days" off at the top and bottom.
+      final style = AppTheme.light().segmentedButtonTheme.style!;
+      expect(style.tapTargetSize, MaterialTapTargetSize.shrinkWrap);
+      expect(style.visualDensity!.vertical, 0);
+    });
+
+    testWidgets('the diaper form has a single word for each kind', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final stored = await SharedPreferences.getInstance();
+      screen(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(stored),
+            authStateProvider.overrideWith((ref) => Stream.value(null)),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => showDiaperQuickLog(context),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      // "Wet + Dirty" ran to a second line in a third of a phone's width.
+      final picker = tester.widget<SegmentedButton<DiaperType>>(
+        find.byType(SegmentedButton<DiaperType>),
+      );
+      expect(
+        [for (final s in picker.segments) (s.label! as Text).data],
+        ['Wet', 'Dirty', 'Both'],
+      );
+    });
+  });
+
+  testWidgets('a row makes room for its time at a large text size', (
+    tester,
+  ) async {
+    Widget row() => MaterialApp(
+      home: Scaffold(
+        body: EventTile(
+          icon: Icons.event,
+          title: '4-month checkup and shots',
+          subtitle: 'Dr. Patel · Riverside Pediatrics',
+          trailing: 'Sun, Dec 13',
+          trailingDetail: 'Dec 13, 10:00 AM',
+          onTap: () {},
+          onDelete: () async {},
+        ),
+      ),
+    );
+    screen(tester);
+    await tester.pumpWidget(row());
+    expect(find.text('Dec 13, 10:00 AM'), findsOneWidget);
+
+    screen(tester, text: 2);
+    await tester.pumpWidget(row());
+    // Overflowing would have failed the test by itself.
+    expect(find.text('Sun, Dec 13 · Dec 13, 10:00 AM'), findsOneWidget);
+  });
+
+  testWidgets('the charts have no unnamed control over them', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              const TrendChart(
+                title: 'Feeds per day',
+                values: [4, 7, 2],
+                labels: ['Jul 1', 'Jul 2', 'Jul 3'],
+              ),
+              GrowthChart(
+                points: const [
+                  (ageMonths: 0, value: 3.4),
+                  (ageMonths: 2, value: 5.1),
+                ],
+                metric: GrowthMetric.weight,
+                units: UnitSystem.metric,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+  });
+
+  group('the Undo banner', () {
+    final banner = find.byKey(const ValueKey('undo-banner'));
+
+    Future<void> pumpBanner(
+      WidgetTester tester, {
+      Map<String, Object> prefs = const {},
+    }) async {
+      SharedPreferences.setMockInitialValues(prefs);
+      final stored = await SharedPreferences.getInstance();
+      screen(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(stored)],
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    onPressed: () => showUndoBanner(
+                      Overlay.of(context, rootOverlay: true),
+                      message: 'Bottle logged',
+                      onUndo: () {},
+                    ),
+                    child: const Text('Log'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Log'));
+      await tester.pumpAndSettle();
+      expect(banner, findsOneWidget);
+    }
+
+    Future<void> waitOut(WidgetTester tester) async {
+      await tester.pump(undoBannerDuration);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('waits while the mouse is on it', (tester) async {
+      await pumpBanner(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(banner));
+      addTearDown(mouse.removePointer);
+      await tester.pump();
+      await waitOut(tester);
+      expect(banner, findsOneWidget);
+
+      await mouse.moveTo(const Offset(10, 800));
+      await tester.pump();
+      await waitOut(tester);
+      expect(banner, findsNothing);
+    });
+
+    testWidgets('waits while a screen reader is on one of its buttons', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpBanner(tester);
+      tester.semantics.performAction(
+        find.semantics.byLabel('Undo'),
+        SemanticsAction.focus,
+      );
+      await tester.pump();
+      await waitOut(tester);
+      expect(banner, findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(banner, findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('waits to be closed, where that is asked for', (tester) async {
+      await pumpBanner(tester, prefs: {'keep_undo_banner': true});
+      await waitOut(tester);
+      await waitOut(tester);
+      expect(banner, findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(banner, findsNothing);
+    });
+  });
+}

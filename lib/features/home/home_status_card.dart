@@ -1138,7 +1138,9 @@ class DueChip extends StatelessWidget {
                 color: foreground,
                 fontWeight: FontWeight.w600,
               ),
-              maxLines: 2,
+              // Three, as on the chip: the clock time is the end of the line, and
+              // at a large text size two lines lost its AM or PM.
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
           ),

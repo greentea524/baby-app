@@ -1,9 +1,35 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme/theme_mode_provider.dart';
 
 /// How long a [showUndoBanner] stays if nobody touches it.
 const Duration undoBannerDuration = Duration(seconds: 4);
+
+const _keepUndoKey = 'keep_undo_banner';
+
+/// Whether the banner waits to be closed instead of going by itself.
+///
+/// Off by default: it is in the way of nothing for four seconds, and gone
+/// before the next thing is logged. But four seconds is not long enough for
+/// everyone to read it and reach the button, by screen reader above all, and
+/// a time limit has to be one that a person can turn off.
+final keepUndoBannerProvider = NotifierProvider<KeepUndoBannerNotifier, bool>(
+  KeepUndoBannerNotifier.new,
+);
+
+class KeepUndoBannerNotifier extends Notifier<bool> {
+  @override
+  bool build() =>
+      ref.read(sharedPreferencesProvider).getBool(_keepUndoKey) ?? false;
+
+  Future<void> set(bool value) async {
+    state = value;
+    await ref.read(sharedPreferencesProvider).setBool(_keepUndoKey, value);
+  }
+}
 
 /// Kept clear at either end of the top bar: the back button on one side, and
 /// the icon at the corner on the other.
@@ -26,7 +52,10 @@ OverlayEntry? _current;
 /// is at the corners stay free to tap.
 ///
 /// It goes by itself after [undoBannerDuration], with its ✕, or with a swipe
-/// upwards. One at a time: a new one takes the place of the last.
+/// upwards. Not while the mouse is over it or the focus is on one of its
+/// buttons, though: the time starts again once they leave. And not by itself
+/// at all with [keepUndoBannerProvider] on. One at a time: a new one takes
+/// the place of the last.
 ///
 /// Takes the [overlay] rather than a context because the sheet asking for it
 /// is usually about to close: read `Overlay.of(context, rootOverlay: true)`
@@ -85,11 +114,30 @@ class _UndoBannerState extends State<_UndoBanner>
   Timer? _timer;
   bool _leaving = false;
   double _swiped = 0;
+  bool _keep = false;
+  bool _hovered = false;
+  bool _focused = false;
 
   @override
   void initState() {
     super.initState();
     _slide.forward();
+    // Asked for this way round, not with a ref: the banner sits in the
+    // overlay, and is shown by code that has no ref to hand it.
+    _keep =
+        context
+            .findAncestorWidgetOfExactType<UncontrolledProviderScope>()
+            ?.container
+            .read(keepUndoBannerProvider) ??
+        false;
+    _wait();
+  }
+
+  /// Starts the time over, or stops it while someone is on the banner.
+  void _wait() {
+    _timer?.cancel();
+    _timer = null;
+    if (_keep || _hovered || _focused || _leaving) return;
     _timer = Timer(undoBannerDuration, _leave);
   }
 
@@ -139,54 +187,74 @@ class _UndoBannerState extends State<_UndoBanner>
             ).animate(curve),
             child: FadeTransition(
               opacity: curve,
-              child: GestureDetector(
-                // By distance, not speed: a slow swipe means it as much as
-                // a quick one.
-                onVerticalDragStart: (_) => _swiped = 0,
-                onVerticalDragUpdate: (drag) {
-                  _swiped += drag.primaryDelta ?? 0;
-                  if (_swiped < -_swipeAway) unawaited(_leave());
+              child: MouseRegion(
+                onEnter: (_) {
+                  _hovered = true;
+                  _wait();
                 },
-                child: Semantics(
-                  container: true,
-                  liveRegion: true,
-                  child: Material(
-                    key: const ValueKey('undo-banner'),
-                    color: scheme.inverseSurface,
-                    elevation: 3,
-                    borderRadius: BorderRadius.circular(24),
-                    clipBehavior: Clip.antiAlias,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const SizedBox(width: 16),
-                        Flexible(
-                          child: Text(
-                            widget.message,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.onInverseSurface,
+                onExit: (_) {
+                  _hovered = false;
+                  _wait();
+                },
+                child: Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onFocusChange: (focused) {
+                    _focused = focused;
+                    _wait();
+                  },
+                  child: GestureDetector(
+                    // By distance, not speed: a slow swipe means it as much as
+                    // a quick one.
+                    onVerticalDragStart: (_) => _swiped = 0,
+                    onVerticalDragUpdate: (drag) {
+                      _swiped += drag.primaryDelta ?? 0;
+                      if (_swiped < -_swipeAway) unawaited(_leave());
+                    },
+                    child: Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: Material(
+                        key: const ValueKey('undo-banner'),
+                        color: scheme.inverseSurface,
+                        elevation: 3,
+                        borderRadius: BorderRadius.circular(24),
+                        clipBehavior: Clip.antiAlias,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(width: 16),
+                            Flexible(
+                              child: Text(
+                                widget.message,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.onInverseSurface,
+                                ),
+                              ),
                             ),
-                          ),
+                            TextButton(
+                              onPressed: _undo,
+                              style: TextButton.styleFrom(
+                                foregroundColor: scheme.inversePrimary,
+                                minimumSize: const Size(48, 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                              ),
+                              child: const Text('Undo'),
+                            ),
+                            IconButton(
+                              onPressed: _leave,
+                              tooltip: 'Close',
+                              color: scheme.onInverseSurface,
+                              iconSize: 18,
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
                         ),
-                        TextButton(
-                          onPressed: _undo,
-                          style: TextButton.styleFrom(
-                            foregroundColor: scheme.inversePrimary,
-                            minimumSize: const Size(48, 48),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                          ),
-                          child: const Text('Undo'),
-                        ),
-                        IconButton(
-                          onPressed: _leave,
-                          tooltip: 'Close',
-                          color: scheme.onInverseSurface,
-                          iconSize: 18,
-                          icon: const Icon(Icons.close),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

@@ -70,7 +70,7 @@ void main() {
 
   testWidgets('and so does choosing both', (tester) async {
     await openSheet(tester);
-    await tester.tap(find.text('Wet + Dirty'));
+    await tester.tap(find.text('Both'));
     await tester.pumpAndSettle();
 
     expect(selectedSize(tester), PoopSize.small);
@@ -96,7 +96,7 @@ void main() {
 
     // Through wet, which clears it, and back — the default applies again
     // because there is nothing to keep.
-    await tester.tap(find.text('Wet + Dirty'));
+    await tester.tap(find.text('Both'));
     await tester.pumpAndSettle();
     expect(selectedSize(tester), PoopSize.large);
   });

@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../../data/models/baby.dart';
 import '../../data/models/daily_check.dart';
 import '../../data/repositories/repository_providers.dart';
+import '../common/move_handle.dart';
 import 'checklist_logic.dart';
 import 'timed_item_sheet.dart';
 
@@ -89,19 +91,25 @@ class _ChecklistSettingsScreenState
 
     if (baby == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Daily checklist')),
+        appBar: AppBar(title: const PageTitle('Daily checklist')),
         body: const Center(child: Text('Add a baby first.')),
       );
     }
     final items = _items ?? baby.checklist;
     final full = items.length >= ChecklistItem.maxItems;
+    void move(int from, int to) {
+      final next = [...items];
+      next.insert(to, next.removeAt(from));
+      _save(baby, next);
+    }
+
     final presets = [
       for (final p in checklistPresets)
         if (!items.any((i) => i.id == p.id)) p,
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Daily checklist')),
+      appBar: AppBar(title: const PageTitle('Daily checklist')),
       body: ReorderableListView(
         buildDefaultDragHandles: false,
         header: Padding(
@@ -111,17 +119,14 @@ class _ChecklistSettingsScreenState
             'start fresh each morning. Tap one to rename it, have it done '
             'more than once a day, or give it minutes to reach — thirty '
             'minutes of tummy time, timed or added a session at a time. '
+            'Drag the handle to move one, or tap it to move it up or down. '
             'Everyone caring for ${baby.name} sees the same list.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ),
-        onReorderItem: (from, to) {
-          final next = [...items];
-          next.insert(to, next.removeAt(from));
-          _save(baby, next);
-        },
+        onReorderItem: move,
         footer: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Column(
@@ -208,12 +213,11 @@ class _ChecklistSettingsScreenState
                         if (it.id != item.id) it,
                     ]),
                   ),
-                  ReorderableDragStartListener(
+                  MoveHandle(
+                    label: item.label,
                     index: i,
-                    child: const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Icon(Icons.drag_handle),
-                    ),
+                    count: items.length,
+                    onMove: move,
                   ),
                 ],
               ),

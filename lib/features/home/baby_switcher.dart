@@ -17,48 +17,52 @@ class BabySwitcher extends ConsumerWidget {
     final babies = ref.watch(babiesStreamProvider).value ?? const [];
     final canSwitch = babies.length > 1;
 
-    return InkWell(
-      onTap: () => _showBabyPicker(context),
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (baby != null) ...[
-              Text(baby.avatar.emoji, style: const TextStyle(fontSize: 20)),
-              const SizedBox(width: 8),
-            ],
-            // The age goes under the name rather than beside it: the app bar
-            // already shares its width with the clock and the next
-            // appointment, and a second line costs none of it.
-            Flexible(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    baby?.name ?? 'Home',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (baby != null)
+    return Semantics(
+      container: true,
+      button: true,
+      child: InkWell(
+        onTap: () => _showBabyPicker(context),
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (baby != null) ...[
+                Text(baby.avatar.emoji, style: const TextStyle(fontSize: 20)),
+                const SizedBox(width: 8),
+              ],
+              // The age goes under the name rather than beside it: the app bar
+              // already shares its width with the clock and the next
+              // appointment, and a second line costs none of it.
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      babyAgeLabel(baby.birthDate),
+                      baby?.name ?? 'Home',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
                     ),
-                ],
+                    if (baby != null)
+                      Text(
+                        babyAgeLabel(baby.birthDate),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            Icon(
-              canSwitch ? Icons.arrow_drop_down : Icons.expand_more,
-              size: 20,
-            ),
-          ],
+              Icon(
+                canSwitch ? Icons.arrow_drop_down : Icons.expand_more,
+                size: 20,
+              ),
+            ],
+          ),
         ),
       ),
     );
