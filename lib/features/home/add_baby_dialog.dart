@@ -339,7 +339,12 @@ class _AvatarPicker extends StatelessWidget {
                       ? Border.all(color: scheme.primary, width: 2)
                       : null,
                 ),
-                child: Text(avatar.emoji, style: const TextStyle(fontSize: 22)),
+                // A picture, not words: it stays the size of its circle.
+                child: Text(
+                  avatar.emoji,
+                  style: const TextStyle(fontSize: 22),
+                  textScaler: TextScaler.noScaling,
+                ),
               ),
             ),
           ),

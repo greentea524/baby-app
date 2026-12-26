@@ -110,7 +110,11 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
               ButtonSegment(
                 value: t,
                 icon: Icon(DiaperFormat.typeIcon(t)),
-                label: Text(DiaperFormat.typeLabel(t)),
+                // "Wet + Dirty" is too long for a third of a phone, and next
+                // to the other two this says the same.
+                label: Text(
+                  t == DiaperType.both ? 'Both' : DiaperFormat.typeLabel(t),
+                ),
               ),
           ],
           selected: {_type},

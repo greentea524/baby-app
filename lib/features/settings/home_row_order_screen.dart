@@ -1,14 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/accessibility/page_title.dart';
+import '../common/move_handle.dart';
 import '../home/home_prefs.dart';
 
 /// Where the household puts Home's rows, top to bottom.
 ///
 /// Every row is listed, shown on Home or not, so one switched off keeps its
 /// place for when it comes back; those are marked as hidden rather than left
-/// out. Dragged by a handle, not by a long press anywhere on the row: a
-/// handle says that the rows move, where a long press has to be known about.
+/// out. Moved by a handle, dragged or tapped, not by a long press anywhere on
+/// the row: a handle says that the rows move, where a long press has to be
+/// known about.
 class HomeRowOrderScreen extends ConsumerWidget {
   const HomeRowOrderScreen({super.key});
 
@@ -29,7 +32,7 @@ class HomeRowOrderScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Home rows'),
+        title: const PageTitle('Home rows'),
         actions: [
           TextButton(
             key: const ValueKey('home-rows-reset'),
@@ -44,8 +47,8 @@ class HomeRowOrderScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
-              'Drag a row by its handle to move it. The top of this list is '
-              'the top of Home.',
+              'Drag a row by its handle to move it, or tap the handle to move '
+              'it up or down. The top of this list is the top of Home.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -67,15 +70,11 @@ class HomeRowOrderScreen extends ConsumerWidget {
                         ? const Text('Solids, when there are any, sit under it')
                         : null,
                     enabled: shown(row),
-                    trailing: ReorderableDragStartListener(
+                    trailing: MoveHandle(
+                      label: row.label,
                       index: i,
-                      child: Semantics(
-                        label: 'Move ${row.label}',
-                        child: const Padding(
-                          padding: EdgeInsets.all(8),
-                          child: Icon(Icons.drag_handle),
-                        ),
-                      ),
+                      count: order.length,
+                      onMove: notifier.move,
                     ),
                   ),
               ],

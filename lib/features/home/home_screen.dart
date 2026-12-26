@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/launch_action.dart';
 import '../../core/router/app_router.dart';
@@ -202,7 +203,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                 ],
               ),
-        title: baby == null ? const Text('Home') : const BabySwitcher(),
+        title: PageTitle(
+          'Home',
+          button: baby == null ? null : const BabySwitcher(),
+        ),
         // Left, not centred as the theme has every other screen's title.
         // Those are a single word; this is a block — avatar, name, age,
         // chevron — and centred it floated in the bar with a gap on its left
@@ -398,6 +402,7 @@ class _RecentHeader extends ConsumerWidget {
               child: SegmentedButton<HomeActivityScope>(
                 style: const ButtonStyle(
                   visualDensity: VisualDensity(horizontal: -2, vertical: -2),
+                  tapTargetSize: MaterialTapTargetSize.padded,
                 ),
                 showSelectedIcon: false,
                 segments: [

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../common/action_snack_bar.dart';
 import '../../data/models/baby.dart';
 import '../../data/models/caregiver_invite.dart';
@@ -27,7 +28,7 @@ class CaregiversScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(isLocalModeProvider)) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Caregivers')),
+        appBar: AppBar(title: const PageTitle('Caregivers')),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 360),
@@ -77,7 +78,7 @@ class CaregiversScreen extends ConsumerWidget {
     final invitesAsync = ref.watch(currentBabyInvitesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Caregivers')),
+      appBar: AppBar(title: const PageTitle('Caregivers')),
       body: baby == null || myUid == null
           ? const Center(
               child: Padding(

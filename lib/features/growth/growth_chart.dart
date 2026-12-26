@@ -136,6 +136,10 @@ class _GrowthChartState extends State<GrowthChart> {
         LayoutBuilder(
           builder: (context, box) => GestureDetector(
             behavior: HitTestBehavior.opaque,
+            // Each point is read out by itself below. As a control this has no
+            // name, and on the web a tap given to it comes without saying
+            // where it was, which picks the wrong point.
+            excludeFromSemantics: true,
             onTapDown: (d) => setState(() {
               final i = painter.nearest(
                 Size(box.maxWidth, height),

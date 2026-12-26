@@ -55,7 +55,15 @@ class EventTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    // At a large text size the time no longer fits at the end of the row: a
+    // date broken over three lines ran out of the top and bottom of it. It
+    // gets a line of its own under the rest instead.
+    final timeBelow = MediaQuery.textScalerOf(context).scale(10) >= 15;
+    final detail = (subtitle == null || subtitle!.isEmpty)
+        ? null
+        : Text(subtitle!);
     return Dismissible(
       key: key ?? UniqueKey(),
       direction: DismissDirection.endToStart,
@@ -83,10 +91,21 @@ class EventTile extends StatelessWidget {
       child: ListTile(
         leading: Icon(icon),
         title: Text(title),
-        subtitle: (subtitle == null || subtitle!.isEmpty)
+        subtitle: timeBelow
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ?detail,
+                  Text(
+                    [trailing, ?trailingDetail].join(' · '),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              )
+            : detail,
+        trailing: timeBelow
             ? null
-            : Text(subtitle!),
-        trailing: _Trailing(text: trailing, detail: trailingDetail),
+            : _Trailing(text: trailing, detail: trailingDetail),
         onTap: onTap,
       ),
     );

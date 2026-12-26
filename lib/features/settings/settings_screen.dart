@@ -4,12 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../../core/app_info.dart';
 import '../../core/build/build_info.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/format/unit_system.dart';
 import '../fridge/fridge_order.dart';
+import '../common/fitted_segments.dart';
 import '../common/number_input.dart';
+import '../common/undo_banner.dart';
 import '../../core/format/volume_format.dart';
 import '../../core/local_mode.dart';
 import '../../core/theme/app_accent.dart';
@@ -49,7 +52,7 @@ class SettingsScreen extends ConsumerWidget {
     final displayName = user?.displayName?.trim() ?? '';
     final email = user?.email?.trim() ?? '';
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: const PageTitle('Settings')),
       body: ListView(
         children: [
           // Grouped under headers (#47): sixteen-odd rows in one run made
@@ -60,7 +63,7 @@ class SettingsScreen extends ConsumerWidget {
             title: const Text('Theme'),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: SegmentedButton<ThemeMode>(
+              child: FittedSegments<ThemeMode>(
                 segments: const [
                   ButtonSegment(
                     value: ThemeMode.system,
@@ -113,6 +116,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const ChecklistSettingsTile(),
+          const _KeepUndoToggle(),
           const _SectionHeader('Reminders'),
           const _ReminderSection(),
           const _SectionHeader('Household & data'),
@@ -432,6 +436,29 @@ class _UnitsPicker extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// For anyone the Undo banner is too quick for: see [keepUndoBannerProvider].
+class _KeepUndoToggle extends ConsumerWidget {
+  const _KeepUndoToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final keep = ref.watch(keepUndoBannerProvider);
+    return SwitchListTile(
+      key: const ValueKey('keep-undo-banner'),
+      secondary: const Icon(Icons.undo),
+      title: const Text('Keep Undo on screen'),
+      subtitle: Text(
+        keep
+            ? 'On — the Undo banner stays until you close it'
+            : 'Off — the Undo banner goes after '
+                  '${undoBannerDuration.inSeconds} seconds',
+      ),
+      value: keep,
+      onChanged: ref.read(keepUndoBannerProvider.notifier).set,
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../../core/app_env.dart';
 import '../../core/app_info.dart';
 import '../../core/auth/auth_providers.dart';
@@ -112,7 +113,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(appName, style: theme.textTheme.headlineSmall),
+                  PageTitle(
+                    'Sign in',
+                    child: Text(appName, style: theme.textTheme.headlineSmall),
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     'Sign in to track feeds, diapers, and growth across devices.',

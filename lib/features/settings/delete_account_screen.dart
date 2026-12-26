@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../data/models/baby.dart';
 import '../../data/repositories/account_data.dart';
@@ -96,7 +97,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
     if (uid == null || email == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Delete account')),
+        appBar: AppBar(title: const PageTitle('Delete account')),
         body: const Center(child: Text('Not signed in.')),
       );
     }
@@ -104,7 +105,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final parts = AccountData.split(babies, uid);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Delete account')),
+      appBar: AppBar(title: const PageTitle('Delete account')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

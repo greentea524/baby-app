@@ -5,6 +5,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../../core/format/unit_system.dart';
 import '../../data/models/medication_event.dart';
 import '../../data/models/pumping_event.dart';
@@ -151,7 +152,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   Widget build(BuildContext context) {
     final baby = ref.watch(currentBabyProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Export')),
+      appBar: AppBar(title: const PageTitle('Export')),
       body: baby == null
           ? const Center(
               child: Padding(

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../accessibility/page_title.dart';
 import '../auth/auth_providers.dart';
 import '../local_mode.dart';
 import '../../features/appointments/appointments_screen.dart';
@@ -152,11 +153,14 @@ class _NavigationShell extends ConsumerWidget {
     // here rather than as a route so the branches keep their state — leaving
     // the mode puts you back on the tab you left from.
     if (ref.watch(displayModeProvider) == DisplayMode.nursery) {
-      return const NurseryScreen();
+      return const PageTitle('Nursery mode', child: NurseryScreen());
     }
 
     return Scaffold(
-      body: navigationShell,
+      body: PageTitleGate(
+        open: ModalRoute.isCurrentOf(context) ?? true,
+        child: navigationShell,
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: (index) => navigationShell.goBranch(

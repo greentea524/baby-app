@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/accessibility/page_title.dart';
 import '../../core/format/unit_system.dart';
 import '../../core/format/volume_format.dart';
 import '../../data/models/activity_entry.dart';
@@ -270,13 +271,16 @@ class _DayAppBar extends ConsumerWidget implements PreferredSizeWidget {
       // button — and putting the previous-day chevron there, as this bar
       // briefly did, left the screen with no way out of it.
       titleSpacing: 0,
-      title: TextButton.icon(
-        icon: const Icon(Icons.calendar_today, size: 18),
-        label: Text(
-          TimelineFormat.dayLabel(day),
-          overflow: TextOverflow.ellipsis,
+      title: PageTitle(
+        'Timeline',
+        button: TextButton.icon(
+          icon: const Icon(Icons.calendar_today, size: 18),
+          label: Text(
+            TimelineFormat.dayLabel(day),
+            overflow: TextOverflow.ellipsis,
+          ),
+          onPressed: () => _pick(context, ref),
         ),
-        onPressed: () => _pick(context, ref),
       ),
       // Both day controls together on the right. Paired is how they read —
       // and it keeps a second left-pointing chevron away from the back
