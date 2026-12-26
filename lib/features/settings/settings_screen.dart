@@ -37,6 +37,7 @@ import '../notifications/push_service.dart';
 import '../pumping/pump_schedule.dart';
 import '../pumping/pumping_format.dart';
 import '../sleep/sleep_format.dart';
+import '../sleep/wake_window_info.dart';
 import '../reminders/feed_prediction.dart';
 import '../reminders/reminder_providers.dart';
 import '../timeline/timeline_format.dart';
@@ -96,6 +97,7 @@ class SettingsScreen extends ConsumerWidget {
           const _PumpIntervalTile(),
           const _SleepToggle(),
           const _WakeWindowToggle(),
+          const _WakeWindowInfoTile(),
           const _FridgeToggle(),
           const _BottleSizesTile(),
           const _DropOffToggle(),
@@ -559,6 +561,29 @@ class _WakeWindowToggle extends ConsumerWidget {
       ),
       value: enabled,
       onChanged: (v) => ref.read(showWakeWindowProvider.notifier).set(v),
+    );
+  }
+}
+
+/// How wake windows are worked out, and the current baby's. Only while they
+/// are switched on, as the switch's own line says what they are.
+class _WakeWindowInfoTile extends ConsumerWidget {
+  const _WakeWindowInfoTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(showSleepProvider) || !ref.watch(showWakeWindowProvider)) {
+      return const SizedBox.shrink();
+    }
+    final baby = ref.watch(currentBabyProvider);
+    final now = DateTime.now();
+    return ListTile(
+      key: const ValueKey('wake-window-info'),
+      leading: _indent,
+      title: const Text('How wake windows work'),
+      subtitle: Text(wakeWindowSummary(baby, now)),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => showWakeWindowInfo(context, baby: baby, now: now),
     );
   }
 }

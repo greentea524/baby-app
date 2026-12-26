@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/format/unit_system.dart';
 import '../../core/router/app_router.dart';
 import '../../core/format/volume_format.dart';
+import '../../data/models/baby.dart';
 import '../../data/models/fridge_bottle.dart';
 import '../../data/models/feeding_event.dart';
 import '../../data/repositories/repository_providers.dart';
@@ -32,6 +33,7 @@ import '../sleep/feed_hold.dart';
 import '../sleep/sleep_format.dart';
 import '../sleep/sleep_quick_log.dart';
 import '../sleep/wake_window.dart';
+import '../sleep/wake_window_info.dart';
 import '../fridge/bottle_gauge.dart';
 import '../insights/day_view_data.dart';
 import '../insights/chart_palette.dart';
@@ -611,7 +613,7 @@ class HomeStatusCard extends ConsumerWidget {
       // in, rather than a full-size button on a line of its own under the
       // reading: that line made sleep the tallest row on the card.
       badge: button,
-      chips: [?_wakeChip(context, wake)],
+      chips: [?_wakeChip(context, wake, baby)],
     );
   }
 
@@ -621,7 +623,10 @@ class HomeStatusCard extends ConsumerWidget {
   /// Amber once the window opens, and no further: a baby up past their
   /// window is tired, not in danger, and red would say otherwise. Nor does
   /// it colour the row, which stays the sleep row's own to mark.
-  Widget? _wakeChip(BuildContext context, WakeState? wake) {
+  ///
+  /// Tapping it says how it is worked out: it reads as a prediction, and is
+  /// only what is usual at the baby's age.
+  Widget? _wakeChip(BuildContext context, WakeState? wake, Baby? baby) {
     if (wake == null) return null;
     String clock(DateTime t) =>
         _keep(TimeOfDay.fromDateTime(t).format(context));
@@ -631,7 +636,10 @@ class HomeStatusCard extends ConsumerWidget {
       // A line, as the feed row's countdown is, without the bar: there is
       // nothing running out.
       barBelow: true,
-      icon: SleepFormat.icon,
+      // Not the moon, which the row has already: this is what says the line
+      // can be tapped, and in its place it takes no width from the times.
+      icon: Icons.info_outline,
+      onExplain: () => showWakeWindowInfo(context, baby: baby, now: now),
       state: wake.phase == WakePhase.early ? DueState.upcoming : DueState.soon,
       text: switch (wake.phase) {
         WakePhase.early => dueLine(
@@ -1032,6 +1040,7 @@ class DueChip extends StatelessWidget {
     this.lateFrom,
     this.icon,
     this.barBelow = false,
+    this.onExplain,
   });
 
   /// Where along the track the due time falls, and an hour past it — see
@@ -1067,6 +1076,11 @@ class DueChip extends StatelessWidget {
   /// bar's height and shape, rather than an underline along its edge: how
   /// Home's feed and pump rows show it, so they read like the fridge's.
   final bool barBelow;
+
+  /// Opens an explanation of the line. Only with [barBelow], and with an
+  /// [icon] that looks like it answers a tap. Null for a line that says all
+  /// there is.
+  final VoidCallback? onExplain;
 
   /// Thick enough to read the bands in, thin enough to stay an underline.
   static const double _trackHeight = 4;
@@ -1125,7 +1139,8 @@ class DueChip extends StatelessWidget {
   /// only need the state's ink, which [dueColors] picks to read on a card as
   /// well as on its own background.
   Widget _line(BuildContext context, Color foreground, IconData icon) {
-    return Padding(
+    final explain = onExplain;
+    final line = Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Row(
         children: [
@@ -1145,6 +1160,22 @@ class DueChip extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (explain == null) return line;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        hint: 'How this works',
+        child: InkWell(
+          onTap: explain,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            // Under the line as well as over it: a finger's worth of target.
+            padding: const EdgeInsets.only(bottom: 8),
+            child: line,
+          ),
+        ),
       ),
     );
   }
