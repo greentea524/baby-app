@@ -87,18 +87,13 @@ class ReminderSettingsNotifier extends Notifier<ReminderSettings> {
   ReminderSettings build() {
     final prefs = ref.read(sharedPreferencesProvider);
 
-    // Local preferences stay the immediate answer — there is no loading state
-    // to sit through and the setting has to work offline. The account's copy
-    // arrives later and is reconciled in [_reconcile] (#27).
-    ref.listen(notificationPrefsProvider, (_, next) {
-      final remote = next.value;
-      if (remote != null) _reconcile(remote);
-    }, fireImmediately: true);
-
     // Anyone still carrying the removed 'predictive' value no longer resolves
     // and lands on the default — which is the intended migration: their
     // reminder becomes a fixed interval at the stored (or default) gap.
-    return ReminderSettings(
+    //
+    // Set before listening, not returned after it. The account's copy may be
+    // here already, and reconciling it reads and replaces this.
+    state = ReminderSettings(
       mode:
           ReminderMode.values.asNameMap()[prefs.getString(_modeKey)] ??
           ReminderMode.fixedInterval,
@@ -106,6 +101,16 @@ class ReminderSettingsNotifier extends Notifier<ReminderSettings> {
           prefs.getInt(_intervalKey) ?? defaultReminderIntervalMinutes,
       headsUpMinutes: prefs.getInt(_headsUpKey) ?? defaultHeadsUpMinutes,
     );
+
+    // Local preferences stay the immediate answer — there is no loading state
+    // to sit through and the setting has to work offline. The account's copy
+    // usually arrives later and is reconciled in [_reconcile] (#27).
+    ref.listen(notificationPrefsProvider, (_, next) {
+      final remote = next.value;
+      if (remote != null) _reconcile(remote);
+    }, fireImmediately: true);
+
+    return state;
   }
 
   /// Whether the reminder is switched off according to this device's stored

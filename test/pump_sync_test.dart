@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:baby_app/core/theme/theme_mode_provider.dart';
 import 'package:baby_app/data/models/notification_prefs.dart';
+import 'package:baby_app/data/repositories/notification_prefs_repository.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
 import 'package:baby_app/features/pumping/pump_schedule.dart';
 
@@ -74,6 +75,55 @@ void main() {
       // And marked as acknowledged, so it is not mistaken for a local change
       // waiting to be pushed.
       expect(prefs.getInt('pump_interval_synced'), 120);
+    });
+  });
+
+  group('when the account was loaded first', () {
+    // The feed reminder loads it on Home. Switch pumping on after that and
+    // the cadence is set up with the account's answer already there: sending
+    // it a change it had missed used to fail.
+    Future<(ProviderContainer, _SavedCadence)> openedLate({
+      Map<String, Object> stored = const {},
+      required int accountInterval,
+    }) async {
+      SharedPreferences.setMockInitialValues(Map.of(stored));
+      final prefs = await SharedPreferences.getInstance();
+      final repo = _SavedCadence();
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          hasAccountPrefsProvider.overrideWithValue(true),
+          notificationPrefsRepositoryProvider.overrideWithValue(repo),
+          notificationPrefsProvider.overrideWith(
+            (ref) => Stream.value(
+              NotificationPrefs(pumpIntervalMinutes: accountInterval),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(notificationPrefsProvider, (_, _) {});
+      await container.read(notificationPrefsProvider.future);
+      container.listen(pumpIntervalProvider, (_, _) {});
+      return (container, repo);
+    }
+
+    test("the account's cadence is there from the start", () async {
+      final (container, _) = await openedLate(accountInterval: 240);
+      expect(container.read(pumpIntervalProvider), 240);
+
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(pumpIntervalProvider), 240);
+    });
+
+    test('a change that never reached the account is sent again', () async {
+      final (container, repo) = await openedLate(
+        stored: {'pump_interval_minutes': 120},
+        accountInterval: 240,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(pumpIntervalProvider), 120);
+      expect(repo.saved, [120]);
     });
   });
 
@@ -160,4 +210,16 @@ void main() {
 
     expect(container.read(pumpIntervalProvider), 0);
   });
+}
+
+/// Keeps the cadences sent to the account.
+class _SavedCadence implements NotificationPrefsRepository {
+  final saved = <int>[];
+
+  @override
+  Future<void> savePumpCadence({required int intervalMinutes}) async =>
+      saved.add(intervalMinutes);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

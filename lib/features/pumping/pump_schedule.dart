@@ -49,12 +49,16 @@ final pumpIntervalProvider = NotifierProvider<PumpIntervalNotifier, int>(
 class PumpIntervalNotifier extends Notifier<int> {
   @override
   int build() {
+    // Set before listening, not returned after it. The account's copy may be
+    // here already, and reconciling it reads and replaces this.
+    state = ref.read(sharedPreferencesProvider).getInt(_pumpIntervalKey) ?? 0;
+
     ref.listen(notificationPrefsProvider, (_, next) {
       final remote = next.value;
       if (remote != null) _reconcile(remote);
     }, fireImmediately: true);
 
-    return ref.read(sharedPreferencesProvider).getInt(_pumpIntervalKey) ?? 0;
+    return state;
   }
 
   /// Takes the account's cadence when it is the newer one, and pushes this
