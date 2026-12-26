@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:baby_app/core/prefs/adopted_setting.dart';
 import 'package:baby_app/core/theme/theme_mode_provider.dart';
 import 'package:baby_app/data/models/notification_prefs.dart';
+import 'package:baby_app/data/repositories/notification_prefs_repository.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
 import 'package:baby_app/features/reminders/reminder_providers.dart';
 
@@ -125,6 +126,69 @@ void main() {
     });
   });
 
+  group('when the account was loaded first', () {
+    // Settings loads it for the rows above the reminder's. With no baby yet
+    // Home has not asked for the reminder, so it is set up with the account's
+    // answer already there: that used to fail, and the answer was dropped.
+    Future<(ProviderContainer, _SavedCadence)> openedLate({
+      Map<String, Object> stored = const {},
+      required int accountInterval,
+    }) async {
+      SharedPreferences.setMockInitialValues(Map.of(stored));
+      final prefs = await SharedPreferences.getInstance();
+      final repo = _SavedCadence();
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          hasAccountPrefsProvider.overrideWithValue(true),
+          notificationPrefsRepositoryProvider.overrideWithValue(repo),
+          notificationPrefsProvider.overrideWith(
+            (ref) => Stream.value(
+              NotificationPrefs(reminderIntervalMinutes: accountInterval),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(notificationPrefsProvider, (_, _) {});
+      await container.read(notificationPrefsProvider.future);
+      container.listen(reminderSettingsProvider, (_, _) {});
+      return (container, repo);
+    }
+
+    test("the account's interval is there from the start", () async {
+      final (container, _) = await openedLate(accountInterval: 240);
+      expect(container.read(reminderSettingsProvider).intervalMinutes, 240);
+
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(reminderSettingsProvider).intervalMinutes, 240);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('reminder_interval_minutes'), 240);
+    });
+
+    test('switching the reminder off keeps it on the account', () async {
+      final (container, repo) = await openedLate(accountInterval: 240);
+      await container
+          .read(reminderSettingsProvider.notifier)
+          .setMode(ReminderMode.off);
+      expect(repo.saved, [(240, true)]);
+    });
+
+    test('a change that never reached the account is sent again', () async {
+      final (container, repo) = await openedLate(
+        stored: {
+          'reminder_interval_minutes': 300,
+          'reminder_mode': 'fixedInterval',
+          'reminder_off_synced': false,
+        },
+        accountInterval: 240,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(reminderSettingsProvider).intervalMinutes, 300);
+      expect(repo.saved, [(300, false)]);
+    });
+  });
+
   group('a device that has set one', () {
     test('follows a change made on another device', () async {
       final (container, account) = await harness(
@@ -177,4 +241,18 @@ void main() {
 
     expect(container.read(reminderSettingsProvider).headsUpMinutes, 45);
   });
+}
+
+/// Keeps what is sent to the account: the interval, and whether it is off.
+class _SavedCadence implements NotificationPrefsRepository {
+  final saved = <(int, bool)>[];
+
+  @override
+  Future<void> saveReminderCadence({
+    required int intervalMinutes,
+    required bool remindersOff,
+  }) async => saved.add((intervalMinutes, remindersOff));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
