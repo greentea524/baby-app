@@ -19,6 +19,7 @@ import 'package:baby_app/features/reminders/feed_prediction.dart';
 import 'package:baby_app/features/settings/settings_screen.dart';
 import 'package:baby_app/features/sleep/feed_hold.dart';
 import 'package:baby_app/features/sleep/wake_window.dart';
+import 'package:baby_app/features/sleep/wake_window_info.dart';
 
 /// Sleep, phase 3: wake windows, feeds that wait for a sleep, the sleep
 /// button in nursery mode, and the day-by-day sleep chart.
@@ -59,6 +60,35 @@ void main() {
         WakeWindow.forAge(DateTime(2027, 1, 1), DateTime(2026, 12, 5)),
         isNull,
       );
+    });
+  });
+
+  group('the explanation, in a line', () {
+    Baby born(DateTime birthDate) => Baby(
+      id: 'b',
+      name: 'Ada',
+      birthDate: birthDate,
+      ownerUid: 'alice',
+      members: const {'alice': CaregiverRole.owner},
+    );
+
+    test("gives the baby's own range", () {
+      expect(
+        wakeWindowSummary(born(DateTime(2026, 8, 5)), now),
+        'At Ada’s age, usually awake 1h 15m to 2h',
+      );
+      expect(
+        wakeWindowSummary(born(DateTime(2026, 12, 1)), now),
+        'At Ada’s age, usually awake 35m to 1h',
+      );
+    });
+
+    test('says so where there is none to give', () {
+      expect(
+        wakeWindowSummary(born(DateTime(2024, 12, 5)), now),
+        'Not shown from two years old',
+      );
+      expect(wakeWindowSummary(null, now), isNot(contains('null')));
     });
   });
 
@@ -287,6 +317,83 @@ void main() {
       expect(find.byKey(const ValueKey('wake-window')), findsNothing);
     });
 
+    testWidgets('tapping it says how it is worked out', (tester) async {
+      await pump(tester, HomeScreen(now: now), sleeps: napped);
+      // A button, to a screen reader, and one that says what it opens.
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(RegExp('Next sleep'))),
+        isSemantics(isButton: true, hasTapAction: true, hint: 'How this works'),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('wake-window')));
+      await tester.pumpAndSettle();
+      final sheet = find.byKey(const ValueKey('wake-window-sheet'));
+      expect(sheet, findsOneWidget);
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.textContaining('At Ada’s age (10 months old), babies'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('awake for 3h to 4h'), findsOneWidget);
+      expect(find.textContaining('not a prediction'), findsOneWidget);
+
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('only the sleep line offers one', (tester) async {
+      await pump(
+        tester,
+        HomeScreen(now: now),
+        sleeps: napped,
+        feeds: [
+          FeedingEvent(
+            id: 'f',
+            type: FeedingType.bottle,
+            startTime: ago(60),
+            amountMl: 120,
+          ),
+        ],
+      );
+      expect(onCard(find.byIcon(Icons.info_outline)), findsOneWidget);
+    });
+
+    testWidgets('fits a small phone at double text size', (tester) async {
+      await pump(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: WakeWindowInfo(
+              baby: Baby(
+                id: 'b',
+                name: 'Ada',
+                birthDate: DateTime(2026, 7, 20),
+                ownerUid: 'alice',
+                members: const {'alice': CaregiverRole.owner},
+              ),
+              now: now,
+            ),
+          ),
+        ),
+        size: const Size(320, 640),
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+
+      await pump(
+        tester,
+        HomeScreen(now: now),
+        sleeps: napped,
+        size: const Size(320, 640),
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     final overdue = [
       FeedingEvent(
         id: 'f',
@@ -461,6 +568,21 @@ void main() {
       );
       expect(find.byKey(const ValueKey('show-wake-window')), findsNothing);
       expect(find.byKey(const ValueKey('hold-feed-asleep')), findsNothing);
+    });
+
+    testWidgets('how they work is there while they are on', (tester) async {
+      await pump(tester, const SettingsScreen(), size: const Size(390, 3000));
+      final row = find.byKey(const ValueKey('wake-window-info'));
+      expect(row, findsOneWidget);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('wake-window-sheet')), findsOneWidget);
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('show-wake-window')));
+      await tester.pumpAndSettle();
+      expect(row, findsNothing);
     });
 
     testWidgets('waiting while asleep is off until asked for', (tester) async {
