@@ -756,14 +756,13 @@ class HomeStatusCard extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Align(alignment: Alignment.centerLeft, child: picture),
             ),
-        // The bottle up next, fed in one tap from here, as its Finished
-        // button does on the shelf.
+        // The bottle up next, fed in one tap from here.
         if (upNext(shelf) != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: UpNextButton(now: now),
+              child: const UpNextButton(),
             ),
           ),
       ],

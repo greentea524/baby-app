@@ -1353,8 +1353,7 @@ class _LogButtons extends ConsumerWidget {
             slim: slim,
             icon: Icons.check_circle_outline,
             label: 'Up next · ${formatVolume(next.amountMl, units)}',
-            onPressed: () =>
-                finishBottle(context, ref, next, now ?? DateTime.now()),
+            onPressed: () => feedUpNext(context, ref, next),
           );
     final buttons = [
       if (upNextButton case final it? when !upNextAbove) it,

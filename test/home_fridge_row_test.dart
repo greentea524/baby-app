@@ -128,7 +128,7 @@ void main() {
     expect(dot(tester), warningInks(again).late);
   });
 
-  testWidgets('has the bottle up next, to feed in one tap', (tester) async {
+  testWidgets('has the bottle up next, to feed from there', (tester) async {
     await pumpCard(
       tester,
       bottles: [
@@ -136,14 +136,10 @@ void main() {
         bottle('b', 2, 90).queued(now.subtract(const Duration(minutes: 5))),
       ],
     );
-    final button = find.byKey(const ValueKey('up-next-finished'));
-    expect(find.textContaining('Finished up next · 90'), findsOneWidget);
-    await tester.tap(button);
-    await tester.pumpAndSettle();
     expect(
       find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.widgetWithText(TextField, '90'),
+        of: find.byKey(const ValueKey('up-next-finished')),
+        matching: find.textContaining('Finished up next · 90'),
       ),
       findsOneWidget,
     );

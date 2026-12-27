@@ -57,11 +57,7 @@ void saveAndClose(
   navigator.pop();
 }
 
-/// Starts a new record via [write], closes the sheet straight away, and says
-/// so at the top of the screen with a one-tap [undo] (#55): [showUndoBanner].
-///
-/// If [write] throws synchronously or its future rejects later, the banner is
-/// replaced with [failure] so a failed save never leaves an Undo prompt behind.
+/// [addWithUndo], closing the sheet straight away.
 void addAndClose(
   BuildContext context, {
   required PendingAdd Function() write,
@@ -70,8 +66,32 @@ void addAndClose(
   required String failure,
   required String undoFailure,
 }) {
-  final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
+  addWithUndo(
+    context,
+    write: write,
+    undo: undo,
+    saved: saved,
+    failure: failure,
+    undoFailure: undoFailure,
+  );
+  navigator.pop();
+}
+
+/// Starts a new record via [write], and says so at the top of the screen with
+/// a one-tap [undo] (#55): [showUndoBanner].
+///
+/// If [write] throws synchronously or its future rejects later, the banner is
+/// replaced with [failure] so a failed save never leaves an Undo prompt behind.
+void addWithUndo(
+  BuildContext context, {
+  required PendingAdd Function() write,
+  required Future<void> Function(String id) undo,
+  required String saved,
+  required String failure,
+  required String undoFailure,
+}) {
+  final messenger = ScaffoldMessenger.of(context);
   final overlay = Overlay.of(context, rootOverlay: true);
   VoidCallback? hideBanner;
   unawaited(HapticFeedback.lightImpact());
@@ -88,7 +108,6 @@ void addAndClose(
     added = write();
   } catch (error) {
     showFailure(failure, error);
-    navigator.pop();
     return;
   }
 
@@ -105,6 +124,4 @@ void addAndClose(
       ).catchError((Object error) => showFailure(undoFailure, error)),
     ),
   );
-
-  navigator.pop();
 }
