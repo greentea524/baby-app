@@ -2142,7 +2142,12 @@ class _StatusTile extends StatelessWidget {
           Expanded(
             child: Align(
               alignment: Alignment.centerRight,
-              child: FittedBox(fit: BoxFit.scaleDown, child: b),
+              // Its own node: joined to the card's, a screen reader heard
+              // the two as one button and could only press one of them.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Semantics(container: true, child: b),
+              ),
             ),
           )
         else ...[
@@ -2157,66 +2162,78 @@ class _StatusTile extends StatelessWidget {
       ],
     );
 
+    // With a plus on it, the plus is the button, and the card around it only a
+    // bigger target for a finger: a second stop that does the same thing would
+    // be in the way of a keyboard or a screen reader. With a button of its own
+    // there instead, the card is the one way to log, so it says so.
+    final cardLogs = row.badge != null && log != null;
+
     return Card(
       margin: EdgeInsets.zero,
       color: colour,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: InkWell(
-        onTap: log,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 8, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              top,
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      row.label,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      row.headline,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: row.empty ? muted : null,
-                      ),
-                    ),
-                    if (at != null)
+      child: Semantics(
+        button: cardLogs ? true : null,
+        hint: cardLogs ? row.logLabel ?? 'Log' : null,
+        child: InkWell(
+          onTap: log,
+          excludeFromSemantics: !cardLogs,
+          canRequestFocus: cardLogs,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                top,
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                       Text(
-                        '${FeedingFormat.shortAgo(at, now: row.now)}'
-                        ' · ${FeedingFormat.clockStamp(context, at, now: row.now)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: muted,
+                        row.label,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    // The fridge's bottles, under its reading rather than
-                    // beside it, where a half-width card has room.
-                    if (row.picture case final p?) ...[
-                      const SizedBox(height: 6),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: FittedBox(fit: BoxFit.scaleDown, child: p),
+                      const SizedBox(height: 2),
+                      Text(
+                        row.headline,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: row.empty ? muted : null,
+                        ),
                       ),
+                      if (at != null)
+                        Text(
+                          '${FeedingFormat.shortAgo(at, now: row.now)}'
+                          ' · ${FeedingFormat.clockStamp(context, at, now: row.now)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: muted,
+                          ),
+                        ),
+                      // The fridge's bottles, under its reading rather than
+                      // beside it, where a half-width card has room.
+                      if (row.picture case final p?) ...[
+                        const SizedBox(height: 6),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(fit: BoxFit.scaleDown, child: p),
+                        ),
+                      ],
+                      // The diaper's counts, but not the feed's or the pump's
+                      // "Today:" total: on a card that size it crowded out
+                      // the countdown, and the list and Insights still say it.
+                      if (row.tally case final t? when t is! TodayTotal) ...[
+                        const SizedBox(height: 4),
+                        t,
+                      ],
+                      for (final c in chips) ...[const SizedBox(height: 6), c],
                     ],
-                    // The diaper's counts, but not the feed's or the pump's
-                    // "Today:" total: on a card that size it crowded out
-                    // the countdown, and the list and Insights still say it.
-                    if (row.tally case final t? when t is! TodayTotal) ...[
-                      const SizedBox(height: 4),
-                      t,
-                    ],
-                    for (final c in chips) ...[const SizedBox(height: 6), c],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

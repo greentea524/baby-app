@@ -196,6 +196,12 @@ void main() {
     );
 
     final identity = find.byKey(const ValueKey('settings-account'));
+    // Below the fold, and the list only builds what is near the screen.
+    await tester.scrollUntilVisible(
+      find.text('Sign out'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(identity, findsOneWidget);
     expect(find.text('Alice Care'), findsOneWidget);
     expect(find.text('alice@example.com'), findsOneWidget);

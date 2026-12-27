@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -240,6 +241,68 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Log a diaper change'), findsOneWidget);
     });
+
+    testWidgets(
+      'each thing a card does is one named button to a screen reader',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpHome(
+          tester,
+          prefs: {
+            'home_style': 'tiles',
+            'show_fridge': true,
+            'show_sleep': true,
+          },
+          size: const Size(390, 1600),
+        );
+        final buttons = <String>[];
+        final unnamed = <String>[];
+        void walk(SemanticsNode node) {
+          final data = node.getSemanticsData();
+          if (data.hasAction(SemanticsAction.tap)) {
+            final name = [
+              data.label.replaceAll('\n', ', '),
+              data.tooltip,
+              data.hint,
+            ].where((s) => s.isNotEmpty).join(' | ');
+            (data.flagsCollection.isButton ? buttons : unnamed).add(name);
+          }
+          node.visitChildren((child) {
+            walk(child);
+            return true;
+          });
+        }
+
+        walk(tester.getSemantics(find.byType(HomeScreen)));
+
+        // A plus: the button, once, and the card around it no second one.
+        for (final log in ['Log diaper', 'Log pump']) {
+          expect(buttons.where((b) => b.contains(log)), hasLength(1));
+        }
+        for (final card in ['Feed', 'Diaper', 'Pump']) {
+          expect(unnamed.where((b) => b.startsWith(card)), isEmpty);
+        }
+        // A button of its own instead: that, and the card, which says what
+        // pressing it does.
+        expect(buttons, contains('In the fridge'));
+        expect(
+          buttons.where(
+            (b) =>
+                b.startsWith('Fridge') &&
+                b.endsWith('| Add a bottle to the fridge'),
+          ),
+          hasLength(1),
+        );
+        expect(buttons, contains('Asleep now'));
+        expect(
+          buttons.where(
+            (b) => b.startsWith('Sleep') && b.endsWith('| Log a past sleep'),
+          ),
+          hasLength(1),
+        );
+        handle.dispose();
+      },
+    );
 
     testWidgets('fits a small phone at 200% text', (tester) async {
       await pumpHome(
