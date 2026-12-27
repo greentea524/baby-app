@@ -1,8 +1,10 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Many small buttons of one kind, such as the days of a month, as a single
-/// stop for the Tab key with the arrow keys moving between them.
+/// Many small buttons of one kind, such as the days of a month or the bars of
+/// a chart, as a single stop for the Tab key with the arrow keys moving
+/// between them.
 ///
 /// A stop for every day would be sixty presses of Tab to get past a
 /// checklist's calendar. This is how a calendar works elsewhere: Tab in,
@@ -15,6 +17,7 @@ class ArrowKeyGroup extends StatefulWidget {
     super.key,
     required this.count,
     this.columns = 1,
+    this.onMove,
     required this.builder,
   });
 
@@ -24,7 +27,12 @@ class ArrowKeyGroup extends StatefulWidget {
   /// How many sit side by side, which is how far up and down go.
   final int columns;
 
-  /// Builds the buttons, each an [ArrowKeyButton] with its own node.
+  /// Told which one an arrow, Home or End went to, for a chart that reads
+  /// each out as it is reached. Not told of Tab arriving, nor of a tap.
+  final ValueChanged<int>? onMove;
+
+  /// Builds the buttons, each an [ArrowKeyButton] or an [ArrowKeyPoint] with
+  /// its own node.
   final Widget Function(BuildContext context, List<FocusNode> nodes) builder;
 
   @override
@@ -115,6 +123,7 @@ class _ArrowKeyGroupState extends State<ArrowKeyGroup> {
             : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
       );
     }
+    widget.onMove?.call(to);
     return KeyEventResult.handled;
   }
 
@@ -181,21 +190,14 @@ class ArrowKeyButton extends StatelessWidget {
         child: child,
       );
     }
-    void press(Intent _) => tap();
     return Semantics(
       container: true,
       button: true,
       label: semanticLabel,
       onTap: tap,
-      child: FocusableActionDetector(
+      child: _KeyPress(
         focusNode: focusNode,
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: press),
-          // What Enter sends on the web.
-          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
-            onInvoke: press,
-          ),
-        },
+        onPress: tap,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
@@ -203,6 +205,82 @@ class ArrowKeyButton extends StatelessWidget {
           child: ExcludeSemantics(child: child),
         ),
       ),
+    );
+  }
+}
+
+/// One bar or dot of a painted chart, in an [ArrowKeyGroup] laid over it.
+///
+/// Draws nothing, and takes no touch of its own: a chart is tapped as a
+/// whole and works out what was meant, since its dots can sit closer
+/// together than a finger is wide.
+class ArrowKeyPoint extends StatelessWidget {
+  const ArrowKeyPoint({
+    super.key,
+    required this.order,
+    required this.semanticLabel,
+    required this.focusNode,
+    required this.onPress,
+    this.onTap,
+    this.selected,
+  });
+
+  /// Its place in the chart, which is the order it is read out in.
+  final int order;
+
+  final String semanticLabel;
+  final FocusNode focusNode;
+
+  /// Enter or the space bar.
+  final VoidCallback onPress;
+
+  /// What a screen reader's press does. Without it this is read out as a
+  /// value, not a button.
+  final VoidCallback? onTap;
+
+  final bool? selected;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    sortKey: OrdinalSortKey(order.toDouble()),
+    button: onTap != null,
+    selected: selected,
+    label: semanticLabel,
+    onTap: onTap,
+    child: _KeyPress(
+      focusNode: focusNode,
+      onPress: onPress,
+      child: const SizedBox.expand(),
+    ),
+  );
+}
+
+/// Takes the keyboard's focus, and its Enter and space bar.
+class _KeyPress extends StatelessWidget {
+  const _KeyPress({
+    required this.focusNode,
+    required this.onPress,
+    required this.child,
+  });
+
+  final FocusNode? focusNode;
+  final VoidCallback onPress;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    void press(Intent _) => onPress();
+    return FocusableActionDetector(
+      focusNode: focusNode,
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: press),
+        // What Enter sends on the web.
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+          onInvoke: press,
+        ),
+      },
+      child: child,
     );
   }
 }

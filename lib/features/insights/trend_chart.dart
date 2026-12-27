@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/semantics.dart';
 
+import '../../core/accessibility/arrow_keys.dart';
 import '../common/chart_semantics.dart';
 import '../common/chart_text.dart';
 
@@ -30,7 +30,8 @@ class TrendSegment {
 ///
 /// A screen reader gets the same numbers a different way (#24): the chart
 /// announces a summary, and every bar is its own focusable node saying what
-/// the caption would say if you could tap it.
+/// the caption would say if you could tap it. By keyboard the arrow keys go
+/// from bar to bar, captioning each.
 class TrendChart extends StatefulWidget {
   const TrendChart({
     super.key,
@@ -111,6 +112,8 @@ class _TrendChartState extends State<TrendChart> {
     if (old.values != widget.values) _selected = null;
   }
 
+  void _select(int i) => setState(() => _selected = i);
+
   void _handleTap(Offset at, Size size, TrendGeometry geometry) {
     setState(() => _selected = geometry.indexAt(at, size));
   }
@@ -131,6 +134,39 @@ class _TrendChartState extends State<TrendChart> {
     final breakdown = parts.length > 1 ? ' — ${parts.join(' · ')}' : '';
     return '$label · $value$suffix$breakdown';
   }
+
+  /// Each bar as something to land on, for a keyboard and a screen reader,
+  /// saying what tapping it would say.
+  ///
+  /// The rects are the tap columns, so what a reader focuses is exactly what
+  /// a finger would hit — the two cannot drift apart because both come from
+  /// [TrendGeometry].
+  Widget _bars(Size size, TrendGeometry geometry) => ArrowKeyGroup(
+    count: geometry.plot(size).width > 0 ? widget.values.length : 0,
+    // Side by side, so up and down are left to scroll the page.
+    columns: widget.values.length,
+    onMove: _select,
+    builder: (context, nodes) => Stack(
+      children: [
+        for (final (i, node) in nodes.indexed)
+          Positioned.fromRect(
+            rect: geometry.column(size, i),
+            child: ArrowKeyPoint(
+              order: i,
+              semanticLabel: _describe(i),
+              selected: i == _selected,
+              focusNode: node,
+              onPress: () => _select(i),
+              // `button: true` without an action announces a control that
+              // does nothing. Selecting is what a bar does, so that is what
+              // activating one does — which is also how a screen-reader user
+              // reaches the caption's "Open this day".
+              onTap: () => _select(i),
+            ),
+          ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -212,15 +248,8 @@ class _TrendChartState extends State<TrendChart> {
                       text: labels,
                       format: axisFormat,
                       secondary: widget.secondaryFormat,
-                      describe: _describe,
-                      // `button: true` without an action announces a control
-                      // that does nothing. Selecting is what a bar does, so
-                      // that is what activating one now does — which is also
-                      // how a screen-reader user reaches the caption's
-                      // "Open this day".
-                      select: (i) => setState(() => _selected = i),
                     ),
-                    child: const SizedBox.expand(),
+                    child: _bars(size, geometry),
                   ),
                 ),
               );
@@ -369,8 +398,6 @@ class _TrendChartPainter extends CustomPainter {
     required this.grid,
     required this.text,
     required this.format,
-    required this.describe,
-    required this.select,
     this.secondary,
     this.segments,
     this.gap = const Color(0x00000000),
@@ -386,10 +413,6 @@ class _TrendChartPainter extends CustomPainter {
   final Color grid;
   final ChartText text;
   final String Function(double) format;
-  final String Function(int) describe;
-
-  /// Selects a bar, for the semantics activation above.
-  final void Function(int) select;
   final String Function(double)? secondary;
   final List<TrendSegment>? segments;
 
@@ -543,27 +566,6 @@ class _TrendChartPainter extends CustomPainter {
     }
   }
 
-  /// One node per bar, each saying what tapping it would say.
-  ///
-  /// The rects are the tap columns, so what a reader focuses is exactly what
-  /// a finger would hit — the two cannot drift apart because both come from
-  /// [TrendGeometry].
-  @override
-  SemanticsBuilderCallback get semanticsBuilder =>
-      (size) => [
-        for (var i = 0; i < values.length; i++)
-          CustomPainterSemantics(
-            rect: geometry.column(size, i),
-            properties: SemanticsProperties(
-              label: describe(i),
-              selected: i == selected,
-              button: true,
-              onTap: () => select(i),
-              textDirection: TextDirection.ltr,
-            ),
-          ),
-      ];
-
   @override
   bool shouldRepaint(_TrendChartPainter old) =>
       old.values != values ||
@@ -573,10 +575,6 @@ class _TrendChartPainter extends CustomPainter {
       old.text != text ||
       old.format != format ||
       old.secondary != secondary;
-
-  @override
-  bool shouldRebuildSemantics(_TrendChartPainter old) =>
-      old.values != values || old.selected != selected || old.labels != labels;
 }
 
 /// Names the parts of a stacked chart that appear in it, under the plot.
