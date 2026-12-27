@@ -13,7 +13,10 @@ import 'package:baby_app/core/format/unit_system.dart';
 import 'package:baby_app/core/router/app_router.dart';
 import 'package:baby_app/core/theme/app_theme.dart';
 import 'package:baby_app/core/theme/theme_mode_provider.dart';
+import 'package:baby_app/data/models/daily_check.dart';
 import 'package:baby_app/data/models/diaper_event.dart';
+import 'package:baby_app/features/checklist/checklist_months.dart';
+import 'package:baby_app/features/common/detail_pill.dart';
 import 'package:baby_app/features/common/event_tile.dart';
 import 'package:baby_app/features/common/fitted_segments.dart';
 import 'package:baby_app/features/common/undo_banner.dart';
@@ -21,6 +24,7 @@ import 'package:baby_app/features/diaper/diaper_quick_log.dart';
 import 'package:baby_app/features/growth/growth_chart.dart';
 import 'package:baby_app/features/growth/growth_metric.dart';
 import 'package:baby_app/features/home/home_prefs.dart';
+import 'package:baby_app/features/insights/sleep_pattern_chart.dart';
 import 'package:baby_app/features/insights/trend_chart.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
 import 'package:baby_app/features/settings/home_row_order_screen.dart';
@@ -550,6 +554,68 @@ void main() {
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(banner, findsNothing);
+    });
+  });
+
+  // These read out words of their own in place of what they draw, and used to
+  // hide the press along with it: announced as a button, and did nothing.
+  group('a button a screen reader announces can be pressed by it', () {
+    Future<void> press(WidgetTester tester, Widget child, String name) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: child)),
+        ),
+      );
+      tester.semantics.performAction(
+        find.semantics.byLabel(RegExp(name)),
+        SemanticsAction.tap,
+      );
+      handle.dispose();
+    }
+
+    testWidgets('the way into the fridge', (tester) async {
+      var opened = false;
+      await press(
+        tester,
+        DetailPill(
+          label: 'Open',
+          semanticLabel: 'In the fridge',
+          onTap: () => opened = true,
+        ),
+        'In the fridge',
+      );
+      expect(opened, isTrue);
+    });
+
+    testWidgets('a day in the checklist months', (tester) async {
+      DateTime? opened;
+      await press(
+        tester,
+        ChecklistMonths(
+          items: const [ChecklistItem(id: 'bath', label: 'Bath')],
+          checks: const [],
+          now: DateTime(2026, 11, 5, 9),
+          onDay: (day) => opened = day,
+        ),
+        'Nov 3.*not done',
+      );
+      expect(opened, DateTime(2026, 11, 3));
+    });
+
+    testWidgets('a night in the sleep chart', (tester) async {
+      DateTime? opened;
+      await press(
+        tester,
+        SleepPatternChart(
+          days: [DateTime(2026, 11, 3)],
+          sleeps: const [],
+          now: DateTime(2026, 11, 5, 9),
+          onOpenDay: (day) => opened = day,
+        ),
+        '.',
+      );
+      expect(opened, DateTime(2026, 11, 3));
     });
   });
 }

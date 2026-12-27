@@ -42,6 +42,8 @@ class DetailPill extends StatelessWidget {
     return Semantics(
       button: true,
       label: semanticLabel,
+      // Said again here, as what is inside is hidden, its press included.
+      onTap: onTap,
       excludeSemantics: true,
       child: Material(
         color: bg,
