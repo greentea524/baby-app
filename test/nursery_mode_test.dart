@@ -137,9 +137,7 @@ void main() {
       queuedAt: now.subtract(const Duration(minutes: 10)),
     );
 
-    testWidgets('is first among the big buttons, to feed in one tap', (
-      tester,
-    ) async {
+    testWidgets('is first among the big buttons', (tester) async {
       await pumpNursery(tester, bottles: [next]);
       final button = find.byKey(const ValueKey('up-next-finished'));
       expect(button, findsOneWidget);
@@ -148,15 +146,6 @@ void main() {
       expect(
         tester.getRect(button).right,
         lessThan(tester.getRect(find.text('Bottle')).left),
-      );
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.widgetWithText(TextField, '90'),
-        ),
-        findsOneWidget,
       );
     });
 

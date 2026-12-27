@@ -48,6 +48,7 @@ class FridgeLogEntry {
     this.parts,
     this.placeAt,
     this.vessel = Vessel.bottle,
+    this.queuedAt,
   });
 
   final String id;
@@ -78,6 +79,13 @@ class FridgeLogEntry {
   /// What it was kept in.
   final Vessel vessel;
 
+  /// When it was made the one up next: see [FridgeBottle.queuedAt].
+  ///
+  /// Not stored, so only an entry made from the bottle itself has it: an Undo,
+  /// which leaves things as they were a moment ago. A bottle put back from
+  /// the history, perhaps days later, is not up next again for it.
+  final DateTime? queuedAt;
+
   /// For a split, how much went into the new bottle; for a combine, how much
   /// was poured into the other.
   final double? otherMl;
@@ -102,6 +110,7 @@ class FridgeLogEntry {
     parts: bottle.isMixed ? bottle.layers : null,
     placeAt: bottle.placeAt,
     vessel: bottle.vessel,
+    queuedAt: bottle.queuedAt,
   );
 
   /// The bottle as it was, under its old id: what putting it back puts.
@@ -115,6 +124,7 @@ class FridgeLogEntry {
     parts: parts,
     placeAt: placeAt,
     vessel: vessel,
+    queuedAt: queuedAt,
   );
 
   /// Null for an entry this version cannot read, which the history skips
