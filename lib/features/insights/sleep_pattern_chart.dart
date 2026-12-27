@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/accessibility/arrow_keys.dart';
 import '../../data/models/sleep_event.dart';
 import '../sleep/sleep_format.dart';
 import '../sleep/sleep_stats.dart';
@@ -81,8 +82,8 @@ class SleepPatternChart extends StatelessWidget {
     final rowHeight = _dense ? 10.0 : 20.0;
     final gutter = scaler.scale(44);
 
-    final rows = <Widget>[
-      for (final day in days)
+    List<Widget> rows(List<FocusNode> nodes) => [
+      for (final (i, day) in days.indexed)
         _Row(
           key: ValueKey('sleep-pattern-${day.month}-${day.day}'),
           height: rowHeight,
@@ -102,16 +103,21 @@ class SleepPatternChart extends StatelessWidget {
           colours: colours,
           semanticLabel: _describe(day),
           onTap: onOpenDay == null ? null : () => onOpenDay!(day),
+          focusNode: i < nodes.length ? nodes[i] : null,
         ),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0) SizedBox(height: _dense ? 2 : 4),
-          rows[i],
-        ],
+        ArrowKeyGroup(
+          count: onOpenDay == null ? 0 : days.length,
+          builder: (context, nodes) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: _dense ? 2 : 4,
+            children: rows(nodes),
+          ),
+        ),
         const SizedBox(height: 4),
         ExcludeSemantics(
           child: Padding(
@@ -170,6 +176,7 @@ class _Row extends StatelessWidget {
     required this.colours,
     required this.semanticLabel,
     required this.onTap,
+    required this.focusNode,
   });
 
   final double height;
@@ -182,6 +189,7 @@ class _Row extends StatelessWidget {
   final DayColours colours;
   final String semanticLabel;
   final VoidCallback? onTap;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -223,17 +231,11 @@ class _Row extends StatelessWidget {
         ],
       ),
     );
-    return Semantics(
-      label: semanticLabel,
-      button: onTap != null,
-      // Said again here, as what is inside is hidden, its press included.
+    return ArrowKeyButton(
+      semanticLabel: semanticLabel,
       onTap: onTap,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: row,
-      ),
+      focusNode: focusNode,
+      child: row,
     );
   }
 }

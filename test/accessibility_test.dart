@@ -647,4 +647,221 @@ void main() {
       expect(opened, DateTime(2026, 11, 3));
     });
   });
+
+  // A stop each would be sixty presses of Tab to get past a checklist.
+  group('days in a calendar or a chart, by keyboard', () {
+    const tab = LogicalKeyboardKey.tab;
+    const left = LogicalKeyboardKey.arrowLeft;
+    const right = LogicalKeyboardKey.arrowRight;
+    const up = LogicalKeyboardKey.arrowUp;
+    const down = LogicalKeyboardKey.arrowDown;
+
+    /// What the keyboard is on, as a screen reader says it.
+    String on(WidgetTester tester) {
+      final node = FocusManager.instance.primaryFocus!;
+      return tester
+          .getSemantics(find.byElementPredicate((e) => e == node.context))
+          .label;
+    }
+
+    Future<void> keys(WidgetTester tester, List<LogicalKeyboardKey> all) async {
+      for (final k in all) {
+        await tester.sendKeyEvent(k);
+        await tester.pump();
+      }
+    }
+
+    Future<List<DateTime>> pumpMonths(
+      WidgetTester tester, {
+      DateTime? now,
+      List<DateTime>? opened,
+    }) async {
+      screen(tester);
+      final days = opened ?? [];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  TextButton(onPressed: () {}, child: const Text('Before')),
+                  ChecklistMonths(
+                    items: const [ChecklistItem(id: 'bath', label: 'Bath')],
+                    checks: const [],
+                    now: now ?? DateTime(2026, 11, 17, 9),
+                    onDay: days.add,
+                  ),
+                  TextButton(onPressed: () {}, child: const Text('After')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      return days;
+    }
+
+    testWidgets('a month is one stop, at its latest day', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpMonths(tester);
+      await keys(tester, [tab, tab]);
+      expect(on(tester), contains('Oct 31'));
+      await keys(tester, [tab]);
+      expect(on(tester), contains('Nov 17'));
+      await keys(tester, [tab]);
+      expect(on(tester), 'After');
+      handle.dispose();
+    });
+
+    testWidgets('arrows move a day or a week, and no further than today', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpMonths(tester);
+      await keys(tester, [tab, tab, tab, left]);
+      expect(on(tester), contains('Nov 16'));
+      await keys(tester, [up]);
+      expect(on(tester), contains('Nov 9'));
+      await keys(tester, [down, right, right, right]);
+      expect(on(tester), contains('Nov 17'));
+      await keys(tester, [LogicalKeyboardKey.home, left]);
+      expect(on(tester), 'Sun, Nov 1: not done');
+      await keys(tester, [LogicalKeyboardKey.end]);
+      expect(on(tester), contains('Nov 17'));
+      handle.dispose();
+    });
+
+    testWidgets('Tab comes back to the day it left', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpMonths(tester);
+      await keys(tester, [tab, tab, tab, left, left, tab]);
+      expect(on(tester), 'After');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await keys(tester, [tab]);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(on(tester), contains('Nov 15'));
+      handle.dispose();
+    });
+
+    testWidgets('Enter and the space bar open the day', (tester) async {
+      final days = await pumpMonths(tester);
+      await keys(tester, [tab, tab, tab, left, LogicalKeyboardKey.enter]);
+      await keys(tester, [up, LogicalKeyboardKey.space]);
+      expect(days, [DateTime(2026, 11, 16), DateTime(2026, 11, 9)]);
+      // What Enter sends in a browser.
+      Actions.invoke(
+        FocusManager.instance.primaryFocus!.context!,
+        const ButtonActivateIntent(),
+      );
+      expect(days.last, DateTime(2026, 11, 9));
+      expect(days, hasLength(3));
+    });
+
+    // A tap in a browser, or a screen reader moving about, puts the focus
+    // straight on a day, with no key pressed.
+    testWidgets('focus given to a day directly is where Tab goes on from', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpMonths(tester);
+      for (final day in ['Oct 9', 'Nov 3', 'Nov 12']) {
+        tester.semantics.performAction(
+          find.semantics.byLabel(RegExp('$day:')),
+          SemanticsAction.focus,
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(on(tester), contains(day));
+      }
+      await keys(tester, [tab]);
+      expect(on(tester), 'After');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await keys(tester, [tab]);
+      expect(on(tester), contains('Nov 12'));
+      await keys(tester, [tab]);
+      expect(on(tester), contains('Oct 9'));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      handle.dispose();
+    });
+
+    testWidgets("the browser's own keys are left to it", (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpMonths(tester);
+      await keys(tester, [tab, tab, tab]);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await keys(tester, [left]);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      expect(on(tester), contains('Nov 17'));
+      handle.dispose();
+    });
+
+    testWidgets('a new day is where Tab stops from then on', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpMonths(tester);
+      await pumpMonths(tester, now: DateTime(2026, 11, 18, 9));
+      await keys(tester, [tab, tab, tab]);
+      expect(on(tester), contains('Nov 18'));
+      // And back to fewer, with the keyboard still on one that has gone.
+      await pumpMonths(tester);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('the sleep chart is one stop too, a row to an arrow', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      screen(tester);
+      final opened = <DateTime>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                SleepPatternChart(
+                  days: [for (var d = 1; d <= 30; d++) DateTime(2026, 11, d)],
+                  sleeps: const [],
+                  now: DateTime(2026, 11, 30, 9),
+                  onOpenDay: opened.add,
+                ),
+                TextButton(onPressed: () {}, child: const Text('After')),
+              ],
+            ),
+          ),
+        ),
+      );
+      await keys(tester, [tab]);
+      expect(on(tester), contains('Nov 30'));
+      await keys(tester, [up, up, LogicalKeyboardKey.enter]);
+      expect(on(tester), contains('Nov 28'));
+      expect(opened, [DateTime(2026, 11, 28)]);
+      await keys(tester, [tab]);
+      expect(on(tester), 'After');
+      handle.dispose();
+    });
+
+    testWidgets('a chart that opens nothing is no stop at all', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                SleepPatternChart(
+                  days: [DateTime(2026, 11, 3)],
+                  sleeps: const [],
+                  now: DateTime(2026, 11, 5, 9),
+                ),
+                TextButton(onPressed: () {}, child: const Text('After')),
+              ],
+            ),
+          ),
+        ),
+      );
+      await keys(tester, [tab]);
+      expect(on(tester), 'After');
+      handle.dispose();
+    });
+  });
 }

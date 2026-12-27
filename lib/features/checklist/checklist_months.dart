@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/accessibility/arrow_keys.dart';
 import '../../data/models/daily_check.dart';
 import 'checklist_logic.dart';
 
@@ -182,22 +183,29 @@ class _MonthGrid extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        GridView.count(
-          crossAxisCount: 7,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 4,
-          crossAxisSpacing: 4,
-          children: [
-            for (var i = 0; i < lead; i++) const SizedBox.shrink(),
-            for (var d = 1; d <= days; d++)
-              _DaySquare(
-                day: DateTime(month.year, month.month, d),
-                today: today,
-                share: shares[DateTime(month.year, month.month, d)] ?? 0,
-                onTap: onDay,
-              ),
-          ],
+        // The days so far are what the keyboard moves between: the ones to
+        // come cannot be opened.
+        ArrowKeyGroup(
+          count: onDay == null ? 0 : soFar.length,
+          columns: 7,
+          builder: (context, nodes) => GridView.count(
+            crossAxisCount: 7,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 4,
+            crossAxisSpacing: 4,
+            children: [
+              for (var i = 0; i < lead; i++) const SizedBox.shrink(),
+              for (var d = 1; d <= days; d++)
+                _DaySquare(
+                  day: DateTime(month.year, month.month, d),
+                  today: today,
+                  share: shares[DateTime(month.year, month.month, d)] ?? 0,
+                  onTap: onDay,
+                  focusNode: d <= nodes.length ? nodes[d - 1] : null,
+                ),
+            ],
+          ),
         ),
       ],
     );
@@ -210,6 +218,7 @@ class _DaySquare extends StatelessWidget {
     required this.today,
     required this.share,
     this.onTap,
+    this.focusNode,
   });
 
   /// Opens this day to be corrected: a bath that was given and not ticked.
@@ -221,6 +230,8 @@ class _DaySquare extends StatelessWidget {
 
   /// 1 for done, a fraction for part done.
   final double share;
+
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -234,9 +245,8 @@ class _DaySquare extends StatelessWidget {
 
     final tap = future ? null : onTap;
 
-    return Semantics(
-      button: tap != null,
-      label:
+    return ArrowKeyButton(
+      semanticLabel:
           '${local.formatMediumDate(day)}: '
           '${future
               ? 'to come'
@@ -245,48 +255,42 @@ class _DaySquare extends StatelessWidget {
               : part
               ? 'part done'
               : 'not done'}',
-      // Said again here, as what is inside is hidden, its press included.
       onTap: tap == null ? null : () => tap(day),
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: tap == null ? null : () => tap(day),
-        child: Container(
-          key: ValueKey(
-            'day-${day.year}-${day.month}-${day.day}'
-            '-${done
-                ? 'done'
-                : part
-                ? 'part'
-                : 'none'}',
-          ),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            color: done
-                ? scheme.primary
-                : part
-                ? scheme.primary.withValues(alpha: 0.28)
-                : future
-                ? null
-                : scheme.surfaceContainerHighest,
-            border: isToday
-                ? Border.all(color: scheme.primary, width: 2)
-                : null,
-          ),
-          // Shrinks rather than spilling out of its square at a large text
-          // size: seven to a row leaves a phone little more than 40pt each.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '${day.day}',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: done
-                    ? scheme.onPrimary
-                    : future
-                    ? scheme.onSurfaceVariant.withValues(alpha: 0.5)
-                    : scheme.onSurface,
-                fontWeight: done ? FontWeight.w600 : null,
-              ),
+      focusNode: focusNode,
+      child: Container(
+        key: ValueKey(
+          'day-${day.year}-${day.month}-${day.day}'
+          '-${done
+              ? 'done'
+              : part
+              ? 'part'
+              : 'none'}',
+        ),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          color: done
+              ? scheme.primary
+              : part
+              ? scheme.primary.withValues(alpha: 0.28)
+              : future
+              ? null
+              : scheme.surfaceContainerHighest,
+          border: isToday ? Border.all(color: scheme.primary, width: 2) : null,
+        ),
+        // Shrinks rather than spilling out of its square at a large text
+        // size: seven to a row leaves a phone little more than 40pt each.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '${day.day}',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: done
+                  ? scheme.onPrimary
+                  : future
+                  ? scheme.onSurfaceVariant.withValues(alpha: 0.5)
+                  : scheme.onSurface,
+              fontWeight: done ? FontWeight.w600 : null,
             ),
           ),
         ),
