@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/semantics.dart';
 
+import '../../core/accessibility/arrow_keys.dart';
 import '../../core/format/unit_system.dart';
 import '../common/chart_semantics.dart';
 import '../common/chart_text.dart';
@@ -16,7 +16,8 @@ import 'who_percentiles.dart';
 /// labels follow the reader's text size (#24).
 ///
 /// Tapping it picks the nearest measurement and reads it out underneath —
-/// date, value, age and percentile — as the trend charts do (#46).
+/// date, value, age and percentile — as the trend charts do (#46). By keyboard
+/// the arrow keys go from one measurement to the next, reading each out.
 class GrowthChart extends StatefulWidget {
   const GrowthChart({
     super.key,
@@ -148,7 +149,14 @@ class _GrowthChartState extends State<GrowthChart> {
               // Tapping the picked point again puts the readout away.
               _selected = i == _selected ? null : i;
             }),
-            child: _chart(painter, points, unit, shown, curves, height),
+            child: _chart(
+              painter,
+              points,
+              unit,
+              shown,
+              curves,
+              Size(box.maxWidth, height),
+            ),
           ),
         ),
         // Always there, so picking a point does not shift the page.
@@ -177,11 +185,13 @@ class _GrowthChartState extends State<GrowthChart> {
     String unit,
     List<GrowthPoint> shown,
     List<PercentileCurve> curves,
-    double height,
+    Size size,
   ) {
     final metric = widget.metric;
+    final spots = painter.spots(size);
+    void read(int i) => setState(() => _selected = i);
     return SizedBox(
-      height: height,
+      height: size.height,
       child: Semantics(
         label: growthChartSummary(
           metric: metric.label,
@@ -190,7 +200,33 @@ class _GrowthChartState extends State<GrowthChart> {
           hasPercentiles: curves.length >= 2,
         ),
         explicitChildNodes: true,
-        child: CustomPaint(painter: painter, child: const SizedBox.expand()),
+        child: CustomPaint(
+          painter: painter,
+          child: ArrowKeyGroup(
+            count: spots.length,
+            // In a line, so up and down are left to scroll the page.
+            columns: spots.length,
+            onMove: read,
+            builder: (context, nodes) => Stack(
+              children: [
+                for (final (i, node) in nodes.indexed)
+                  Positioned.fromRect(
+                    rect: spots[i],
+                    child: ArrowKeyPoint(
+                      order: i,
+                      semanticLabel: growthPointLabel(
+                        ageMonths: shown[i].ageMonths,
+                        value: shown[i].value,
+                        unit: unit,
+                      ),
+                      focusNode: node,
+                      onPress: () => read(i),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -389,36 +425,23 @@ class _GrowthChartPainter extends CustomPainter {
     return best;
   }
 
-  /// One node per measurement, sized to a comfortable target around the dot
-  /// rather than to the 3.5px dot itself.
-  @override
-  SemanticsBuilderCallback get semanticsBuilder => (size) {
+  /// Where each measurement is, for a keyboard or a screen reader to land on:
+  /// a comfortable size around the dot rather than the 3.5px dot itself.
+  List<Rect> spots(Size size) {
     final b = _Bounds.of(points, curves);
     final plot = _plot(size, b);
     return [
       for (final p in points)
-        CustomPainterSemantics(
-          rect: Rect.fromCenter(
-            center: Offset(
-              plot.left +
-                  (p.ageMonths - b.minX) / (b.maxX - b.minX) * plot.width,
-              plot.bottom -
-                  (p.value - b.minY) / (b.maxY - b.minY) * plot.height,
-            ),
-            width: 24,
-            height: 24,
+        Rect.fromCenter(
+          center: Offset(
+            plot.left + (p.ageMonths - b.minX) / (b.maxX - b.minX) * plot.width,
+            plot.bottom - (p.value - b.minY) / (b.maxY - b.minY) * plot.height,
           ),
-          properties: SemanticsProperties(
-            label: growthPointLabel(
-              ageMonths: p.ageMonths,
-              value: p.value,
-              unit: unit,
-            ),
-            textDirection: TextDirection.ltr,
-          ),
+          width: 24,
+          height: 24,
         ),
     ];
-  };
+  }
 
   @override
   bool shouldRepaint(_GrowthChartPainter old) =>
@@ -427,10 +450,6 @@ class _GrowthChartPainter extends CustomPainter {
       old.line != line ||
       old.selected != selected ||
       old.text != text;
-
-  @override
-  bool shouldRebuildSemantics(_GrowthChartPainter old) =>
-      old.points != points || old.unit != unit;
 }
 
 /// The value ranges the plot has to cover, padded so the line is not drawn

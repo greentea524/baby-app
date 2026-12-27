@@ -841,6 +841,124 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('a bar chart reads each bar out as the arrows reach it', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      screen(tester);
+      final opened = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                TrendChart(
+                  title: 'Feeds per day',
+                  values: const [4, 7, 2],
+                  labels: const ['Jul 1', 'Jul 2', 'Jul 3'],
+                  onOpenBar: opened.add,
+                ),
+                TextButton(onPressed: () {}, child: const Text('After')),
+              ],
+            ),
+          ),
+        ),
+      );
+      await keys(tester, [tab]);
+      expect(on(tester), 'Jul 3 · 2');
+      expect(find.text('Tap a bar for details'), findsOneWidget);
+      await keys(tester, [LogicalKeyboardKey.enter]);
+      expect(find.text('Jul 3 · 2'), findsOneWidget);
+      await keys(tester, [left]);
+      expect(on(tester), 'Jul 2 · 7');
+      expect(find.text('Jul 2 · 7'), findsOneWidget);
+      // And on to the way into that day, which only a picked bar has.
+      await keys(tester, [tab]);
+      expect(on(tester), 'Open this day');
+      await keys(tester, [LogicalKeyboardKey.enter, tab]);
+      expect(opened, [1]);
+      expect(on(tester), 'After');
+      handle.dispose();
+    });
+
+    Future<void> pumpGrowth(WidgetTester tester, List<GrowthPoint> points) {
+      screen(tester);
+      return tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                GrowthChart(
+                  points: points,
+                  metric: GrowthMetric.weight,
+                  units: UnitSystem.metric,
+                ),
+                TextButton(onPressed: () {}, child: const Text('After')),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    String readout(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const ValueKey('growth-readout'))).data!;
+
+    testWidgets('the growth chart reads each measurement out too', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpGrowth(tester, const [
+        (ageMonths: 0, value: 3.4),
+        (ageMonths: 2, value: 5.1),
+        (ageMonths: 4, value: 6.8),
+      ]);
+      await keys(tester, [tab]);
+      expect(on(tester), '6.8 kg at 4 months');
+      expect(readout(tester), 'Tap the chart to read a measurement');
+      // With nowhere further to go, an arrow still reads the one it is on.
+      await keys(tester, [right]);
+      expect(readout(tester), '6.8 kg · 4.0 mo');
+      await keys(tester, [left]);
+      expect(on(tester), '5.1 kg at 2 months');
+      expect(readout(tester), '5.1 kg · 2.0 mo');
+      // Enter is how the others are read, so it must not put this away.
+      await keys(tester, [LogicalKeyboardKey.enter]);
+      expect(readout(tester), '5.1 kg · 2.0 mo');
+      await keys(tester, [tab]);
+      expect(on(tester), 'After');
+      handle.dispose();
+    });
+
+    // Weekly weights sit closer together than a finger is wide. A button each
+    // would hand every tap to whichever lay on top.
+    testWidgets('measurements close together are still tapped by the nearest', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpGrowth(tester, const [
+        (ageMonths: 0, value: 3.4),
+        (ageMonths: 0.25, value: 3.6),
+        (ageMonths: 0.5, value: 3.8),
+        (ageMonths: 12, value: 9.6),
+      ]);
+      final second = find.semantics.byLabel(RegExp(r'^3\.6 kg'));
+      expect(
+        second,
+        isSemantics(isFocusable: true, isButton: false, hasTapAction: false),
+      );
+      final node = second.evaluate().single;
+      final spot = tester.getRect(
+        find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == node.label,
+        ),
+      );
+      await tester.tapAt(spot.center);
+      await tester.pump();
+      expect(readout(tester), startsWith('3.6 kg'));
+      handle.dispose();
+    });
+
     testWidgets('a chart that opens nothing is no stop at all', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(
