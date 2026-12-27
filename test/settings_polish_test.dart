@@ -59,6 +59,20 @@ void main() {
     );
   }
 
+  testWidgets('Home layout switches between list and tiles, and back', (
+    tester,
+  ) async {
+    final container = await pump(tester);
+    expect(container.read(homeStyleProvider), HomeStyle.list);
+    final picker = find.byKey(const ValueKey('home-style'));
+    await tester.tap(find.descendant(of: picker, matching: find.text('Tiles')));
+    await tester.pumpAndSettle();
+    expect(container.read(homeStyleProvider), HomeStyle.tiles);
+    await tester.tap(find.descendant(of: picker, matching: find.text('List')));
+    await tester.pumpAndSettle();
+    expect(container.read(homeStyleProvider), HomeStyle.list);
+  });
+
   testWidgets('sub-settings line up with the rows around them', (tester) async {
     await pump(tester);
     final interval = tester.getTopLeft(find.text('Interval')).dx;
@@ -182,6 +196,12 @@ void main() {
     );
 
     final identity = find.byKey(const ValueKey('settings-account'));
+    // Below the fold, and the list only builds what is near the screen.
+    await tester.scrollUntilVisible(
+      find.text('Sign out'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(identity, findsOneWidget);
     expect(find.text('Alice Care'), findsOneWidget);
     expect(find.text('alice@example.com'), findsOneWidget);

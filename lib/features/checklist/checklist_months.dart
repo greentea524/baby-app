@@ -245,6 +245,8 @@ class _DaySquare extends StatelessWidget {
               : part
               ? 'part done'
               : 'not done'}',
+      // Said again here, as what is inside is hidden, its press included.
+      onTap: tap == null ? null : () => tap(day),
       excludeSemantics: true,
       child: GestureDetector(
         onTap: tap == null ? null : () => tap(day),

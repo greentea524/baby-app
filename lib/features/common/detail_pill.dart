@@ -42,31 +42,34 @@ class DetailPill extends StatelessWidget {
     return Semantics(
       button: true,
       label: semanticLabel,
-      excludeSemantics: true,
       child: Material(
         color: bg,
         borderRadius: BorderRadius.circular(_radius),
         child: InkWell(
           borderRadius: BorderRadius.circular(_radius),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon case final it?) ...[
-                  Icon(it, size: 16, color: fg),
-                  const SizedBox(width: 4),
-                ],
-                Text(
-                  label,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w600,
+          // Only the words are hidden, being said above. The press and the
+          // keyboard focus are the InkWell's, and have to be heard.
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon case final it?) ...[
+                    Icon(it, size: 16, color: fg),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(
+                    label,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: fg,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                Icon(Icons.chevron_right, size: 18, color: fg),
-              ],
+                  Icon(Icons.chevron_right, size: 18, color: fg),
+                ],
+              ),
             ),
           ),
         ),

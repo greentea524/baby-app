@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -182,6 +183,162 @@ void main() {
     // about a full Home was quietly testing most of one.
     await tester.pumpAndSettle();
   }
+
+  group('the tiles layout', () {
+    testWidgets('is not the default: the list is', (tester) async {
+      await pumpHome(tester);
+      expect(find.byKey(const ValueKey('home-tiles')), findsNothing);
+    });
+
+    testWidgets('puts the next feed in the feed card, two cards a line', (
+      tester,
+    ) async {
+      await pumpHome(tester, prefs: {'home_style': 'tiles'});
+      expect(find.byKey(const ValueKey('home-tiles')), findsOneWidget);
+      expect(find.textContaining('Next feed'), findsOneWidget);
+      final tiles = find.byKey(const ValueKey('home-tiles'));
+      Rect title(String name) => tester.getRect(
+        find
+            .descendant(
+              of: tiles,
+              matching: find.byWidgetPredicate(
+                (w) => w is Text && (w.data ?? '').startsWith(name),
+              ),
+            )
+            .first,
+      );
+      // Feed and solids side by side, then diaper and pump.
+      expect(title('Feed').top, title('Solids').top);
+      expect(title('Solids').left, greaterThan(title('Feed').right));
+      expect(title('Diaper').top, title('Pump').top);
+      expect(title('Diaper').top, greaterThan(title('Feed').bottom));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('leaves the Today totals to the list', (tester) async {
+      await pumpHome(tester, prefs: {'home_style': 'tiles'});
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home-tiles')),
+          matching: find.byType(TodayTotal),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('keeps a card for each row, with its log button', (
+      tester,
+    ) async {
+      await pumpHome(tester, prefs: {'home_style': 'tiles'});
+      for (final label in ['Log diaper', 'Log pump']) {
+        expect(find.byTooltip(label), findsOneWidget, reason: label);
+      }
+    });
+
+    testWidgets('the diaper card opens the diaper log', (tester) async {
+      await pumpHome(tester, prefs: {'home_style': 'tiles'});
+      await tester.tap(find.byTooltip('Log diaper'));
+      await tester.pumpAndSettle();
+      expect(find.text('Log a diaper change'), findsOneWidget);
+    });
+
+    // Half a phone's width breaks the line here, and the last of it is the
+    // time to know: three lines cut it to "10:44 AM–11:29 …".
+    testWidgets('a due line has room for a sleep\'s two clock times', (
+      tester,
+    ) async {
+      const words = 'Next sleep\nin 24m ·\n10:44 AM–\n11:29 AM';
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                DueChip(text: words, state: DueState.upcoming),
+                DueChip(text: words, state: DueState.upcoming, barBelow: true),
+              ],
+            ),
+          ),
+        ),
+      );
+      final lines = tester.renderObjectList<RenderParagraph>(find.text(words));
+      expect(lines, hasLength(2));
+      for (final line in lines) {
+        expect(line.didExceedMaxLines, isFalse);
+      }
+    });
+
+    testWidgets(
+      'each thing a card does is one named button to a screen reader',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpHome(
+          tester,
+          prefs: {
+            'home_style': 'tiles',
+            'show_fridge': true,
+            'show_sleep': true,
+          },
+          size: const Size(390, 1600),
+        );
+        final buttons = <String>[];
+        final unnamed = <String>[];
+        void walk(SemanticsNode node) {
+          final data = node.getSemanticsData();
+          if (data.hasAction(SemanticsAction.tap)) {
+            final name = [
+              data.label.replaceAll('\n', ', '),
+              data.tooltip,
+              data.hint,
+            ].where((s) => s.isNotEmpty).join(' | ');
+            (data.flagsCollection.isButton ? buttons : unnamed).add(name);
+          }
+          node.visitChildren((child) {
+            walk(child);
+            return true;
+          });
+        }
+
+        walk(tester.getSemantics(find.byType(HomeScreen)));
+
+        // A plus: the button, once, and the card around it no second one.
+        for (final log in ['Log diaper', 'Log pump']) {
+          expect(buttons.where((b) => b.contains(log)), hasLength(1));
+        }
+        for (final card in ['Feed', 'Diaper', 'Pump']) {
+          expect(unnamed.where((b) => b.startsWith(card)), isEmpty);
+        }
+        // A button of its own instead: that, and the card, which says what
+        // pressing it does.
+        expect(buttons, contains('In the fridge'));
+        expect(
+          buttons.where(
+            (b) =>
+                b.startsWith('Fridge') &&
+                b.endsWith('| Add a bottle to the fridge'),
+          ),
+          hasLength(1),
+        );
+        expect(buttons, contains('Asleep now'));
+        expect(
+          buttons.where(
+            (b) => b.startsWith('Sleep') && b.endsWith('| Log a past sleep'),
+          ),
+          hasLength(1),
+        );
+        handle.dispose();
+      },
+    );
+
+    testWidgets('fits a small phone at 200% text', (tester) async {
+      await pumpHome(
+        tester,
+        prefs: {'home_style': 'tiles'},
+        textScale: 2.0,
+        size: const Size(320, 640),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
 
   testWidgets('does not overflow a small screen at 200% text', (tester) async {
     // The failure this guards: a RenderFlex overflow, because the block above
