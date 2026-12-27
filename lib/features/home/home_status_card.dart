@@ -1157,9 +1157,10 @@ class DueChip extends StatelessWidget {
                 color: foreground,
                 fontWeight: FontWeight.w600,
               ),
-              // Three, as on the chip: the clock time is the end of the line, and
-              // at a large text size two lines lost its AM or PM.
-              maxLines: 3,
+              // Four: the clock time is the end of the line, and a tighter limit
+              // lost its AM or PM. Half a phone's width, on Home's tiles, takes
+              // all four for "Next sleep / in 24m · / 10:44 AM– / 11:29 AM".
+              maxLines: 4,
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -1238,8 +1239,9 @@ class DueChip extends StatelessWidget {
                     // clock time is the end of the line, and the first thing
                     // a short limit would lose. On a nursery card "Pump / 20m
                     // overdue · due / 8:06 AM" takes all three, and two cut
-                    // it to "due…".
-                    maxLines: 3,
+                    // it to "due…". A sleep's two clock times on one of Home's
+                    // tiles take a fourth.
+                    maxLines: 4,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

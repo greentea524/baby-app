@@ -588,6 +588,35 @@ void main() {
       expect(opened, isTrue);
     });
 
+    testWidgets('and says where it goes when the keyboard lands on it', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: DetailPill(
+              label: 'Open',
+              semanticLabel: 'In the fridge',
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('In the fridge')),
+        isSemantics(
+          label: 'In the fridge',
+          isButton: true,
+          hasTapAction: true,
+          isFocused: true,
+        ),
+      );
+      handle.dispose();
+    });
+
     testWidgets('a day in the checklist months', (tester) async {
       DateTime? opened;
       await press(

@@ -1,4 +1,4 @@
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -240,6 +240,31 @@ void main() {
       await tester.tap(find.byTooltip('Log diaper'));
       await tester.pumpAndSettle();
       expect(find.text('Log a diaper change'), findsOneWidget);
+    });
+
+    // Half a phone's width breaks the line here, and the last of it is the
+    // time to know: three lines cut it to "10:44 AM–11:29 …".
+    testWidgets('a due line has room for a sleep\'s two clock times', (
+      tester,
+    ) async {
+      const words = 'Next sleep\nin 24m ·\n10:44 AM–\n11:29 AM';
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                DueChip(text: words, state: DueState.upcoming),
+                DueChip(text: words, state: DueState.upcoming, barBelow: true),
+              ],
+            ),
+          ),
+        ),
+      );
+      final lines = tester.renderObjectList<RenderParagraph>(find.text(words));
+      expect(lines, hasLength(2));
+      for (final line in lines) {
+        expect(line.didExceedMaxLines, isFalse);
+      }
     });
 
     testWidgets(
