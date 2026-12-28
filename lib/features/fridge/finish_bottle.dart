@@ -148,7 +148,7 @@ class _LastFed {
   FridgeBottle? bottle;
 }
 
-/// "Finished up next · 90 ml": the bottle up next, fed, in one tap from
+/// "Finished · 90 ml": the bottle up next, fed, in one tap from
 /// wherever the feed is being given, which is Home; the nursery has its own.
 /// See [feedUpNext]. Nothing while none is up next, or with the fridge
 /// switched off.
@@ -161,18 +161,24 @@ class UpNextButton extends ConsumerWidget {
     final next = upNext(ref.watch(fridgeShelfProvider));
     if (next == null) return const SizedBox.shrink();
     final units = ref.watch(unitSystemProvider);
+    // Short enough to stand beside the bottles, where a bar marks the one it
+    // is about: millilitres only, as the row's headline has them. What the
+    // bar and the short amount leave out is said in full to a screen reader.
+    //
     // Filled in the app's colour and only as wide as its words: in the
     // countdowns' pale tint and at their full width, as it was, it read as
     // one more of them and not as something to press.
     return FilledButton.icon(
       key: const ValueKey('up-next-finished'),
       style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
       ),
       onPressed: () => feedUpNext(context, ref, next),
       icon: const Icon(Icons.check, size: 18),
       label: Text(
-        'Finished up next · ${formatVolume(next.amountMl, units)}',
+        'Finished · ${formatVolume(next.amountMl, UnitSystem.metric)}',
+        semanticsLabel:
+            'Finished up next · ${formatVolume(next.amountMl, units)}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

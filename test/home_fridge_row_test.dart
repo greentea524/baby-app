@@ -139,7 +139,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('up-next-finished')),
-        matching: find.textContaining('Finished up next · 90'),
+        matching: find.textContaining('Finished · 90'),
       ),
       findsOneWidget,
     );
@@ -179,6 +179,62 @@ void main() {
       find.byKey(const ValueKey('home-bottle-up-next')),
     );
     expect(marker.left, x('b'));
+  });
+
+  group('the up next button', () {
+    Future<(Rect, Rect)> place(
+      WidgetTester tester, {
+      required Size size,
+      double textScale = 1.0,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await pumpCard(
+        tester,
+        bottles: [
+          bottle('a', 9, 120).queued(now.subtract(const Duration(minutes: 5))),
+          for (var i = 0; i < 3; i++) bottle('b$i', 5 - i, 60),
+        ],
+        textScale: textScale,
+      );
+      expect(tester.takeException(), isNull);
+      return (
+        tester.getRect(find.byKey(const ValueKey('home-bottle-b2'))),
+        tester.getRect(find.byKey(const ValueKey('up-next-finished'))),
+      );
+    }
+
+    testWidgets('stands at the right of the bottles, on their line', (
+      tester,
+    ) async {
+      // Wider than a phone: test text is wider than the real font.
+      final (last, button) = await place(tester, size: const Size(560, 900));
+      expect(button.left, greaterThan(last.right));
+      expect(button.center.dy, closeTo(last.center.dy, 6));
+      // Its right edge under Open's.
+      final open = tester.getRect(find.byKey(const ValueKey('fridge-open')));
+      expect(button.right, closeTo(open.right, 1));
+    });
+
+    testWidgets('goes under them where there is no room', (tester) async {
+      final (last, button) = await place(
+        tester,
+        size: const Size(320, 900),
+        textScale: 2.0,
+      );
+      expect(button.top, greaterThanOrEqualTo(last.bottom));
+    });
+
+    testWidgets('says up next in full to a screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      await place(tester, size: const Size(560, 900));
+      expect(
+        find.bySemanticsLabel(RegExp('Finished up next · 120')),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
   });
 
   testWidgets('but no such button without one up next', (tester) async {

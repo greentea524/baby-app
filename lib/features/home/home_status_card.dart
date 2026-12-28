@@ -695,6 +695,14 @@ class HomeStatusCard extends ConsumerWidget {
         ? '$aging ${are(aging)} 2+ days old'
         : '';
 
+    final next = upNext(shelf);
+    final bottles = _bottlePicture(
+      shelf,
+      Theme.of(context).colorScheme.primary,
+      ref.watch(bottleSizesProvider),
+    );
+    final under = next != null || shelf.length > _maxBeside && bottles != null;
+
     return _StatusRow(
       // Purple once a bottle is past its drink-by: the fridge's own "late".
       alert: past > 0
@@ -734,35 +742,23 @@ class HomeStatusCard extends ConsumerWidget {
           _keep(formatVolume(totalMl(shelf), _headlineUnits)),
         ),
       },
-      // Beside the headline while it fits there; four or more stand on a
-      // line of their own under it, where they do not squeeze the count
-      // into a sliver.
-      picture: shelf.length <= _maxBeside
-          ? _bottlePicture(
-              shelf,
-              Theme.of(context).colorScheme.primary,
-              ref.watch(bottleSizesProvider),
-            )
-          : null,
+      // Beside the headline while they fit there. Four or more, or any
+      // number with one up next, go on the line under it.
+      picture: under ? null : bottles,
       chips: [
-        if (shelf.length > _maxBeside)
-          if (_bottlePicture(
-                shelf,
-                Theme.of(context).colorScheme.primary,
-                ref.watch(bottleSizesProvider),
-              )
-              case final picture?)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Align(alignment: Alignment.centerLeft, child: picture),
-            ),
-        // The bottle up next, fed in one tap from here.
-        if (upNext(shelf) != null)
+        if (under)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: const UpNextButton(),
+            // The bottles, and at the right of the same line the button that
+            // feeds the one up next: under them it had a line of its own,
+            // and made this the tallest row on the card. A Wrap, so that it
+            // goes back under them where the two do not fit, on a small
+            // phone or at a large text size.
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [?bottles, if (next != null) const UpNextButton()],
             ),
           ),
       ],
