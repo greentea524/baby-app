@@ -10,6 +10,7 @@ import '../../core/build/build_info.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/format/unit_system.dart';
 import '../fridge/fridge_order.dart';
+import '../common/app_update_prompt.dart';
 import '../common/fitted_segments.dart';
 import '../common/number_input.dart';
 import '../common/undo_banner.dart';
@@ -272,6 +273,7 @@ class SettingsScreen extends ConsumerWidget {
           ],
           const Divider(),
           const _DangerZone(),
+          const AppUpdateButton(),
           // Last, small, and out of the way: it is only for comparing two
           // devices, or for telling someone which build a problem is on.
           Padding(

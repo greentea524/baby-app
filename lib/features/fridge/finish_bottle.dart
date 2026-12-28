@@ -153,7 +153,11 @@ class _LastFed {
 /// See [feedUpNext]. Nothing while none is up next, or with the fridge
 /// switched off.
 class UpNextButton extends ConsumerWidget {
-  const UpNextButton({super.key});
+  const UpNextButton({super.key, this.short = false});
+
+  /// "Fed 90 ml" instead, for a card half a phone wide: the longer words were
+  /// cut off there, and the amount with them.
+  final bool short;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -161,6 +165,8 @@ class UpNextButton extends ConsumerWidget {
     final next = upNext(ref.watch(fridgeShelfProvider));
     if (next == null) return const SizedBox.shrink();
     final units = ref.watch(unitSystemProvider);
+    final amount = formatVolume(next.amountMl, UnitSystem.metric);
+    final inFull = formatVolume(next.amountMl, units);
     // Short enough to stand beside the bottles, where a bar marks the one it
     // is about: millilitres only, as the row's headline has them. What the
     // bar and the short amount leave out is said in full to a screen reader.
@@ -176,9 +182,10 @@ class UpNextButton extends ConsumerWidget {
       onPressed: () => feedUpNext(context, ref, next),
       icon: const Icon(Icons.check, size: 18),
       label: Text(
-        'Finished · ${formatVolume(next.amountMl, UnitSystem.metric)}',
-        semanticsLabel:
-            'Finished up next · ${formatVolume(next.amountMl, units)}',
+        short ? 'Fed $amount' : 'Finished · $amount',
+        semanticsLabel: short
+            ? 'Fed $inFull · up next'
+            : 'Finished up next · $inFull',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

@@ -127,16 +127,52 @@ let appUpdateRequested = false;
     });
 })();
 
-// Switches to the waiting version: called from Dart when Reload is tapped.
-function applyAppUpdate() {
+// How long Reload waits for a newer version than the one that is ready.
+const APP_UPDATE_PATIENCE = 10000;
+
+// Switches to the newest version: called from Dart when Reload is tapped.
+//
+// Not simply to the one that is waiting. With two deploys close together, the
+// second is often out before the first has been accepted, and switching to
+// the first only to be told of the second was a reload for each. So this looks
+// once more, and skips straight to the last one.
+async function applyAppUpdate() {
   if (!('serviceWorker' in navigator)) return location.reload();
-  navigator.serviceWorker.getRegistration().then(function (registration) {
-    if (registration && registration.waiting) {
-      appUpdateRequested = true;
-      registration.waiting.postMessage({ type: 'skip-waiting' });
-    } else {
-      location.reload();
+  let registration = null;
+  try {
+    registration = await navigator.serviceWorker.getRegistration();
+    if (registration) {
+      // Not for ever: on a slow connection the one already here will do.
+      await Promise.race([
+        newestAppVersion(registration),
+        new Promise(function (resolve) { setTimeout(resolve, APP_UPDATE_PATIENCE); }),
+      ]);
     }
+  } catch (_) {
+    // Nothing newer to be had. What is waiting can still take over.
+  }
+  if (!registration || !registration.waiting) return location.reload();
+  appUpdateRequested = true;
+  registration.waiting.postMessage({ type: 'skip-waiting' });
+  // The reload comes from `controllerchange`. Should that never fire, the
+  // person still asked for one.
+  setTimeout(function () { location.reload(); }, 5000);
+}
+
+// Looks for a version newer than the one waiting, and resolves once it has
+// been downloaded and has taken that one's place, or there is none.
+async function newestAppVersion(registration) {
+  try {
+    await registration.update();
+  } catch (_) {
+    return; // Offline, most likely.
+  }
+  const incoming = registration.installing;
+  if (!incoming) return;
+  // On to "installed", or to "redundant" if the download failed, which
+  // leaves the one before it waiting as it was.
+  await new Promise(function (resolve) {
+    incoming.addEventListener('statechange', resolve, { once: true });
   });
 }
 

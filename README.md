@@ -209,6 +209,13 @@ deleted. It asks rather than reloading by itself, because a reload in the
 middle of typing a note would lose it. A device that stays offline keeps the
 version it has, and is offered the new one when it next has signal.
 
+Every push to `main` is a new version, so several in one afternoon would mean
+several reloads. Two things keep it to one: Reload first checks for anything
+newer still and goes straight to the last version, and for 12 hours after a
+reload the app does not ask again. Versions that come out in that time still
+download, and take over the next time the app is opened from closed. To switch
+sooner, use *Newer version ready · Reload* at the bottom of Settings.
+
 **Push notifications** are unaffected: the Firebase SDK registers
 `firebase-messaging-sw.js` at its own scope,
 `/firebase-cloud-messaging-push-scope`, so the two workers do not replace

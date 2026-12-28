@@ -237,6 +237,31 @@ void main() {
     });
   });
 
+  testWidgets('says it shorter on a tile, where the amount was cut off', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpCard(
+      tester,
+      bottles: [
+        bottle('a', 9, 120).queued(now.subtract(const Duration(minutes: 5))),
+      ],
+      prefs: {'home_style': 'tiles'},
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('up-next-finished')),
+        matching: find.text('Fed 120 ml'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(RegExp('Fed 120 ml · up next')),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
   testWidgets('but no such button without one up next', (tester) async {
     await pumpCard(tester, bottles: [bottle('a', 9, 60)]);
     expect(find.byKey(const ValueKey('up-next-finished')), findsNothing);
