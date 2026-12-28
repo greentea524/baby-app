@@ -758,7 +758,13 @@ class HomeStatusCard extends ConsumerWidget {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
-              children: [?bottles, if (next != null) const UpNextButton()],
+              children: [
+                ?bottles,
+                if (next != null)
+                  UpNextButton(
+                    short: ref.watch(homeStyleProvider) == HomeStyle.tiles,
+                  ),
+              ],
             ),
           ),
       ],
