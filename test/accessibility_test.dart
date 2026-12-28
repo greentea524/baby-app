@@ -14,7 +14,6 @@ import 'package:baby_app/core/router/app_router.dart';
 import 'package:baby_app/core/theme/app_theme.dart';
 import 'package:baby_app/core/theme/theme_mode_provider.dart';
 import 'package:baby_app/data/models/daily_check.dart';
-import 'package:baby_app/data/models/diaper_event.dart';
 import 'package:baby_app/features/checklist/checklist_months.dart';
 import 'package:baby_app/features/common/detail_pill.dart';
 import 'package:baby_app/features/common/event_tile.dart';
@@ -379,7 +378,7 @@ void main() {
       expect(style.visualDensity!.vertical, 0);
     });
 
-    testWidgets('the diaper form has a single word for each kind', (
+    testWidgets('the diaper form has a single word for each answer', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
@@ -407,13 +406,10 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       // "Wet + Dirty" ran to a second line in a third of a phone's width.
-      final picker = tester.widget<SegmentedButton<DiaperType>>(
-        find.byType(SegmentedButton<DiaperType>),
-      );
-      expect(
-        [for (final s in picker.segments) (s.label! as Text).data],
-        ['Wet', 'Dirty', 'Both'],
-      );
+      for (final word in ['Wet', 'None', 'Small', 'Medium', 'Large']) {
+        expect(find.text(word), findsAtLeast(1));
+      }
+      expect(find.text('Wet + Dirty'), findsNothing);
     });
   });
 
