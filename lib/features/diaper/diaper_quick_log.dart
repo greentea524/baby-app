@@ -6,6 +6,7 @@ import '../../data/repositories/repository_providers.dart';
 import '../common/delete_entry_button.dart';
 import '../common/app_sheet.dart';
 import '../common/event_time_row.dart';
+import '../common/fitted_segments.dart';
 import '../common/note_chips.dart';
 import '../common/save_and_close.dart';
 import 'diaper_format.dart';
@@ -29,9 +30,12 @@ class _DiaperSheet extends ConsumerStatefulWidget {
 }
 
 class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
-  late DiaperType _type;
+  late bool _wet;
+
+  /// Null only for an existing entry that has poop but says no size, from
+  /// when the size could be left out. Saved as it was unless one is picked.
+  _Poop? _poop;
   late DateTime _time;
-  PoopSize? _size;
   final _notesController = TextEditingController();
 
   /// Guards against a second tap landing while the sheet is closing. There
@@ -43,9 +47,10 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
   void initState() {
     super.initState();
     final e = widget.existing;
-    _type = e?.type ?? DiaperType.wet;
+    // A new one starts as the commonest: wet, and nothing else.
+    _wet = e == null || e.type != DiaperType.dirty;
+    _poop = e != null && e.hasPoop ? _Poop.of(e.poopSize) : _Poop.none;
     _time = e?.time ?? DateTime.now();
-    _size = e?.poopSize;
     if (e?.notes != null) _notesController.text = e!.notes!;
   }
 
@@ -55,8 +60,18 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
     super.dispose();
   }
 
+  /// The two answers as the one type an entry has always been stored with, so
+  /// that nothing logged before needed changing. Null when there was neither.
+  DiaperType? get _type => switch ((_wet, _poop)) {
+    (true, _Poop.none) => DiaperType.wet,
+    (false, _Poop.none) => null,
+    (true, _) => DiaperType.both,
+    (false, _) => DiaperType.dirty,
+  };
+
   void _save() {
-    if (_saving) return;
+    final type = _type;
+    if (_saving || type == null) return;
     final repo = ref.read(diaperRepositoryProvider);
     if (repo == null) {
       ScaffoldMessenger.of(
@@ -66,12 +81,12 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
     }
     final event = DiaperEvent(
       id: widget.existing?.id ?? '',
-      type: _type,
+      type: type,
       time: _time,
       notes: _notesController.text.trim().isEmpty
           ? null
           : _notesController.text.trim(),
-      poopSize: _size,
+      poopSize: _poop?.size,
     );
     _saving = true;
     if (widget.existing != null) {
@@ -104,62 +119,43 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 16),
-        SegmentedButton<DiaperType>(
+        const _Question(icon: Icons.water_drop, label: 'Pee'),
+        FittedSegments<bool>(
+          key: const ValueKey('diaper-pee'),
+          filled: true,
+          segments: const [
+            ButtonSegment(
+              value: false,
+              label: Text('None', semanticsLabel: 'No pee'),
+            ),
+            ButtonSegment(value: true, label: Text('Wet')),
+          ],
+          selected: {_wet},
+          onSelectionChanged: (s) => setState(() => _wet = s.first),
+        ),
+        const SizedBox(height: 16),
+        const _Question(icon: Icons.eco, label: 'Poop'),
+        FittedSegments<_Poop>(
+          key: const ValueKey('diaper-poop'),
+          filled: true,
           segments: [
-            for (final t in DiaperType.values)
+            for (final p in _Poop.values)
               ButtonSegment(
-                value: t,
-                icon: Icon(DiaperFormat.typeIcon(t)),
-                // "Wet + Dirty" is too long for a third of a phone, and next
-                // to the other two this says the same.
-                label: Text(
-                  t == DiaperType.both ? 'Both' : DiaperFormat.typeLabel(t),
-                ),
+                value: p,
+                label: Text(p.label, semanticsLabel: p.inFull),
               ),
           ],
-          selected: {_type},
-          onSelectionChanged: (s) => setState(() {
-            _type = s.first;
-            if (_type == DiaperType.wet) {
-              // A wet-only change has nothing to size, so a size picked
-              // before the type was changed goes with it.
-              _size = null;
-            } else {
-              // Small is the common one, so choosing "dirty" chooses it too
-              // and the usual log is one tap rather than two. Still not
-              // required: tapping it again clears it.
-              //
-              // Only on a change made here, never on opening an existing
-              // entry — a dirty diaper logged without a size was logged
-              // that way on purpose, and saving it back with one invents a
-              // measurement nobody took.
-              _size ??= PoopSize.small;
-            }
-          }),
+          // Nothing chosen for an entry logged without a size: neither
+          // "None", which would take the poop out of it, nor a size nobody
+          // gave. Once one is picked there is always one.
+          emptySelectionAllowed: _poop == null,
+          selected: {?_poop},
+          onSelectionChanged: (s) => setState(() => _poop = s.first),
         ),
-        // Only where there is something to measure, and never required —
-        // tapping the chosen size again clears it.
-        if (_type != DiaperType.wet) ...[
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Poop size (optional)',
-              style: Theme.of(context).textTheme.labelMedium,
-            ),
-          ),
-          const SizedBox(height: 6),
-          SegmentedButton<PoopSize>(
-            segments: [
-              for (final size in PoopSize.values)
-                ButtonSegment(value: size, label: Text(size.label)),
-            ],
-            emptySelectionAllowed: true,
-            selected: {?_size},
-            onSelectionChanged: (s) =>
-                setState(() => _size = s.isEmpty ? null : s.first),
-          ),
-        ],
+        if (_poop == null)
+          const _Hint('Logged without a size. Pick one to add it.')
+        else if (_type == null)
+          const _Hint('Choose Wet or a poop size to save.'),
         const SizedBox(height: 16),
         EventTimeRow(time: _time, onChanged: (t) => setState(() => _time = t)),
         const SizedBox(height: 12),
@@ -175,7 +171,7 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
         FilledButton(
           // Only reachable by editing a record that was already stamped
           // ahead; the row above says why the button is dead.
-          onPressed: isFutureLogTime(_time) ? null : _save,
+          onPressed: isFutureLogTime(_time) || _type == null ? null : _save,
           child: Text(isEdit ? 'Save changes' : 'Save'),
         ),
         if (isEdit)
@@ -189,6 +185,75 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
             },
           ),
       ],
+    );
+  }
+}
+
+/// How much poop there was, "none" among the answers: one question for what
+/// used to be two, whether there was any and then how much.
+enum _Poop {
+  none(null),
+  small(PoopSize.small),
+  medium(PoopSize.medium),
+  large(PoopSize.large);
+
+  const _Poop(this.size);
+
+  final PoopSize? size;
+
+  String get label => size?.label ?? 'None';
+
+  /// "None" and "Small" are plain enough under their heading, but a screen
+  /// reader comes to them without it, and there is another "None" above.
+  String get inFull => size == null ? 'No poop' : '${size!.label} poop';
+
+  static _Poop? of(PoopSize? size) =>
+      size == null ? null : values.firstWhere((p) => p.size == size);
+}
+
+/// What a row of answers is about.
+class _Question extends StatelessWidget {
+  const _Question({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        spacing: 6,
+        children: [
+          Icon(icon, size: 18, color: theme.colorScheme.primary),
+          Text(label, style: theme.textTheme.titleSmall),
+        ],
+      ),
+    );
+  }
+}
+
+/// A line under the answers, read out when it turns up.
+class _Hint extends StatelessWidget {
+  const _Hint(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          text,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
     );
   }
 }

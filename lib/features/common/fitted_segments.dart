@@ -21,6 +21,7 @@ class FittedSegments<T> extends StatelessWidget {
     required this.selected,
     required this.onSelectionChanged,
     this.emptySelectionAllowed = false,
+    this.filled = false,
   });
 
   /// Each with a [Text] for its label.
@@ -29,10 +30,16 @@ class FittedSegments<T> extends StatelessWidget {
   final ValueChanged<Set<T>>? onSelectionChanged;
   final bool emptySelectionAllowed;
 
+  /// The chosen one in the app's own colour, and no tick on it: four choices
+  /// across a phone leave no room for one beside "Medium". The colour is a
+  /// strong one, so that it is as plain which is chosen as a tick made it.
+  final bool filled;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final room = box.maxWidth / segments.length;
+      if (filled) return _filled(context, room);
       final (words, usual) = _needs(context);
       final fits = words + usual <= room;
       final tight = !fits && words + _tightGap + _tight.horizontal <= room;
@@ -51,6 +58,30 @@ class FittedSegments<T> extends StatelessWidget {
       );
     },
   );
+
+  Widget _filled(BuildContext context, double room) {
+    final scheme = Theme.of(context).colorScheme;
+    WidgetStateProperty<Color?> chosen(Color colour) =>
+        WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? colour : null,
+        );
+    final words = _longestWord(context).ceilToDouble() + 1;
+    return SegmentedButton<T>(
+      direction: words + _tight.horizontal <= room
+          ? Axis.horizontal
+          : Axis.vertical,
+      style: ButtonStyle(
+        padding: const WidgetStatePropertyAll(_tight),
+        backgroundColor: chosen(scheme.primary),
+        foregroundColor: chosen(scheme.onPrimary),
+      ),
+      showSelectedIcon: false,
+      segments: segments,
+      selected: selected,
+      emptySelectionAllowed: emptySelectionAllowed,
+      onSelectionChanged: onSelectionChanged,
+    );
+  }
 
   static const _tight = EdgeInsets.symmetric(horizontal: 6);
   static const double _tightGap = 4;
@@ -83,6 +114,23 @@ class FittedSegments<T> extends StatelessWidget {
   /// The width the longest word needs with an icon, since whichever choice is
   /// made has its tick, and what usually goes between and round the two.
   (double, double) _needs(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final words = _longestWord(context);
+
+    // What SegmentedButton itself puts round a label with an icon.
+    final scale = scaler.scale(14) / 14;
+    final gap = lerpDouble(8, 4, clampDouble(scale, 1, 2) - 1)!;
+    final padding = ButtonStyleButton.scaledPadding(
+      const EdgeInsetsDirectional.fromSTEB(12, 8, 16, 8),
+      const EdgeInsets.symmetric(horizontal: 4),
+      const EdgeInsets.symmetric(horizontal: 4),
+      scale,
+    ).horizontal;
+    // Rounded up, so that a fraction of a pixel does not break the line.
+    return (words.ceilToDouble() + 1 + _icon, gap + padding);
+  }
+
+  double _longestWord(BuildContext context) {
     final style = Theme.of(context).textTheme.labelLarge;
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
@@ -96,17 +144,6 @@ class FittedSegments<T> extends StatelessWidget {
       words = math.max(words, painter.minIntrinsicWidth);
       painter.dispose();
     }
-
-    // What SegmentedButton itself puts round a label with an icon.
-    final scale = scaler.scale(14) / 14;
-    final gap = lerpDouble(8, 4, clampDouble(scale, 1, 2) - 1)!;
-    final padding = ButtonStyleButton.scaledPadding(
-      const EdgeInsetsDirectional.fromSTEB(12, 8, 16, 8),
-      const EdgeInsets.symmetric(horizontal: 4),
-      const EdgeInsets.symmetric(horizontal: 4),
-      scale,
-    ).horizontal;
-    // Rounded up, so that a fraction of a pixel does not break the line.
-    return (words.ceilToDouble() + 1 + _icon, gap + padding);
+    return words;
   }
 }
