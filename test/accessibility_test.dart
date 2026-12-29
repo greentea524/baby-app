@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsHitTestBehavior;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -509,22 +511,19 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('waits while the mouse is on it', (tester) async {
+    testWidgets('goes in time with the mouse resting on it', (tester) async {
       await pumpBanner(tester);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: tester.getCenter(banner));
       addTearDown(mouse.removePointer);
       await tester.pump();
       await waitOut(tester);
-      expect(banner, findsOneWidget);
-
-      await mouse.moveTo(const Offset(10, 800));
-      await tester.pump();
-      await waitOut(tester);
       expect(banner, findsNothing);
     });
 
-    testWidgets('waits while a screen reader is on one of its buttons', (
+    // A browser can put the focus there without anybody asking it to, and the
+    // banner then never left.
+    testWidgets('goes in time with the focus on one of its buttons', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -535,10 +534,21 @@ void main() {
       );
       await tester.pump();
       await waitOut(tester);
-      expect(banner, findsOneWidget);
-      await tester.tap(find.byTooltip('Close'));
-      await tester.pumpAndSettle();
       expect(banner, findsNothing);
+      handle.dispose();
+    });
+
+    // On the web a tap goes to whatever is under the finger that takes taps:
+    // on the banner's words it opened the baby list behind them.
+    testWidgets('lets no tap through to what is behind it', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpBanner(tester);
+      // The banner, round its words.
+      final node = tester.getSemantics(find.text('Bottle logged')).parent!;
+      expect(
+        node.getSemanticsData().hitTestBehavior,
+        SemanticsHitTestBehavior.opaque,
+      );
       handle.dispose();
     });
 

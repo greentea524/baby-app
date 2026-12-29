@@ -1,11 +1,12 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsHitTestBehavior;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/theme_mode_provider.dart';
 
-/// How long a [showUndoBanner] stays if nobody touches it.
+/// How long a [showUndoBanner] stays.
 const Duration undoBannerDuration = Duration(seconds: 4);
 
 const _keepUndoKey = 'keep_undo_banner';
@@ -52,10 +53,10 @@ OverlayEntry? _current;
 /// is at the corners stay free to tap.
 ///
 /// It goes by itself after [undoBannerDuration], with its ✕, or with a swipe
-/// upwards. Not while the mouse is over it or the focus is on one of its
-/// buttons, though: the time starts again once they leave. And not by itself
-/// at all with [keepUndoBannerProvider] on. One at a time: a new one takes
-/// the place of the last.
+/// upwards. Whatever is on it: it once waited while the mouse or the focus
+/// was, and a browser that put the focus there unasked left it up for good.
+/// Anyone who needs longer has [keepUndoBannerProvider], the one thing that
+/// keeps it. One at a time: a new one takes the place of the last.
 ///
 /// Takes the [overlay] rather than a context because the sheet asking for it
 /// is usually about to close: read `Overlay.of(context, rootOverlay: true)`
@@ -114,9 +115,6 @@ class _UndoBannerState extends State<_UndoBanner>
   Timer? _timer;
   bool _leaving = false;
   double _swiped = 0;
-  bool _keep = false;
-  bool _hovered = false;
-  bool _focused = false;
 
   @override
   void initState() {
@@ -124,21 +122,13 @@ class _UndoBannerState extends State<_UndoBanner>
     _slide.forward();
     // Asked for this way round, not with a ref: the banner sits in the
     // overlay, and is shown by code that has no ref to hand it.
-    _keep =
+    final keep =
         context
             .findAncestorWidgetOfExactType<UncontrolledProviderScope>()
             ?.container
             .read(keepUndoBannerProvider) ??
         false;
-    _wait();
-  }
-
-  /// Starts the time over, or stops it while someone is on the banner.
-  void _wait() {
-    _timer?.cancel();
-    _timer = null;
-    if (_keep || _hovered || _focused || _leaving) return;
-    _timer = Timer(undoBannerDuration, _leave);
+    if (!keep) _timer = Timer(undoBannerDuration, _leave);
   }
 
   @override
@@ -187,74 +177,57 @@ class _UndoBannerState extends State<_UndoBanner>
             ).animate(curve),
             child: FadeTransition(
               opacity: curve,
-              child: MouseRegion(
-                onEnter: (_) {
-                  _hovered = true;
-                  _wait();
+              child: GestureDetector(
+                // By distance, not speed: a slow swipe means it as much as
+                // a quick one.
+                onVerticalDragStart: (_) => _swiped = 0,
+                onVerticalDragUpdate: (drag) {
+                  _swiped += drag.primaryDelta ?? 0;
+                  if (_swiped < -_swipeAway) unawaited(_leave());
                 },
-                onExit: (_) {
-                  _hovered = false;
-                  _wait();
-                },
-                child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onFocusChange: (focused) {
-                    _focused = focused;
-                    _wait();
-                  },
-                  child: GestureDetector(
-                    // By distance, not speed: a slow swipe means it as much as
-                    // a quick one.
-                    onVerticalDragStart: (_) => _swiped = 0,
-                    onVerticalDragUpdate: (drag) {
-                      _swiped += drag.primaryDelta ?? 0;
-                      if (_swiped < -_swipeAway) unawaited(_leave());
-                    },
-                    child: Semantics(
-                      container: true,
-                      liveRegion: true,
-                      child: Material(
-                        key: const ValueKey('undo-banner'),
-                        color: scheme.inverseSurface,
-                        elevation: 3,
-                        borderRadius: BorderRadius.circular(24),
-                        clipBehavior: Clip.antiAlias,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const SizedBox(width: 16),
-                            Flexible(
-                              child: Text(
-                                widget.message,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: scheme.onInverseSurface,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _undo,
-                              style: TextButton.styleFrom(
-                                foregroundColor: scheme.inversePrimary,
-                                minimumSize: const Size(48, 48),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                              ),
-                              child: const Text('Undo'),
-                            ),
-                            IconButton(
-                              onPressed: _leave,
-                              tooltip: 'Close',
+                child: Semantics(
+                  container: true,
+                  liveRegion: true,
+                  // Or a tap on its words, on the web, goes to whatever
+                  // is behind them.
+                  hitTestBehavior: SemanticsHitTestBehavior.opaque,
+                  child: Material(
+                    key: const ValueKey('undo-banner'),
+                    color: scheme.inverseSurface,
+                    elevation: 3,
+                    borderRadius: BorderRadius.circular(24),
+                    clipBehavior: Clip.antiAlias,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(width: 16),
+                        Flexible(
+                          child: Text(
+                            widget.message,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
                               color: scheme.onInverseSurface,
-                              iconSize: 18,
-                              icon: const Icon(Icons.close),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
+                        TextButton(
+                          onPressed: _undo,
+                          style: TextButton.styleFrom(
+                            foregroundColor: scheme.inversePrimary,
+                            minimumSize: const Size(48, 48),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          child: const Text('Undo'),
+                        ),
+                        IconButton(
+                          onPressed: _leave,
+                          tooltip: 'Close',
+                          color: scheme.onInverseSurface,
+                          iconSize: 18,
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
                     ),
                   ),
                 ),
