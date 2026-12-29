@@ -6,11 +6,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:baby_app/core/auth/auth_providers.dart';
 import 'package:baby_app/core/theme/theme_mode_provider.dart';
 import 'package:baby_app/data/models/baby.dart';
+import 'package:baby_app/data/models/care_stay.dart';
 import 'package:baby_app/data/models/feeding_event.dart';
 import 'package:baby_app/data/models/fridge_bottle.dart';
 import 'package:baby_app/data/models/pumping_event.dart';
 import 'package:baby_app/data/models/sleep_event.dart';
 import 'package:baby_app/data/repositories/repository_providers.dart';
+import 'package:baby_app/features/home/home_prefs.dart';
 import 'package:baby_app/features/home/home_screen.dart';
 import 'package:baby_app/features/home/home_status_card.dart';
 import 'package:baby_app/features/home/nursery_screen.dart';
@@ -114,6 +116,29 @@ void main() {
     test('nothing without a window', () {
       expect(WakeState.of(awakeSince: ago(60), window: null, now: now), isNull);
     });
+
+    test('colours as a diaper does: amber, red, then purple', () {
+      DueState? colour(int minutes) => sleepDueState(since(minutes), now: now);
+      expect(colour(119), DueState.upcoming);
+      expect(colour(120), DueState.soon);
+      expect(colour(179), DueState.soon);
+      expect(colour(180), DueState.overdue);
+      expect(colour(239), DueState.overdue);
+      expect(colour(240), DueState.late);
+      expect(colour(300), DueState.late);
+      // Likelier a nap nobody logged by now.
+      expect(colour(301), isNull);
+    });
+
+    test('no colour while the baby is with someone else', () {
+      final stay = CareStay(
+        id: 's',
+        droppedAt: ago(300),
+        carer: 'Nana',
+        intervalMinutes: 180,
+      );
+      expect(sleepDueState(since(200), now: now, stay: stay), isNull);
+    });
   });
 
   group('a feed waiting on a sleep', () {
@@ -198,6 +223,7 @@ void main() {
     List<FeedingEvent> feeds = const [],
     List<PumpingEvent> pumps = const [],
     List<FridgeBottle> bottles = const [],
+    CareStay? stay,
     double textScale = 1,
   }) {
     final baby = Baby(
@@ -217,6 +243,7 @@ void main() {
         recentFeedingsProvider.overrideWith((ref) => Stream.value(feeds)),
         recentPumpingProvider.overrideWith((ref) => Stream.value(pumps)),
         fridgeBottlesProvider.overrideWith((ref) => Stream.value(bottles)),
+        if (stay != null) activeStayProvider.overrideWithValue(stay),
       ],
       child: MaterialApp(
         home: Builder(
@@ -240,6 +267,7 @@ void main() {
     Size size = const Size(390, 844),
     List<PumpingEvent> pumps = const [],
     List<FridgeBottle> bottles = const [],
+    CareStay? stay,
     double textScale = 1,
   }) async {
     // A fresh scope each time: a second pump into the same one would keep
@@ -258,6 +286,7 @@ void main() {
         feeds: feeds,
         pumps: pumps,
         bottles: bottles,
+        stay: stay,
         textScale: textScale,
       ),
     );
@@ -317,6 +346,58 @@ void main() {
       expect(find.byKey(const ValueKey('wake-window')), findsNothing);
     });
 
+    for (final style in HomeStyle.values) {
+      testWidgets('the card changes colour with it, as ${style.name}', (
+        tester,
+      ) async {
+        // Three to four hours at ten months, awake for [minutes].
+        Future<DueState?> after(
+          int minutes, {
+          CareStay? stay,
+          Map<String, Object> prefs = const {},
+        }) async {
+          await pump(
+            tester,
+            HomeScreen(now: now),
+            sleeps: [
+              SleepEvent(id: 's', start: ago(minutes + 40), end: ago(minutes)),
+            ],
+            stay: stay,
+            prefs: {'home_style': style.name, ...prefs},
+          );
+          expect(tester.takeException(), isNull);
+          final states = tester
+              .widgetList<AlertRowMark>(find.byType(AlertRowMark))
+              .map((m) => m.state)
+              .nonNulls;
+          return states.isEmpty ? null : states.single;
+        }
+
+        expect(await after(170), isNull);
+        expect(await after(180), DueState.soon);
+        expect(await after(240), DueState.overdue);
+        // The words are in the same colour as the card.
+        expect(
+          tester
+              .widget<DueChip>(find.byKey(const ValueKey('wake-window')))
+              .state,
+          DueState.overdue,
+        );
+        expect(await after(300), DueState.late);
+        expect(await after(361), isNull);
+
+        // Nothing to go by, or nobody at home to put them down.
+        expect(await after(240, prefs: {'show_wake_window': false}), isNull);
+        final away = CareStay(
+          id: 's',
+          droppedAt: ago(300),
+          carer: 'Nana',
+          intervalMinutes: 180,
+        );
+        expect(await after(240, stay: away), isNull);
+      });
+    }
+
     testWidgets('tapping it says how it is worked out', (tester) async {
       await pump(tester, HomeScreen(now: now), sleeps: napped);
       // A button, to a screen reader, and one that says what it opens.
@@ -338,6 +419,7 @@ void main() {
       );
       expect(find.textContaining('awake for 3h to 4h'), findsOneWidget);
       expect(find.textContaining('not a prediction'), findsOneWidget);
+      expect(find.textContaining('red when it ends'), findsOneWidget);
 
       await tester.tap(find.text('Got it'));
       await tester.pumpAndSettle();
