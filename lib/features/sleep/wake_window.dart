@@ -1,3 +1,6 @@
+import '../../data/models/care_stay.dart';
+import '../reminders/feed_prediction.dart';
+
 /// How long a baby of a given age usually manages awake between sleeps, and
 /// where "now" falls against it.
 ///
@@ -109,4 +112,24 @@ class WakeState {
       phase: phase,
     );
   }
+}
+
+/// The sleep card's colour for a baby awake as [wake] says: amber once the
+/// window opens, red once it ends, purple an hour after that.
+///
+/// The feed clock's own rule, as the diaper card's is, with the end of the
+/// window as the due time. Null, so no colour, where there is no window to
+/// go by, and while the baby is away on [stay]: nobody at home can put them
+/// down.
+DueState? sleepDueState(
+  WakeState? wake, {
+  required DateTime now,
+  CareStay? stay,
+}) {
+  if (wake == null || stay != null) return null;
+  return feedDueState(
+    wake.closes,
+    now: now,
+    within: wake.closes.difference(wake.opens),
+  );
 }

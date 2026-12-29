@@ -87,10 +87,11 @@ class WakeWindowInfo extends StatelessWidget {
         ),
         const _Point(
           icon: Icons.schedule,
-          title: 'It turns amber when the window opens',
+          title: 'The card changes color with it',
           body:
-              'It goes away once you log a sleep, or two hours after the '
-              'window ends.',
+              'Amber when the window opens, red when it ends, and purple an '
+              'hour after that. It clears once you log a sleep, or two hours '
+              'after the window ends.',
         ),
         const _Point(
           icon: Icons.favorite_outline,

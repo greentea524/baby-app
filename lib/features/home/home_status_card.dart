@@ -107,8 +107,8 @@ class HomeStatusCard extends ConsumerWidget {
     ];
 
     // A row that is coming due or overdue is coloured behind it: amber as
-    // a feed or pump nears its time, a
-    // change reaches two hours or a bottle two days; red once it is past.
+    // a feed or pump nears its time, a change reaches two hours, a wake
+    // window opens or a bottle reaches two days; red once it is past.
     // Seen from across the room rather than read.
     final surface =
         Theme.of(context).cardTheme.color ??
@@ -582,9 +582,16 @@ class HomeStatusCard extends ConsumerWidget {
             now: now,
           )
         : null;
+    // Escalating as the diaper row does. The line under it says the same in
+    // words, so there is no label for a screen reader to add.
+    final due = sleepDueState(
+      wake,
+      now: now,
+      stay: ref.watch(activeStayProvider),
+    );
 
     return _StatusRow(
-      alert: forgotten ? DueState.overdue : null,
+      alert: forgotten ? DueState.overdue : due,
       alertLabel: forgotten ? 'Still asleep? Started a long time ago' : null,
       icon: SleepFormat.icon,
       onLog: () => showSleepSheet(context),
@@ -617,20 +624,24 @@ class HomeStatusCard extends ConsumerWidget {
       // in, rather than a full-size button on a line of its own under the
       // reading: that line made sleep the tallest row on the card.
       badge: button,
-      chips: [?_wakeChip(context, wake, baby)],
+      chips: [?_wakeChip(context, wake, due, baby)],
     );
   }
 
   /// "Next sleep in 25m · 2:15–3:00 PM": the usual window for the baby's
   /// age, measured from when they woke.
   ///
-  /// Amber once the window opens, and no further: a baby up past their
-  /// window is tired, not in danger, and red would say otherwise. Nor does
-  /// it colour the row, which stays the sleep row's own to mark.
+  /// In the row's own colour, [due]: amber once the window opens, red once
+  /// it ends, purple an hour after that.
   ///
   /// Tapping it says how it is worked out: it reads as a prediction, and is
   /// only what is usual at the baby's age.
-  Widget? _wakeChip(BuildContext context, WakeState? wake, Baby? baby) {
+  Widget? _wakeChip(
+    BuildContext context,
+    WakeState? wake,
+    DueState? due,
+    Baby? baby,
+  ) {
     if (wake == null) return null;
     String clock(DateTime t) =>
         _keep(TimeOfDay.fromDateTime(t).format(context));
@@ -644,7 +655,7 @@ class HomeStatusCard extends ConsumerWidget {
       // can be tapped, and in its place it takes no width from the times.
       icon: Icons.info_outline,
       onExplain: () => showWakeWindowInfo(context, baby: baby, now: now),
-      state: wake.phase == WakePhase.early ? DueState.upcoming : DueState.soon,
+      state: due ?? DueState.upcoming,
       text: switch (wake.phase) {
         WakePhase.early => dueLine(
           'Next sleep',
