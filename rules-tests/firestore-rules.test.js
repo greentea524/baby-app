@@ -635,6 +635,26 @@ describe("malformed entries", () => {
     );
   });
 
+  it("accepts a dry diaper, and one from an app that knows of none", async () => {
+    const path = ["babies", BABY, "diapers"];
+    await assertSucceeds(
+      setDoc(
+        doc(asAlice(), ...path, "dry"),
+        diaper({ type: "wet", poopSize: null, dry: true }),
+      ),
+    );
+    await assertSucceeds(setDoc(doc(asAlice(), ...path, "older"), diaper()));
+  });
+
+  it("rejects a dry mark that is not yes or no", async () => {
+    await assertFails(
+      setDoc(
+        doc(asAlice(), "babies", BABY, "diapers", "bad"),
+        diaper({ type: "wet", poopSize: null, dry: "very" }),
+      ),
+    );
+  });
+
   it("rejects a negative weight", async () => {
     await assertFails(
       setDoc(

@@ -8,12 +8,14 @@ abstract final class DiaperFormat {
     DiaperType.wet => 'Wet',
     DiaperType.dirty => 'Dirty',
     DiaperType.both => 'Wet + Dirty',
+    DiaperType.dry => 'Dry',
   };
 
   static IconData typeIcon(DiaperType type) => switch (type) {
     DiaperType.wet => Icons.water_drop,
     DiaperType.dirty => Icons.eco,
     DiaperType.both => Icons.change_circle,
+    DiaperType.dry => Icons.format_color_reset,
   };
 
   /// What the change was, and how big — without the notes [details] carries.

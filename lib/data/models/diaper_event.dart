@@ -2,7 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'baby_event.dart';
 
-enum DiaperType { wet, dirty, both }
+/// What was in it. [dry] is a change with nothing in it, logged to say that
+/// there was one.
+enum DiaperType { wet, dirty, both, dry }
 
 /// How much was in a dirty diaper (#20).
 ///
@@ -27,8 +29,8 @@ enum PoopSize {
 /// A diaper change. Stored at `users/{uid}/babies/{babyId}/diapers/{id}`.
 /// Full CRUD lands with the Diaper Change Logging epic (KAN-131).
 class DiaperEvent implements BabyEvent {
-  /// A wet-only change cannot carry a size, so it is dropped here rather than
-  /// guarded at every place that reads one. That makes the bad state
+  /// A change with no poop cannot carry a size, so it is dropped here rather
+  /// than guarded at every place that reads one. That makes the bad state
   /// unrepresentable instead of merely unlikely — including for a record
   /// already stored that way.
   DiaperEvent({
@@ -37,7 +39,7 @@ class DiaperEvent implements BabyEvent {
     required this.time,
     this.notes,
     PoopSize? poopSize,
-  }) : poopSize = type == DiaperType.wet ? null : poopSize;
+  }) : poopSize = _withPoop(type) ? poopSize : null;
 
   @override
   final String id;
@@ -50,13 +52,24 @@ class DiaperEvent implements BabyEvent {
 
   /// Whether this change has a poop component, and so can carry a
   /// [poopSize].
-  bool get hasPoop => type != DiaperType.wet;
+  bool get hasPoop => _withPoop(type);
+
+  /// Whether this change has a pee component.
+  bool get hasPee => type == DiaperType.wet || type == DiaperType.both;
+
+  static bool _withPoop(DiaperType type) =>
+      type == DiaperType.dirty || type == DiaperType.both;
 
   factory DiaperEvent.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data()!;
+    final type = DiaperType.values.byName(data['type'] as String);
     return DiaperEvent(
       id: doc.id,
-      type: DiaperType.values.byName(data['type'] as String),
+      // See [toMap]. Only on a wet one: an older version that has since made
+      // it dirty knows nothing of the mark, and leaves it there.
+      type: type == DiaperType.wet && data['dry'] == true
+          ? DiaperType.dry
+          : type,
       time: (data['time'] as Timestamp).toDate(),
       notes: data['notes'] as String?,
       // Absent on every change logged before sizes existed.
@@ -64,9 +77,15 @@ class DiaperEvent implements BabyEvent {
     );
   }
 
+  /// A dry change is stored as a wet one marked `dry`, not as a type of its
+  /// own. A version from before there were any cannot read a type it does not
+  /// know, and one it cannot read takes the whole list of changes with it —
+  /// so on a phone yet to update it is a wet diaper, and not an empty Home.
   @override
   Map<String, dynamic> toMap() => {
-    'type': type.name,
+    'type': (type == DiaperType.dry ? DiaperType.wet : type).name,
+    // Always written, so that an edit from dry to wet takes the mark off.
+    'dry': type == DiaperType.dry,
     'time': Timestamp.fromDate(time),
     'notes': notes,
     'poopSize': poopSize?.name,

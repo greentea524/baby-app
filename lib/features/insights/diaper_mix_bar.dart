@@ -54,6 +54,11 @@ class DiaperMixBar extends StatelessWidget {
       (label: 'Wet', count: mix.wet, colour: colours.wet, mix: null),
       (label: 'Dirty', count: mix.dirty, colour: colours.diaper, mix: null),
       (label: 'Both', count: mix.both, colour: colours.wet, mix: colours.both),
+      // Only when there is one: the other three are looked at for what is
+      // missing, and nobody is waiting for a dry diaper. Grey, as the one
+      // with nothing in it.
+      if (mix.dry > 0)
+        (label: 'Dry', count: mix.dry, colour: scheme.outline, mix: null),
     ];
     final present = segments.where((s) => s.count > 0).toList();
 
@@ -147,7 +152,8 @@ class DiaperMixBar extends StatelessWidget {
   String _summary() {
     if (mix.total == 0) return 'Diapers $_when. None logged.';
     return 'Diapers $_when. ${mix.total} in total, '
-        '${mix.wet} wet, ${mix.dirty} dirty, ${mix.both} both.';
+        '${mix.wet} wet, ${mix.dirty} dirty, ${mix.both} both'
+        '${mix.dry > 0 ? ', ${mix.dry} dry' : ''}.';
   }
 }
 

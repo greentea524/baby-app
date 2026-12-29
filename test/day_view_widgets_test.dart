@@ -50,7 +50,7 @@ void main() {
       await pump(
         tester,
         DiaperMixBar(
-          mix: (wet: 2, dirty: 1, both: 1),
+          mix: (wet: 2, dirty: 1, both: 1, dry: 0),
           lastWithPoop: diaper(now, DiaperType.dirty),
           now: now,
         ),
@@ -62,7 +62,7 @@ void main() {
       await pump(
         tester,
         DiaperMixBar(
-          mix: (wet: 1, dirty: 0, both: 1),
+          mix: (wet: 1, dirty: 0, both: 1, dry: 0),
           lastWithPoop: diaper(now, DiaperType.both),
           now: now,
         ),
@@ -79,7 +79,7 @@ void main() {
       await pump(
         tester,
         DiaperMixBar(
-          mix: (wet: 3, dirty: 0, both: 0),
+          mix: (wet: 3, dirty: 0, both: 0, dry: 0),
           lastWithPoop: diaper(
             now.subtract(const Duration(hours: 19)),
             DiaperType.dirty,
@@ -95,7 +95,7 @@ void main() {
       await pump(
         tester,
         DiaperMixBar(
-          mix: (wet: 1, dirty: 0, both: 0),
+          mix: (wet: 1, dirty: 0, both: 0, dry: 0),
           lastWithPoop: null,
           now: now,
         ),
@@ -105,6 +105,25 @@ void main() {
   });
 
   group('the diaper bar', () {
+    testWidgets('has a part for the dry ones, only when there are any', (
+      tester,
+    ) async {
+      Future<void> bar(DiaperMix mix) =>
+          pump(tester, DiaperMixBar(mix: mix, lastWithPoop: null, now: now));
+      await bar((wet: 2, dirty: 0, both: 0, dry: 0));
+      expect(find.textContaining('Dry'), findsNothing);
+
+      await bar((wet: 2, dirty: 0, both: 0, dry: 1));
+      expect(find.text('1 Dry'), findsOneWidget);
+      expect(barSegments(), findsNWidgets(2));
+      expect(
+        find.bySemanticsLabel(
+          'Diapers today. 3 in total, 2 wet, 0 dirty, 0 both, 1 dry.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('is actually drawn, at a visible size', (tester) async {
       // It was not, for a while: a childless ColoredBox in a Row gets loose
       // vertical constraints and collapses to nothing. Every text assertion
@@ -112,7 +131,7 @@ void main() {
       await pump(
         tester,
         DiaperMixBar(
-          mix: (wet: 3, dirty: 1, both: 1),
+          mix: (wet: 3, dirty: 1, both: 1, dry: 0),
           lastWithPoop: diaper(now, DiaperType.dirty),
           now: now,
         ),
@@ -130,7 +149,7 @@ void main() {
       await pump(
         tester,
         DiaperMixBar(
-          mix: (wet: 3, dirty: 1, both: 0),
+          mix: (wet: 3, dirty: 1, both: 0, dry: 0),
           lastWithPoop: diaper(now, DiaperType.dirty),
           now: now,
         ),

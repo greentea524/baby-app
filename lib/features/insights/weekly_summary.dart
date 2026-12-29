@@ -156,8 +156,8 @@ WeekFigures weekFigures({
   final dirtyDays = <DateTime>{};
   for (final d in diapers) {
     if (!inWeek(d.time)) continue;
-    if (d.type != DiaperType.dirty) wet++;
-    if (d.type != DiaperType.wet) {
+    if (d.hasPee) wet++;
+    if (d.hasPoop) {
       dirty++;
       dirtyDays.add(DateTime(d.time.year, d.time.month, d.time.day));
     }

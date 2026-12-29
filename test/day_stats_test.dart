@@ -49,6 +49,18 @@ void main() {
     expect(stats.bottleMl, 220);
   });
 
+  test('a dry change counts as a change, and as nothing else', () {
+    final stats = DayStats.from(const [], [
+      _diaper(DiaperType.dry),
+      _diaper(DiaperType.wet),
+    ]);
+    expect(stats.diaperCount, 2);
+    expect(
+      (stats.wetCount, stats.dirtyCount, stats.bothCount, stats.dryCount),
+      (1, 0, 0, 1),
+    );
+  });
+
   test('counts diapers by type', () {
     final stats = DayStats.from(const [], [
       _diaper(DiaperType.wet),

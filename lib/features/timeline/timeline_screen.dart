@@ -345,6 +345,7 @@ class _StatsCard extends ConsumerWidget {
       if (stats.wetCount > 0) '${stats.wetCount} wet',
       if (stats.dirtyCount > 0) '${stats.dirtyCount} dirty',
       if (stats.bothCount > 0) '${stats.bothCount} both',
+      if (stats.dryCount > 0) '${stats.dryCount} dry',
     ].join(', ');
     final sleep = stats.sleep;
     final sleepDetail = [
