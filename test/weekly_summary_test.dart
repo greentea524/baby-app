@@ -114,6 +114,8 @@ void main() {
         diaper(nov(25, 12), DiaperType.both),
         diaper(nov(26, 8), DiaperType.dirty),
         diaper(nov(28, 8), DiaperType.wet),
+        // Neither wet nor dirty, so in neither figure.
+        diaper(nov(27, 8), DiaperType.dry),
         // Outside the week.
         diaper(dec(2, 8), DiaperType.dirty),
       ],

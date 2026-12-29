@@ -83,9 +83,6 @@ void main() {
     return (segment.label! as Text).data;
   }
 
-  FilledButton save(WidgetTester tester) =>
-      tester.widget<FilledButton>(find.byType(FilledButton));
-
   Future<DiaperEvent> saved(WidgetTester tester) async {
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
@@ -128,21 +125,36 @@ void main() {
     }
   });
 
-  testWidgets('neither is nothing to log, and it says so', (tester) async {
+  testWidgets('neither is a dry change, and it says so', (tester) async {
     await openSheet(tester);
-    expect(save(tester).onPressed, isNotNull);
+    const hint = 'Nothing in it: saves as a dry change.';
+    expect(find.text(hint), findsNothing);
     await choose(tester, 'pee', 'None');
-    expect(save(tester).onPressed, isNull);
-    expect(find.text('Choose Wet or a poop size to save.'), findsOneWidget);
+    expect(find.text(hint), findsOneWidget);
 
     await choose(tester, 'poop', 'Medium');
-    expect(save(tester).onPressed, isNotNull);
-    expect(find.text('Choose Wet or a poop size to save.'), findsNothing);
+    expect(find.text(hint), findsNothing);
+    await choose(tester, 'poop', 'None');
+
+    final event = await saved(tester);
+    expect((event.type, event.poopSize), (DiaperType.dry, null));
+    expect(find.text('Dry diaper logged'), findsOneWidget);
+  });
+
+  testWidgets('a dry change opens as one, and can become a wet one', (
+    tester,
+  ) async {
+    await openSheet(tester, existing: old(DiaperType.dry));
+    expect(chosen(tester, 'pee'), 'None');
+    expect(chosen(tester, 'poop'), 'None');
+    await choose(tester, 'pee', 'Wet');
+    expect((await saved(tester)).type, DiaperType.wet);
   });
 
   group('an entry from before', () {
     for (final (type, size, pee, poop) in [
       (DiaperType.wet, null, 'Wet', 'None'),
+      (DiaperType.dry, null, 'None', 'None'),
       (DiaperType.dirty, PoopSize.large, 'None', 'Large'),
       (DiaperType.both, PoopSize.small, 'Wet', 'Small'),
       // The size could be left out. Not shown as "None", which would take

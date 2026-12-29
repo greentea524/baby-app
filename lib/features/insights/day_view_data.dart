@@ -77,10 +77,10 @@ List<SleepBand> daySleepBands({
 }
 
 /// The day's diapers, split by what was in them.
-typedef DiaperMix = ({int wet, int dirty, int both});
+typedef DiaperMix = ({int wet, int dirty, int both, int dry});
 
 extension DiaperMixTotals on DiaperMix {
-  int get total => wet + dirty + both;
+  int get total => wet + dirty + both + dry;
 
   /// Dirty and mixed together — "has there been a poo today" counts both,
   /// because a mixed diaper is a dirty one that also happened to be wet.
@@ -88,7 +88,7 @@ extension DiaperMixTotals on DiaperMix {
 }
 
 DiaperMix diaperMix(List<DiaperEvent> diapers) {
-  var wet = 0, dirty = 0, both = 0;
+  var wet = 0, dirty = 0, both = 0, dry = 0;
   for (final d in diapers) {
     switch (d.type) {
       case DiaperType.wet:
@@ -97,9 +97,11 @@ DiaperMix diaperMix(List<DiaperEvent> diapers) {
         dirty++;
       case DiaperType.both:
         both++;
+      case DiaperType.dry:
+        dry++;
     }
   }
-  return (wet: wet, dirty: dirty, both: both);
+  return (wet: wet, dirty: dirty, both: both, dry: dry);
 }
 
 /// The most recent diaper with something in it, from any day.

@@ -85,8 +85,19 @@ void main() {
         diaper(at(3), DiaperType.dirty),
         diaper(at(4), DiaperType.both),
       ]);
-      expect(mix, (wet: 2, dirty: 1, both: 1));
+      expect(mix, (wet: 2, dirty: 1, both: 1, dry: 0));
       expect(mix.total, 4);
+    });
+
+    test('a dry one is in the total and in none of the others', () {
+      final mix = diaperMix([
+        diaper(at(1), DiaperType.dry),
+        diaper(at(2), DiaperType.wet),
+      ]);
+      expect((mix.wet, mix.dirty, mix.both, mix.dry), (1, 0, 0, 1));
+      expect(mix.total, 2);
+      expect(mix.withPoop, 0);
+      expect(lastWithPoop([diaper(at(1), DiaperType.dry)]), isNull);
     });
 
     test('a mixed diaper counts as a poo', () {

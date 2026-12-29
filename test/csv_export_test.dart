@@ -249,6 +249,13 @@ void main() {
       poopSize: size,
     );
 
+    test('a dry change is exported as one', () {
+      final row = buildCsv(
+        _data(diapers: [change(DiaperType.dry)]),
+      ).trim().split('\n').last;
+      expect(row.split(','), containsAll(<String>['Diaper', 'dry']));
+    });
+
     test('a recorded size lands under it, and nothing else does', () {
       // The export has to carry what the app stores, or two exports of one
       // window disagree — which is exactly what the PDF did with pumping

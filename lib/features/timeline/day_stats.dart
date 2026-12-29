@@ -17,6 +17,7 @@ class DayStats {
     required this.wetCount,
     required this.dirtyCount,
     required this.bothCount,
+    this.dryCount = 0,
     this.pumpCount = 0,
     this.pumpedMl = 0,
     this.bottleMlByMilk = const {},
@@ -38,10 +39,12 @@ class DayStats {
   final int breastMinutes;
   final double bottleMl;
 
+  /// Every change, the ones with nothing in them among them.
   final int diaperCount;
   final int wetCount;
   final int dirtyCount;
   final int bothCount;
+  final int dryCount;
 
   final int pumpCount;
   final double pumpedMl;
@@ -93,7 +96,7 @@ class DayStats {
       }
     }
 
-    var wet = 0, dirty = 0, both = 0;
+    var wet = 0, dirty = 0, both = 0, dry = 0;
     for (final d in diapers) {
       switch (d.type) {
         case DiaperType.wet:
@@ -102,6 +105,8 @@ class DayStats {
           dirty++;
         case DiaperType.both:
           both++;
+        case DiaperType.dry:
+          dry++;
       }
     }
 
@@ -120,6 +125,7 @@ class DayStats {
       wetCount: wet,
       dirtyCount: dirty,
       bothCount: both,
+      dryCount: dry,
       pumpCount: pumps.length,
       pumpedMl: pumpedMl,
       bottleMlByMilk: byMilk,

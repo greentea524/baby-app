@@ -272,6 +272,10 @@ service cloud.firestore {
           return d.type in ['wet', 'dirty', 'both']
             && d.time is timestamp
             && optional(d.get('poopSize', null), ['small', 'medium', 'large'])
+            // A change with nothing in it: stored as 'wet' with this set, so
+            // that an app from before there were any can still read it.
+            // Optional: absent on every change logged before then.
+            && d.get('dry', false) is bool
             && text(d.get('notes', null));
         }
       }

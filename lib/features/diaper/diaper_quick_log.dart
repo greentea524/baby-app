@@ -48,7 +48,7 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
     super.initState();
     final e = widget.existing;
     // A new one starts as the commonest: wet, and nothing else.
-    _wet = e == null || e.type != DiaperType.dirty;
+    _wet = e == null || e.hasPee;
     _poop = e != null && e.hasPoop ? _Poop.of(e.poopSize) : _Poop.none;
     _time = e?.time ?? DateTime.now();
     if (e?.notes != null) _notesController.text = e!.notes!;
@@ -61,17 +61,16 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
   }
 
   /// The two answers as the one type an entry has always been stored with, so
-  /// that nothing logged before needed changing. Null when there was neither.
-  DiaperType? get _type => switch ((_wet, _poop)) {
+  /// that nothing logged before needed changing.
+  DiaperType get _type => switch ((_wet, _poop)) {
     (true, _Poop.none) => DiaperType.wet,
-    (false, _Poop.none) => null,
+    (false, _Poop.none) => DiaperType.dry,
     (true, _) => DiaperType.both,
     (false, _) => DiaperType.dirty,
   };
 
   void _save() {
-    final type = _type;
-    if (_saving || type == null) return;
+    if (_saving) return;
     final repo = ref.read(diaperRepositoryProvider);
     if (repo == null) {
       ScaffoldMessenger.of(
@@ -81,7 +80,7 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
     }
     final event = DiaperEvent(
       id: widget.existing?.id ?? '',
-      type: type,
+      type: _type,
       time: _time,
       notes: _notesController.text.trim().isEmpty
           ? null
@@ -154,8 +153,8 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
         ),
         if (_poop == null)
           const _Hint('Logged without a size. Pick one to add it.')
-        else if (_type == null)
-          const _Hint('Choose Wet or a poop size to save.'),
+        else if (_type == DiaperType.dry)
+          const _Hint('Nothing in it: saves as a dry change.'),
         const SizedBox(height: 16),
         EventTimeRow(time: _time, onChanged: (t) => setState(() => _time = t)),
         const SizedBox(height: 12),
@@ -171,7 +170,7 @@ class _DiaperSheetState extends ConsumerState<_DiaperSheet> {
         FilledButton(
           // Only reachable by editing a record that was already stamped
           // ahead; the row above says why the button is dead.
-          onPressed: isFutureLogTime(_time) || _type == null ? null : _save,
+          onPressed: isFutureLogTime(_time) ? null : _save,
           child: Text(isEdit ? 'Save changes' : 'Save'),
         ),
         if (isEdit)
