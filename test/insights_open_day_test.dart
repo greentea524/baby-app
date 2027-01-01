@@ -99,17 +99,19 @@ void main() {
   }
 
   /// The day named by whichever caption is currently showing a value, read
-  /// back from its "M/D · value" label.
+  /// back from its "M/D · value" label. The label has no year: a day that
+  /// would be still to come is last year's, as most are early in January.
   DateTime captionedDay(WidgetTester tester) {
     final pattern = RegExp(r'^(\d+)/(\d+) · ');
     for (final text in tester.widgetList<Text>(find.byType(Text))) {
       final match = pattern.firstMatch(text.data ?? '');
       if (match != null) {
-        return DateTime(
-          now.year,
-          int.parse(match.group(1)!),
-          int.parse(match.group(2)!),
-        );
+        final month = int.parse(match.group(1)!);
+        final day = int.parse(match.group(2)!);
+        final thisYear = DateTime(now.year, month, day);
+        return thisYear.isAfter(today)
+            ? DateTime(now.year - 1, month, day)
+            : thisYear;
       }
     }
     fail('no bar is captioned');
