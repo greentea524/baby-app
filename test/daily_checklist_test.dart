@@ -1,3 +1,5 @@
+import 'dart:ui' show CheckedState, Tristate;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -551,6 +553,8 @@ void main() {
     Future<({_RecordingChecks repo, ProviderContainer container})> pumpSheet(
       WidgetTester tester, {
       required DateTime Function() clock,
+      Size size = const Size(400, 1200),
+      double textScale = 1,
       List<DailyCheck> checks = const [],
     }) async {
       SharedPreferences.setMockInitialValues({});
@@ -568,13 +572,19 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      tester.view.physicalSize = const Size(400, 1200);
+      tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
           child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
             home: Scaffold(
               body: SingleChildScrollView(
                 child: TimedItemSheet(item: tummy, clock: clock),
@@ -587,14 +597,170 @@ void main() {
       return (repo: repo, container: container);
     }
 
-    testWidgets('adds minutes by hand', (tester) async {
+    final box = find.byKey(const ValueKey('minutes'));
+    final addButton = find.byKey(const ValueKey('add-minutes'));
+    Finder plus(int minutes) => find.byKey(ValueKey('plus-$minutes'));
+    String inBox(WidgetTester tester) =>
+        tester.widget<TextField>(box).controller!.text;
+    bool canAdd(WidgetTester tester) =>
+        tester.widget<FilledButton>(addButton).onPressed != null;
+
+    testWidgets('adds up the taps, and saves them as one session', (
+      tester,
+    ) async {
       final (:repo, container: _) = await pumpSheet(tester, clock: () => now);
-      await tester.tap(find.byKey(const ValueKey('add-10')));
+      for (final m in [10, 5, 1, 1]) {
+        await tester.tap(plus(m));
+        await tester.pump();
+      }
+      expect(inBox(tester), '17');
+      expect(repo.added, isEmpty, reason: 'nothing saved by the taps alone');
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      await tester.tap(find.text('Add 17 min'));
       await tester.pump();
       final saved = repo.added.single;
-      expect(saved.minutes, 10);
+      expect(saved.minutes, 17);
       expect(saved.itemId, 'tummy-time');
       expect(saved.time, now);
+      expect(inBox(tester), isEmpty, reason: 'ready for the next one');
+      expect(canAdd(tester), isFalse);
+    });
+
+    testWidgets('takes a number typed, and adds to it', (tester) async {
+      final (:repo, container: _) = await pumpSheet(tester, clock: () => now);
+      await tester.enterText(box, '12');
+      await tester.pump();
+      await tester.tap(plus(5));
+      await tester.pump();
+      expect(inBox(tester), '17');
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(repo.added.single.minutes, 17);
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('can be cleared, and has nothing to add until then', (
+      tester,
+    ) async {
+      final (:repo, container: _) = await pumpSheet(tester, clock: () => now);
+      expect(canAdd(tester), isFalse);
+      await tester.enterText(box, '0');
+      await tester.pump();
+      expect(canAdd(tester), isFalse);
+
+      await tester.enterText(box, '8');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Clear the minutes'));
+      await tester.pump();
+      expect(inBox(tester), isEmpty);
+      expect(canAdd(tester), isFalse);
+      expect(repo.added, isEmpty);
+    });
+
+    testWidgets('stops at the longest a session can be', (tester) async {
+      final (:repo, container: _) = await pumpSheet(tester, clock: () => now);
+      await tester.enterText(box, '238');
+      await tester.pump();
+      await tester.tap(plus(10));
+      await tester.pump();
+      expect(inBox(tester), '240');
+      expect(find.text('Add 4 hr'), findsOneWidget);
+
+      await tester.enterText(box, '300');
+      await tester.pump();
+      expect(find.text('Up to 240 minutes at a time'), findsOneWidget);
+      expect(canAdd(tester), isFalse);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(repo.added, isEmpty);
+    });
+
+    testWidgets('keeps what is in the box while the timer runs', (
+      tester,
+    ) async {
+      var clock = now;
+      await pumpSheet(tester, clock: () => clock);
+      await tester.tap(plus(5));
+      await tester.tap(find.text('Start timer'));
+      await tester.pump();
+      clock = now.add(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('0:03'), findsOneWidget);
+      expect(inBox(tester), '5');
+      await tester.tap(find.text('Cancel the timer'));
+      await tester.pump();
+    });
+
+    testWidgets('fits a small phone at double-size text', (tester) async {
+      await pumpSheet(
+        tester,
+        clock: () => now,
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+      await tester.enterText(box, '999');
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.enterText(box, '239');
+      await tester.pump();
+      expect(find.text('Add 3 hr 59 min'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    // A message at the bottom once lay over "Take the last one back", and
+    // took the taps meant for it.
+    testWidgets('says so on the sheet, with nothing over its buttons', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpSheet(tester, clock: () => now);
+      await tester.tap(plus(10));
+      await tester.pump();
+      await tester.tap(addButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        tester
+            .getSemantics(find.byKey(const ValueKey('timed-progress')))
+            .getSemanticsData()
+            .flagsCollection
+            .isLiveRegion,
+        isTrue,
+        reason: 'read out as it changes',
+      );
+      handle.dispose();
+    });
+
+    // A chip with no state of its own is announced on the web as a checkbox,
+    // not checked.
+    testWidgets('its taps are buttons, not checkboxes', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpSheet(tester, clock: () => now);
+      for (final name in ['Plus 1 minute', 'Plus 5 minutes']) {
+        final flags = tester
+            .getSemantics(find.bySemanticsLabel(name))
+            .getSemanticsData()
+            .flagsCollection;
+        expect(flags.isButton, isTrue, reason: name);
+        expect(flags.isSelected, Tristate.none, reason: name);
+        expect(flags.isChecked, CheckedState.none, reason: name);
+      }
+      handle.dispose();
+    });
+
+    testWidgets('has names and room to tap for everything', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpSheet(tester, clock: () => now);
+      await tester.tap(plus(5));
+      // The button has finished changing color.
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Plus 5 minutes'), findsOneWidget);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      handle.dispose();
     });
 
     testWidgets('times a session, saved from when it started', (tester) async {

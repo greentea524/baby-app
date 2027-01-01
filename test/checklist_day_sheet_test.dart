@@ -154,9 +154,13 @@ void main() {
           .data,
       '10 min of 30 min',
     );
-    await tester.tap(find.byKey(const ValueKey('day-add-tummy-time-10')));
+    await tester.tap(find.byKey(const ValueKey('plus-10')));
+    await tester.tap(find.byKey(const ValueKey('plus-5')));
     await tester.pump();
-    expect(repo.added.single.minutes, 10);
+    expect(repo.added, isEmpty, reason: 'nothing saved by the taps alone');
+    await tester.tap(find.text('Add 15 min'));
+    await tester.pump();
+    expect(repo.added.single.minutes, 15);
     expect(repo.added.single.time, DateTime(2026, 10, 20, 12));
 
     await tester.tap(find.byTooltip('Take the last one back'));

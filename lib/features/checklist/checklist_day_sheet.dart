@@ -209,19 +209,10 @@ class _DayItem extends ConsumerWidget {
           ),
           if (item.timed)
             Padding(
-              padding: const EdgeInsets.only(left: 36, top: 4),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final m in quickMinutes)
-                    ActionChip(
-                      key: ValueKey('day-add-${item.id}-$m'),
-                      avatar: const Icon(Icons.add),
-                      label: Text('$m min'),
-                      onPressed: () => add(minutes: m),
-                    ),
-                ],
+              padding: const EdgeInsets.only(left: 36, top: 8),
+              child: MinutesBox(
+                key: ValueKey('day-minutes-${item.id}'),
+                onAdd: (minutes) => add(minutes: minutes),
               ),
             ),
         ],

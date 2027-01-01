@@ -9,6 +9,7 @@ import '../../core/theme/theme_mode_provider.dart';
 import '../../data/models/daily_check.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../common/app_sheet.dart';
+import '../common/number_input.dart';
 import '../feeding/feeding_format.dart';
 import 'checklist_logic.dart';
 
@@ -101,11 +102,136 @@ String minutesLabel(int minutes) {
   return m == 0 ? '$h hr' : '$h hr $m min';
 }
 
-/// The minutes a session can be added as, after the fact.
+/// What a tap adds to the number in a [MinutesBox].
 const quickMinutes = [1, 5, 10];
 
-/// Opens the sheet for a timed item: how far today has got, the timer, and
-/// minutes to add by hand.
+/// A session's length, put in by hand: typed, or built up with
+/// [quickMinutes], and saved with the button under it.
+///
+/// The taps only add to the number. They once each saved a session of their
+/// own, so a quarter of an hour was two sessions and a slip of the finger
+/// was a third.
+class MinutesBox extends StatefulWidget {
+  const MinutesBox({super.key, required this.onAdd});
+
+  /// Given one to [ChecklistItem.maxMinutes]. The box empties after it.
+  final ValueChanged<int> onAdd;
+
+  @override
+  State<MinutesBox> createState() => _MinutesBoxState();
+}
+
+class _MinutesBoxState extends State<MinutesBox> {
+  final _text = TextEditingController();
+
+  int get _minutes => int.tryParse(_text.text) ?? 0;
+
+  bool get _tooLong => _minutes > ChecklistItem.maxMinutes;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _set(int minutes) => setState(() {
+    final text = minutes == 0 ? '' : '$minutes';
+    _text.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  });
+
+  void _add() {
+    final minutes = _minutes;
+    if (minutes == 0 || _tooLong) return;
+    FocusScope.of(context).unfocus();
+    _set(0);
+    widget.onAdd(minutes);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final minutes = _minutes;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const ValueKey('minutes'),
+          controller: _text,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            ...wholeNumberInput,
+            LengthLimitingTextInputFormatter(3),
+          ],
+          decoration: InputDecoration(
+            labelText: 'Minutes',
+            suffixText: 'min',
+            errorText: _tooLong
+                ? 'Up to ${ChecklistItem.maxMinutes} minutes at a time'
+                : null,
+            border: const OutlineInputBorder(),
+            suffixIcon: _text.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear the minutes',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => _set(0),
+                  ),
+          ),
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _add(),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final m in quickMinutes)
+              // A button made to look like a chip. A real one is announced
+              // on the web as a checkbox.
+              OutlinedButton(
+                key: ValueKey('plus-$m'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: scheme.onSurface,
+                  backgroundColor: scheme.surface,
+                  minimumSize: const Size(56, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  side: BorderSide(color: scheme.outline),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                onPressed: minutes >= ChecklistItem.maxMinutes
+                    ? null
+                    // What is in the box now, not when this was drawn: two
+                    // quick taps both count.
+                    : () => _set(
+                        (_minutes + m).clamp(1, ChecklistItem.maxMinutes),
+                      ),
+                child: Text(
+                  '+$m',
+                  semanticsLabel: m == 1 ? 'Plus 1 minute' : 'Plus $m minutes',
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          key: const ValueKey('add-minutes'),
+          onPressed: minutes == 0 || _tooLong ? null : _add,
+          child: Text(
+            minutes == 0 || _tooLong ? 'Add' : 'Add ${minutesLabel(minutes)}',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Opens the sheet for a timed item: how far today has got, minutes to add
+/// by hand, and the timer.
 Future<void> showTimedItemSheet(
   BuildContext context, {
   required ChecklistItem item,
@@ -115,9 +241,9 @@ Future<void> showTimedItemSheet(
   builder: (_) => TimedItemSheet(item: item, clock: clock ?? DateTime.now),
 );
 
-/// A timed item's day: minutes so far against the goal, a timer to start
-/// and stop, minutes to add for a session that was not timed, and each
-/// session so far with the way to take the last one back.
+/// A timed item's day: minutes so far against the goal, minutes to add by
+/// hand, a timer to start and stop, and each session so far with the way to
+/// take the last one back.
 class TimedItemSheet extends ConsumerStatefulWidget {
   const TimedItemSheet({super.key, required this.item, required this.clock});
 
@@ -242,12 +368,15 @@ class _TimedItemSheetState extends ConsumerState<TimedItemSheet> {
           ],
         ),
         const SizedBox(height: 4),
-        Text(
-          done >= goal
-              ? '${minutesLabel(done)} today — done'
-              : '${minutesLabel(done)} of ${minutesLabel(goal)} today',
-          key: const ValueKey('timed-progress'),
-          style: theme.textTheme.bodyLarge,
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            done >= goal
+                ? '${minutesLabel(done)} today — done'
+                : '${minutesLabel(done)} of ${minutesLabel(goal)} today',
+            key: const ValueKey('timed-progress'),
+            style: theme.textTheme.bodyLarge,
+          ),
         ),
         const SizedBox(height: 8),
         ClipRRect(
@@ -259,6 +388,14 @@ class _TimedItemSheetState extends ConsumerState<TimedItemSheet> {
           ),
         ),
         const SizedBox(height: 20),
+        MinutesBox(
+          // No message to say so: the total above and the list below both
+          // show it, and a message lay over the button that takes it back.
+          onAdd: (minutes) => _save(minutes, widget.clock()),
+        ),
+        const SizedBox(height: 20),
+        Text('Or time it', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
         // The timer: big enough to read from the floor beside the baby.
         Center(
           child: Text(
@@ -272,12 +409,19 @@ class _TimedItemSheetState extends ConsumerState<TimedItemSheet> {
         ),
         const SizedBox(height: 12),
         if (key != null)
-          FilledButton.icon(
-            icon: Icon(running == null ? Icons.play_arrow : Icons.stop),
-            label: Text(running == null ? 'Start timer' : 'Stop and save'),
-            onPressed: () =>
-                started == null ? _start(key) : _stop(key, started),
-          ),
+          // The main button only once there is something for it to save.
+          if (started == null)
+            OutlinedButton.icon(
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Start timer'),
+              onPressed: () => _start(key),
+            )
+          else
+            FilledButton.icon(
+              icon: const Icon(Icons.stop),
+              label: const Text('Stop and save'),
+              onPressed: () => _stop(key, started),
+            ),
         if (running != null) ...[
           const SizedBox(height: 4),
           Text(
@@ -293,30 +437,6 @@ class _TimedItemSheetState extends ConsumerState<TimedItemSheet> {
             child: const Text('Cancel the timer'),
           ),
         ],
-        const SizedBox(height: 16),
-        Text(
-          'Or add a session that was not timed',
-          style: theme.textTheme.titleSmall,
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final m in quickMinutes)
-              ActionChip(
-                key: ValueKey('add-$m'),
-                avatar: const Icon(Icons.add),
-                label: Text('$m min'),
-                onPressed: () {
-                  _save(m, widget.clock());
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('$m min of ${item.label} added')),
-                  );
-                },
-              ),
-          ],
-        ),
         if (sessions.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text('Today', style: theme.textTheme.titleSmall),
